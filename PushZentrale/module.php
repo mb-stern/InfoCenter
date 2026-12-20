@@ -548,13 +548,13 @@ class PushZentrale extends IPSModuleStrict
         $device = preg_match('/pumpe|pump|steckdose|socket|boiler|heizstab|lüfter|ventilator|ventil|waschmaschine|tumbler|geschirr|trockner/iu', $path);
         $light = preg_match('/licht|lampe|light|relais|relay/iu', $path);
         $setting = preg_match('/config|install.?test|ftp|e-?mail|tracking|kamera|aufzeichnung|status.?led|led.?status|mute|automatik|modus|enabled|option|testbool|duty.?cycle|unreach|sabotage/i', $name . ' ' . $rawId);
-        if (!$battery && !$setting && preg_match('/wassersensor|wassermelder|leckage|water.?leak|waterlevel.?detected|water.?sensor|flood|leak.?detect/iu', $path . ' ' . $meta)) {
+        if (!$battery && !$setting && preg_match('/wassersensor|wassermelder|leckage|water.?leak|waterlevel.?detected|moisture.?detected|feuchtigkeit erkannt|water.?sensor|flood|leak.?detect/iu', $path . ' ' . $meta)) {
             $moisture = preg_match('/moisture|feuchtigkeit/iu', $name . ' ' . $rawId);
             $general = preg_match('/^(alarmstate|alarm_state|status)$/i', $rawId);
             $signal = preg_match('/^(water_?level_?detected|water_?detected|leak_?detected|flood_?detected|water_?leak)$/i', $rawId);
             $trigger = null;
             foreach ($this->labelsFor($v) as $code => $label) {
-                if (preg_match('/^(wasser( erkannt)?|wasseraustritt|leckage|water detected|wet|leak|flood|nass)$/iu', $label)) {
+                if (preg_match('/^(wasser( erkannt)?|feuchtigkeit erkannt|moisture detected|wasseraustritt|leckage|water detected|wet|leak|flood|nass)$/iu', $label)) {
                     $trigger = $code;
                     $signal = true;
                     break;
@@ -564,16 +564,17 @@ class PushZentrale extends IPSModuleStrict
                 }
             }
             if ($signal || $moisture || $general || ($type === 0 && $action <= 1 && preg_match('/wasser|leak|flood/i', $name))) {
-                $confident = $signal && !$moisture && !$general && $action <= 1 && ($type === 0 || $trigger !== null);
+                $confident = ($signal || ($moisture && ($type === 0 || $trigger !== null))) && !$general && $action <= 1 && ($type === 0 || $trigger !== null);
+                $alarmTitle = $moisture ? 'Feuchtigkeit erkannt' : 'Wasser erkannt';
                 $op = $type === 0 ? (($trigger === 0) ? 'Aus' : 'Ein') : '=';
                 $limit = $type === 0 ? '' : (string) $trigger;
                 $rule = ['Source'=>$v['VariableID'], 'Enabled'=>false, 'Op'=>$op, 'Limit'=>$limit,
-                    'GroupName'=>$moisture ? 'Feuchtigkeit' : ($general ? 'Sensorstatus' : 'Wassersensoren'),
+                    'GroupName'=>$general ? 'Sensorstatus' : 'Wassersensoren',
                     'AutoPush'=>$confident, 'Priority'=>$confident ? 'Alarm' : 'Info',
-                    'Sound'=>$confident ? 'alarm' : 'bell', 'Title'=>$confident ? 'Wasser erkannt' : 'Sensorstatus',
+                    'Sound'=>$confident ? 'alarm' : 'bell', 'Title'=>$confident ? $alarmTitle : 'Sensorstatus',
                     'Body'=>'{name} – {wert}'];
                 $condition = $trigger !== null ? ($this->labelsFor($v)[$trigger] ?? $op) : ($type === 0 ? $op : 'Wert festlegen');
-                return [$rule,['ID'=>$v['VariableID'],'Kind'=>'Wasser','Hint'=>$confident ? 'Wasser erkannt' : 'Status prüfen','Condition'=>$condition]];
+                return [$rule,['ID'=>$v['VariableID'],'Kind'=>'Wasser','Hint'=>$confident ? $alarmTitle : 'Status prüfen','Condition'=>$condition]];
             }
         }
         $on = $low = null;
