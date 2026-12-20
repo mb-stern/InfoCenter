@@ -7,7 +7,7 @@ Mit einer Instanz verwaltest du alle Push-Regeln in IP-Symcon. Jede Zeile verbin
 1. Öffne in der Symcon-Verwaltungskonsole **Module Control** und füge die Bibliothek über `https://github.com/mb-stern/PushZentrale.git` hinzu. Bei einem privaten Repository benötigt der Symcon-Server Lesezugriff. Alternativ den entpackten Quellordner mit library.json als lokale Bibliothek verwenden.
 2. Lege eine Instanz **PushZentrale** an. Füge unter **Globale Ziel-Visus für alle Regeln** über **+** eine oder mehrere Kachel- oder WebFront-Visualisierungen hinzu. Für Push müssen die Endgeräte registriert und die Symcon-Subskription gültig sein.
 3. Füge unter **Melder und Push-Regeln** eine Zeile hinzu. Wähle Variable, Meldungsart und Ton. Jede globale Visu erreicht alle ihr zugeordneten Geräte.
-4. Stelle die Bedingung ein und gib Titel und Nachricht ein. Lass die Regel zunächst deaktiviert, falls du noch keinen Versand möchtest. **Aktiv** einschalten und übernehmen startet die Überwachung. Bereits erfüllte Bedingungen können sofort eine Nachricht auslösen.
+4. Stelle die Bedingung ein. Titel und Nachricht kannst du bei Bedarf anpassen. Lass die Regel zunächst deaktiviert, falls du noch keinen Versand möchtest. **Aktiv** einschalten und übernehmen startet die Überwachung. Bereits erfüllte Bedingungen können sofort eine Nachricht auslösen.
 5. **Gespeicherte Regeln prüfen** prüft aktive Zeilen ohne eigenen Versand. Bei Fehlern bleiben die übrigen gültigen Regeln aktiv.
 
 ## Gruppen in der Kachel
@@ -90,9 +90,23 @@ Hinweise im Objektpfad wie CR2032, 2 × AA oder 9 V haben Vorrang. Fehlen sie, s
 
 Die Startwerte sind aus den [DG65-Spannungskurven](https://github.com/DG65/Batteriewaechter/blob/beta/Batteriewaechter/BWACHZelle.php) für 20 % und 5 % interpoliert. Bei mehrdeutigen Gruppen sind es eigene Näherungen aus dem Mittel passender Bauarten. Für 3 V ohne Typangabe zählen eine Lithiumzelle sowie zwei Alkalizellen oder zwei Lithium-AA in Reihe. Die Voltwerte bleiben unabhängig von späteren Änderungen der Prozentgrenzen. Es besteht keine Abhängigkeit vom Batteriewächter. Bestehende manuelle Regeln bleiben unverändert.
 
+## Automatische Meldungen
+
+Neue Aufgaben und Push-Nachrichten verwenden denselben Text. Die Live-Gruppen zeigen den aktuellen Zustand mit derselben Gerätebezeichnung. Die PushZentrale ermittelt Gerät und Standort aus dem Objektpfad. Bei einem flachen Objektbaum stehen entsprechend weniger Ortsangaben zur Verfügung.
+
+Beispiel für einen Test bei voller Batterie
+
+> **TEST – Batterie in Ordnung**  
+> Fenster Bett · Schlafzimmer · Obergeschoss  
+> Batteriestand: 100 %
+
+Bei Unterschreiten der Wechselgrenze lautet der automatische Titel „Batterie wechseln“, an der Leergrenze „Batterie leer“. Fenster und Türen verwenden ihre Zustandsbezeichnungen. Beim Test eines trockenen Wassersensors erscheint kein aktiver Wasseralarm. Bei Kommunikationsproblemen zeigt der Test die Störung an.
+
+Auch bereits gespeicherte Standardvorlagen werden automatisch ausgewertet. Eigene Texte können `{gerät}` für Gerät und Standort und `{anzeige}` für den formatierten Wert mit Einheit oder Zustandsbezeichnung verwenden. Bereits gespeicherte Aufgaben behalten ihren ursprünglichen Text.
+
 ## Testversand
 
-Markiere eine Regel und klicke unter der Tabelle auf **Markierte Regel testen**. Nach Bestätigung sendet die PushZentrale an alle ausgewählten Visus eine echte Nachricht mit dem Titel, Text und Ton der Regel. Sie setzt den aktuellen Variablenwert ein und stellt dem Titel TEST voran.
+Markiere eine Regel und klicke unter der Tabelle auf **Markierte Regel testen**. Nach Bestätigung sendet die PushZentrale an alle ausgewählten Visus eine echte Nachricht mit dem Titel, Text und Ton der Regel. Sie setzt den aktuellen Variablenwert ein und verwendet TEST anstelle der Meldungsart.
 
 Der Test funktioniert auch bei deaktivierten Regeln. Er überspringt die Auslösebedingung und verändert den Versandstatus nicht. Die Rückmeldung zeigt für jede Visu, ob Symcon die Nachricht angenommen hat. Sie bestätigt keine Zustellung am Telefon.
 

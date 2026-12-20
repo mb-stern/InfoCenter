@@ -136,7 +136,7 @@ class PushZentrale extends IPSModuleStrict
             $groups[$name] ??= ['name'=>$name, 'items'=>[], 'invalid'=>0, 'issues'=>[]];
             if ($problem !== '') {
                 $states[$name][$id] = 'unknown';
-                $groups[$name]['issues'][$id] = ($names[$id] ?? $rule['Title']) . ' (#' . $id . ') – ' . $problem;
+                $groups[$name]['issues'][$id] = (IPS_VariableExists($id) ? $this->deviceLabel($id) : ($names[$id] ?? $rule['Title'])) . ' (#' . $id . ') – ' . $problem;
                 continue;
             }
             $states[$name][$id] ??= 'unknown';
@@ -174,8 +174,9 @@ class PushZentrale extends IPSModuleStrict
                 if (!$condition[0] || isset($groups[$name]['items'][$id])) {
                     continue;
                 }
+                [, , $device, $reading] = $this->message($rule, $value, $rule['Body']);
                 $groups[$name]['items'][$id] = [
-                    'source'=>IPS_GetLocation($id), 'value'=>$display,
+                    'source'=>IPS_GetLocation($id), 'device'=>$device, 'value'=>$reading,
                     'priority'=>$condition[1] ? 'Alarm' : $rule['Priority']
                 ];
             } catch (Throwable $e) {
@@ -246,8 +247,7 @@ class PushZentrale extends IPSModuleStrict
             }
             $parts = [];
             foreach ($group['items'] as $item) {
-                $path = explode('\\', $item['source']);
-                $parts[] = implode(' / ', array_slice($path, -2)) . ' – ' . $item['value'];
+                $parts[] = $item['device'] . ' – ' . $item['value'];
             }
             $title = $this->shorten('Alarm – ' . $name, 32);
             $text = $this->shorten(count($parts) . ' aktiv · ' . implode(', ', $parts), 256);
@@ -484,7 +484,15 @@ class PushZentrale extends IPSModuleStrict
         if (!$rule['Source'] || !IPS_VariableExists((int) $rule['Source']) || !trim($rule['Body'])) {
             return 'Bitte eine Regel mit gültiger Variable und Nachricht auswählen.';
         }
-        $rule['Priority'] = 'TEST ' . $rule['Priority'];
+        $rule['Test'] = true;
+        $source = (int) $rule['Source'];
+        $rule['Problem'] = $this->communicationError($source, $this->reachabilityMap([$source]));
+        $rule['GroupName'] = $this->groupName($rule);
+        if (str_starts_with($rule['Op'], 'Status ')) {
+            $rule['Limit'] = substr($rule['Op'], 7);
+            $rule['Op'] = '=';
+            $rule['BatteryMode'] = 'Manuell';
+        }
         $value = GetValue((int) $rule['Source']);
         $results = [];
         $targets = array_unique(array_map('intval', json_decode($Targets, true, 512, JSON_THROW_ON_ERROR)));
@@ -1026,7 +1034,7 @@ class PushZentrale extends IPSModuleStrict
         foreach ($oldRows as $row) {
             $id = (int) ($row['Source'] ?? 0);
             if ($id && !empty($row['Enabled'])) {
-                $configured[$id] = IPS_VariableExists($id) ? IPS_GetLocation($id) : ($names[$id] ?? 'Melder');
+                $configured[$id] = IPS_VariableExists($id) ? $this->deviceLabel($id) : ($names[$id] ?? 'Melder');
             }
         }
         $this->WriteAttributeString('SourceNames', json_encode($configured));
@@ -1187,7 +1195,6 @@ class PushZentrale extends IPSModuleStrict
         }
         if ($empty) {
             $r['Priority'] = 'Alarm';
-            $r['Body'] = 'Batterie leer – ' . $r['Body'];
         }
         [$title, $text] = $this->notify($r, $r['Body'], $value, false);
         if (empty($tasks[$taskKey]['active']) || ($empty && empty($tasks[$taskKey]['empty']))) {
@@ -1195,7 +1202,7 @@ class PushZentrale extends IPSModuleStrict
             $tasks[$taskKey] = [
                 'active'=>true, 'empty'=>$empty,
                 'item'=>['id'=>bin2hex(random_bytes(12)), 'priority'=>$r['Priority'], 'title'=>$title,
-                    'text'=>$text, 'time'=>$now, 'source'=>IPS_GetName((int) $r['Source'])]
+                    'text'=>$text, 'time'=>$now]
             ];
         }
         $s['empty'] = $empty;
@@ -1203,21 +1210,123 @@ class PushZentrale extends IPSModuleStrict
         unset($s['retry']);
     }
 
-    private function notify(array $r, string $body, mixed $value, bool $clear): array
+    private function deviceLabel(int $id): string
+    {
+        $parts = array_values(array_filter(array_map('trim', explode('\\', IPS_GetLocation($id))), 'strlen'));
+        $leaf = array_pop($parts);
+        $parent = array_pop($parts);
+        if (!$parent) {
+            return $leaf ?: IPS_GetName($id);
+        }
+        $generic = '/^(status|state|kontakt|zustand|batterie|battery|lowbat|akku|batteriestand|batteriespannung|spannung|feuchtigkeit|wasser|alarm|schalter|wert)$/iu';
+        $device = $parent;
+        if (!$parts && !preg_match($generic, $leaf)) {
+            $device = $leaf;
+            $parts[] = $parent;
+        } elseif (preg_match('/^(status|kanal\s*\d+|channel\s*\d+|batterie|messwerte)$/iu', $parent) && $parts) {
+            $device = array_pop($parts);
+        } elseif (!preg_match($generic, $leaf) && preg_match('/^(batterie|akku|status|spannung)\s+(.+)$/iu', $leaf, $match)
+            && !str_contains($leaf, $parent)) {
+            $device = $match[2];
+            $parts[] = $parent;
+        }
+        $device = preg_replace('/^Fensterschalter\s+/iu', 'Fenster ', $device);
+        $place = array_reverse(array_slice($parts, -2));
+        foreach ($place as $part) {
+            if (!str_contains($device, $part)) {
+                $device .= ' · ' . $part;
+            }
+        }
+        return $device;
+    }
+
+    private function reading(array $r, mixed $value, array $labels): string
+    {
+        $raw = is_bool($value) ? (string) (int) $value : (string) $value;
+        $mode = $r['BatteryMode'];
+        if (str_starts_with($mode, 'Matter')) {
+            return ($value / 2) . ' %';
+        }
+        if (isset($labels[$raw])) {
+            return $labels[$raw];
+        }
+        if ($mode === 'Prozent' || str_starts_with($mode, 'Volt')) {
+            return $raw . ($mode === 'Prozent' ? ' %' : ' V');
+        }
+        if (function_exists('FormatValue')) {
+            $formatted = trim(FormatValue((int) $r['Source'], $value));
+            if ($formatted !== '' && (!is_bool($value) || !is_numeric($formatted))) {
+                return $formatted;
+            }
+        }
+        return is_bool($value) ? ($value ? 'Ein' : 'Aus') : $raw;
+    }
+
+    private function message(array $r, mixed $value, string $body, bool $clear = false): array
     {
         $id = (int) $r['Source'];
         $raw = is_bool($value) ? (string) (int) $value : (string) $value;
         $labels = $this->labelsFor(IPS_GetVariable($id));
-        if (str_starts_with($r['BatteryMode'], 'Matter')) {
-            $value /= 2;
+        $reading = $this->reading($r, $value, $labels);
+        $device = $this->deviceLabel($id);
+        $mode = $r['BatteryMode'];
+        $manualValue = str_starts_with($mode, 'Matter') ? (string) ($value / 2) : ($labels[$raw] ?? (is_bool($value) ? ($value ? 'Ein' : 'Aus') : $raw));
+        $vars = ['{name}'=>IPS_GetName($id), '{gerät}'=>$device, '{anzeige}'=>$reading,
+            '{wert}'=>$manualValue, '{roh}'=>$raw, '{zeit}'=>date('H:i')];
+        $title = strtr($r['Title'], $vars);
+        $text = strtr($body, $vars);
+        if ($clear) {
+            return [$title, $text, $device, $reading];
         }
-        $vars = ['{name}' => IPS_GetName($id), '{roh}' => $raw, '{wert}' => $labels[$raw] ?? (is_bool($value) ? ($value ? 'Ein' : 'Aus') : (string) $value),
-                 '{zeit}' => date('H:i')];
-        $prefix = $clear ? 'Entwarnung – ' : $r['Priority'] . ' – ';
-        $title = $this->shorten($prefix . strtr($r['Title'], $vars), 32);
-        $text = $this->shorten(strtr($body, $vars), 256);
-        $this->dispatch($r['Target'], $title, $text, $r['Sound']);
-        return [strtr($r['Title'], $vars), $text];
+        $defaults = ['{name} meldet {wert}', '{name} – {wert}', 'Batterie prüfen – {name} ({wert})', 'Batterie wechseln – {name} ({wert} V)'];
+        $group = $r['GroupName'];
+        $heading = $title;
+        $detail = $reading;
+        if (!empty($r['Problem'])) {
+            return [$r['Problem'], $device, $device, $r['Problem']];
+        }
+        $condition = $this->condition($r, $value);
+        if ($mode !== 'Manuell' || $group === 'Batterien' || $title === 'Batterie') {
+            $heading = match (true) {
+                $condition === null => 'Batteriewert ungültig',
+                $condition[1] => 'Batterie leer',
+                $condition[0] => 'Batterie wechseln',
+                default => 'Batterie in Ordnung'
+            };
+            $detail = (str_starts_with($mode, 'Volt') ? 'Spannung' : 'Batteriestand') . ': ' . $reading;
+        } elseif (in_array($title, ['Wasser erkannt', 'Feuchtigkeit erkannt'], true)) {
+            $heading = $condition[0] ? $title : ($title === 'Wasser erkannt' ? 'Kein Wasser erkannt' : 'Keine Feuchtigkeit');
+            $detail = isset($labels[$raw]) ? $reading : '';
+            $reading = $heading;
+        } elseif (in_array($group, ['Fenster', 'Türen'], true)) {
+            $state = match (true) {
+                preg_match('/^(offen|geöffnet|open|opened)$/iu', $reading) === 1 => 'geöffnet',
+                preg_match('/^(geschlossen|zu|closed|shut)$/iu', $reading) === 1 => 'geschlossen',
+                default => $reading
+            };
+            $heading = ($group === 'Fenster' ? 'Fenster ' : 'Tür ') . $state;
+            $detail = '';
+        } elseif ($title === 'Symcon') {
+            $heading = IPS_GetName($id);
+        }
+        if (in_array($title, ['Symcon','Batterie','Wasser erkannt','Feuchtigkeit erkannt','Kontakt'], true)) {
+            $title = $heading;
+        }
+        if (in_array($body, $defaults, true)) {
+            $text = $device . ($detail !== '' ? "\n" . $detail : '');
+        } elseif ($condition[1] ?? false) {
+            $text = 'Batterie leer – ' . $text;
+        }
+        return [$title, $text, $device, $reading];
+    }
+
+    private function notify(array $r, string $body, mixed $value, bool $clear): array
+    {
+        [$title, $text] = $this->message($r, $value, $body, $clear);
+        $prefix = $clear ? 'Entwarnung' : (($r['Test'] ?? false) ? 'TEST' : $r['Priority']);
+        $text = $this->shorten($text, 256);
+        $this->dispatch($r['Target'], $this->shorten($prefix . ' – ' . $title, 32), $text, $r['Sound']);
+        return [$title, $text];
     }
 
     private function dispatch(int $target, string $title, string $text, string $sound): void

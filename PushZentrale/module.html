@@ -36,6 +36,7 @@ h2{font-size:1em;margin:4px 0 2px}p{margin:0}
 select{min-width:0;max-width:100%;flex:1;color:inherit;background:transparent;font:inherit;font-weight:700;border:0;padding:.45em .15em;cursor:pointer;text-overflow:ellipsis}
 option{color:var(--content-color,CanvasText);background:var(--card-color,Canvas)}
 #summary{font-size:.85em;opacity:.8;padding-bottom:.45em}
+article p{white-space:pre-line}
 .reading{white-space:normal}
 @container(max-width:310px){select{flex-basis:100%}header{gap:2px}header button{margin-left:auto}}
 #alarm{color:var(--error-color,currentColor)}
@@ -69,6 +70,7 @@ function node(tag,text,cls){
     return n;
 }
 function sensorLabel(item,group){
+    if(item.device)return item.device;
     const path=item.source.split(/\\+/);
     const title=path.pop()||'';
     const parent=path.pop()||'';
@@ -128,8 +130,8 @@ function render(){
             const generic=/^(state|status|zustand|kontakt|wasser|alarm)$/i.test(title);
             const label=generic&&parent?parent:title;
             const room=parts.pop()||(!generic?parent:'');
-            info.append(node('h2',label));
-            if(room && room!==label)info.append(node('div',room,'meta'));
+            info.append(node('h2',item.device||label));
+            if(!item.device && room && room!==label)info.append(node('div',room,'meta'));
             row.title=item.source;
             row.append(info,node('span',item.value,'reading kind '+item.priority));
             area.append(row);

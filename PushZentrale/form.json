@@ -688,7 +688,7 @@
             "type": "Button",
             "caption": "Markierte Regel testen",
             "confirm": "Markierte Regel unabhängig von Aktivierung und Bedingung als TEST an alle ausgewählten Visus senden?",
-            "onClick": "if (!isset($Rules) || !(int) $Rules['Source']) { echo 'Bitte eine Regel markieren.'; return; } $row = []; foreach (['Source','Title','Body','Priority','Sound','BatteryMode'] as $key) { $row[$key] = $Rules[$key]; } $ids = []; foreach (($Targets ?? []) as $entry) { $ids[] = (int) $entry['VisuID']; } echo PZST_TestRule($id, json_encode($ids), json_encode($row));"
+            "onClick": "if (!isset($Rules) || !(int) $Rules['Source']) { echo 'Bitte eine Regel markieren.'; return; } $row = []; foreach (['Source','Title','Body','Priority','Sound','BatteryMode','Op','Limit','StageEmpty','CellType','GroupName','CustomGroup'] as $key) { $row[$key] = $Rules[$key]; } $ids = []; foreach (($Targets ?? []) as $entry) { $ids[] = (int) $entry['VisuID']; } echo PZST_TestRule($id, json_encode($ids), json_encode($row));"
         },
         {
             "type": "ExpansionPanel",
