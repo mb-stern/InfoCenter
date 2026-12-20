@@ -35,6 +35,9 @@ function check($ok,$name) {
     if (!$ok) throw new Exception($name);
     echo "OK $name\n";
 }
+$manifest=json_decode(file_get_contents(__DIR__.'/../PushZentrale/module.json'),true,512,JSON_THROW_ON_ERROR);
+check(!array_diff(['id','name','type','vendor','aliases','url','parentRequirements','childRequirements','implemented','prefix'],array_keys($manifest))
+    && filter_var($manifest['url'], FILTER_VALIDATE_URL),'Modulbeschreibung und URL');
 require __DIR__.'/../PushZentrale/module.php';
 $values=[1=>false,4=>-14.5,5=>false];
 $out=[];

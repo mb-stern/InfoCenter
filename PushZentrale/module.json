@@ -4,10 +4,11 @@
     "type": 3,
     "vendor": "",
     "aliases": [
-        "Push-Zentrale"
+        "PushZentrale"
     ],
     "parentRequirements": [],
     "childRequirements": [],
     "implemented": [],
-    "prefix": "PZST"
+    "prefix": "PZST",
+    "url": "https://github.com/mb-stern/PushZentrale#readme"
 }
