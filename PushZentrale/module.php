@@ -212,6 +212,9 @@ class PushZentrale extends IPSModuleStrict
         if ($group['invalid']) {
             return $name . ' · ' . $count . ' aktiv · ' . $group['invalid'] . ' nicht verfügbar';
         }
+        if ($name === 'Fertigmelder') {
+            return 'Fertigmelder · ' . ($count ? $count . ' von ' . $total . ' fertig' : 'Keine Fertigmeldungen');
+        }
         if (in_array($name, ['Fenster', 'Türen'], true)) {
             if (!$count && !array_diff($states, ['closed'])) {
                 return 'Alle ' . $name . ' geschlossen';
@@ -452,7 +455,7 @@ class PushZentrale extends IPSModuleStrict
                 $field['options'] = $options;
             }
             if ($field['name'] === 'FinishMinutes') {
-                $field['visible'] = $Finish && in_array($Op, ['<','<='], true);
+                $field['visible'] = ($Group === 'Fertigmelder' || $Finish) && in_array($Op, ['<','<='], true);
             }
             if ($field['name'] === 'Limit') {
                 $field['visible'] = !$automatic && $this->needsLimit($Op);
@@ -506,9 +509,9 @@ class PushZentrale extends IPSModuleStrict
         }
     }
 
-    public function ConditionChanged(string $Op, bool $Finish = false): void
+    public function ConditionChanged(string $Op, string $Group = ''): void
     {
-        $this->UpdateFormField('FinishMinutes', 'visible', $Finish && in_array($Op, ['<','<='], true));
+        $this->UpdateFormField('FinishMinutes', 'visible', $Group === 'Fertigmelder' && in_array($Op, ['<','<='], true));
         $this->UpdateFormField('BatteryMode', 'value', 'Manuell');
         $this->UpdateFormField('Limit', 'visible', $this->needsLimit($Op));
     }
@@ -523,6 +526,7 @@ class PushZentrale extends IPSModuleStrict
         $source = (int) $rule['Source'];
         $rule['Problem'] = $this->communicationError($source, $this->reachabilityMap([$source]));
         $rule['GroupName'] = $this->groupName($rule);
+        $rule['Finish'] = $rule['GroupName'] === 'Fertigmelder' || $rule['Finish'];
         if (str_starts_with($rule['Op'], 'Status ')) {
             $rule['Limit'] = substr($rule['Op'], 7);
             $rule['Op'] = '=';
@@ -933,8 +937,15 @@ class PushZentrale extends IPSModuleStrict
         }
     }
 
-    public function GroupChanged(string $Group): void
+    public function GroupChanged(string $Group, string $Op = ''): void
     {
+        // Clear the legacy flag when a user explicitly chooses a group.
+        $this->UpdateFormField('Finish', 'value', false);
+        $this->UpdateFormField('FinishMinutes', 'visible', $Group === 'Fertigmelder' && in_array($Op, ['<','<='], true));
+        if ($Group === 'Fertigmelder') {
+            $this->UpdateFormField('BatteryMode', 'value', 'Manuell');
+            $this->UpdateFormField('Limit', 'visible', $this->needsLimit($Op));
+        }
         $this->UpdateFormField('CustomGroup', 'visible', $Group === 'Eigene Gruppe');
     }
 
@@ -949,6 +960,7 @@ class PushZentrale extends IPSModuleStrict
         foreach (json_decode($this->ReadPropertyString('Rules'), true) ?? [] as $i => $row) {
             $row = array_intersect_key($row, $defaults) + $defaults;
             $row['GroupName'] = $this->groupName($row);
+            $row['Finish'] = $row['GroupName'] === 'Fertigmelder' || $row['Finish'];
             unset($row['CustomGroup']);
             if (str_starts_with($row['Op'], 'Status ')) {
                 $row['Limit'] = substr($row['Op'], 7);

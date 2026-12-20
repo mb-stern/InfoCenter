@@ -419,26 +419,12 @@
                     ],
                     "name": "Op",
                     "caption": "Melden bei",
-                    "onChange": "PZST_ConditionChanged($id, (string) $Op, (bool) ($Finish ?? false));"
+                    "onChange": "PZST_ConditionChanged($id, (string) $Op, (string) ($GroupName ?? ''));"
                 },
                 {
                     "type": "ValidationTextBox",
                     "name": "Limit",
                     "caption": "Wert"
-                },
-                {
-                    "type": "CheckBox",
-                    "name": "Finish",
-                    "caption": "Fertigmelder – erst beim Wechsel in diesen Zustand",
-                    "onChange": "PZST_ConditionChanged($id, (string) $Op, (bool) ($Finish ?? false));"
-                },
-                {
-                    "type": "NumberSpinner",
-                    "name": "FinishMinutes",
-                    "caption": "So lange unter der Grenze (Minuten)",
-                    "minimum": 0,
-                    "maximum": 1440,
-                    "visible": false
                 },
                 {
                     "name": "GroupName",
@@ -448,6 +434,10 @@
                         {
                             "caption": "Keine Gruppe",
                             "value": ""
+                        },
+                        {
+                            "caption": "Fertigmelder",
+                            "value": "Fertigmelder"
                         },
                         {
                             "caption": "Fenster",
@@ -498,7 +488,21 @@
                             "value": "Eigene Gruppe"
                         }
                     ],
-                    "onChange": "PZST_GroupChanged($id, (string) $GroupName);"
+                    "onChange": "PZST_GroupChanged($id, (string) $GroupName, (string) $Op);"
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "FinishMinutes",
+                    "caption": "So lange unter der Grenze (Minuten)",
+                    "minimum": 0,
+                    "maximum": 1440,
+                    "visible": false
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "Finish",
+                    "visible": false,
+                    "caption": "Altregel"
                 },
                 {
                     "name": "CustomGroup",

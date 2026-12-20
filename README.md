@@ -55,14 +55,16 @@ Wähle eine beliebige Variable im Objektbaum. Unter **Melden bei** erscheinen di
 
 ## Fertigmelder
 
-Wähle in einer Regel zuerst die Variable und die Bedingung unter **Melden bei**. Aktiviere dann **Fertigmelder**. Eine bereits erfüllte Bedingung beim Einrichten löst keine Meldung aus. Erst wenn die Bedingung zunächst nicht erfüllt ist und danach zutrifft, erscheint die Fertigmeldung.
+Wähle in einer Regel zuerst die Variable und die Bedingung unter **Melden bei**. Wähle dann unter **Gruppe** den Eintrag **Fertigmelder**. Bei „Kleiner als“ oder „Kleiner oder gleich“ erscheint darunter die Wartezeit. Eine bereits erfüllte Bedingung beim Einrichten löst keine Meldung aus. Erst wenn die Bedingung zunächst nicht erfüllt ist und danach zutrifft, erscheint die Fertigmeldung.
 
 - **Programmstatus** — wähle beispielsweise „Fertig“ aus den Zustandsbezeichnungen oder bei einer Laufvariable „Aus“. Auch ein Textvergleich mit „Fertig“ ist möglich.
 - **Leistung** — wähle bei einer Watt-Variable „Kleiner als“, als Beispiel 5 und eine Wartezeit von 2 Minuten. Nach einem Messwert ab 5 W muss die Leistung 2 Minuten durchgehend unter 5 W bleiben. Ein erneuter Wert ab 5 W startet die Wartezeit beim nächsten Abfall neu. Bei „Kleiner oder gleich“ zählt die Grenze mit.
 
+Bisher per Schalter aktivierte Fertigmelder behalten ihre Funktion, bis du die Gruppe neu auswählst.
+
 Die Wartezeit gilt nur für die beiden genannten Vergleiche. 0 Minuten meldet sofort. Die Überprüfung läuft auch ohne Wertänderung alle 15 Sekunden. Beim Übernehmen der Konfiguration beginnt eine noch laufende Wartezeit neu. Passe die Grenze an die Einheit und den Standby-Verbrauch an. Wähle eine längere Wartezeit als die normalen Programmpausen. Ein einzelner Leistungsmesswert oberhalb der Grenze kann bereits als Lauf zählen.
 
-Für reine Kachelanzeige wähle eine Gruppe und deaktiviere **Automatisch Push senden**. Der Live-Status bleibt bis zum nächsten Lauf sichtbar. **Markierte Regel testen** zeigt den aktuellen Wert, ohne einen Lauf zu simulieren.
+Für reine Kachelanzeige behalte die Gruppe **Fertigmelder** und deaktiviere **Automatisch Push senden**. Der Live-Status bleibt bis zum nächsten Lauf sichtbar. **Markierte Regel testen** zeigt den aktuellen Wert, ohne einen Lauf zu simulieren.
 
 ## Vorschläge für Batterien und Schalter
 
