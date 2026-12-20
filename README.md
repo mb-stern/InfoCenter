@@ -24,39 +24,38 @@ Die lokale Analyse berücksichtigt Namen, Ident, Symbole, Schaltaktionen und Dar
 
 Die Suche läuft unabhängig von Zusatzmodulen auf der eigenen Symcon-Installation. Sie wertet unter anderem LOWBAT, BATTERY_OK, Batteriestand, Batteriesymbole und Einheiten aus. Umgekehrte Statusmeldungen werden berücksichtigt. Bei Spannungswerten schlägt die Analyse eine Wechselgrenze vor. Für benannte, aufsteigende Stufen schlägt die Suche die niedrigste als leer und ab vier Stufen die zweite als schwach vor. Kontrolliere die Reihenfolge vor dem Aktivieren.
 
-Unter **Batteriegrenzen** siehst du zwei Stufen. Bei 20 % erfolgt noch keine Meldung, bei 19 % die Wechselwarnung und bei 5 % der Alarm. Die optionale Grenze für wichtige Geräte ersetzt die 20 % durch 30 %. Es gibt keine zusätzliche Warnung bei 20 %. Speichere die Werte vor einer neuen Analyse. Die Regeloption **Batterieauswertung** bestimmt das Verhalten.
+Unter **Batteriegrenzen** siehst du zwei Stufen. Bei 20 % erfolgt noch keine Meldung, bei 19 % die Wechselwarnung und bei 5 % der Alarm. Direkt darunter stehen die Voltgrenzen für jede Batteriegruppe. Speichere die Werte vor einer neuen Analyse. Die Regeloption **Batterieauswertung** bestimmt das Verhalten.
 
 | Modus | Verhalten |
 |---|---|
 | Manuell | Die eingetragene Bedingung gilt. Bestehende Regeln behalten diesen Modus. |
 | Prozent | Warnung unter 20 % |
-| Prozent kritisch | Für wichtige Geräte manuell auswählen, Warnung unter 30 % |
-| Matter 0–200 | Halbe Prozentpunkte, wahlweise mit der kritischen Grenze |
-| Volt / Volt kritisch | Spannung mit den Grenzen des ausgewählten Zelltyps vergleichen |
+| Matter 0–200 | Halbe Prozentpunkte |
+| Volt | Spannung mit den Grenzen des ausgewählten Zelltyps vergleichen |
 | Batteriestufen | Vergleichswert als höchste schwache Stufe, leere Stufe separat |
 
 Bei den Prozent- und Matter-Modi gelten die globalen Grenzen auch für schon gespeicherte Regeln. Der Vergleichswert im Editor ist dann nur der ursprüngliche Vorschlag. Bei höchstens 5 % folgt ein Alarm, auch nach einer Warnung. Zeitfenster, Anwesenheit, Verzögerung und Sperrzeit gelten weiterhin. Bei direktem Sprung auf leer kommt nur der Alarm. Im Modus Manuell erfolgt keine automatische Eskalation.
 
 ### Automatische Wechselvorschläge in Volt
 
-Bei **Variablen analysieren** steht der Vorschlag direkt in der Trefferliste, etwa **Wechsel < 1,15 V**. Beim Übernehmen speichert die PushZentrale die ermittelte Spannungsgruppe in der deaktivierten Regel. Der Wert wandert beim Entladen nicht mit. Unter **Batteriegrenzen** kannst du die drei Voltwerte jeder Gruppe ändern. Die aktiven Voltregeln verwenden jeweils die gespeicherten Gruppengrenzen. **Volt kritisch** wählt die frühere Warnung.
+Bei **Variablen analysieren** steht der Vorschlag direkt in der Trefferliste, etwa **Wechsel < 1,15 V**. Beim Übernehmen speichert die PushZentrale die ermittelte Spannungsgruppe in der deaktivierten Regel. Der Wert wandert beim Entladen nicht mit. Unter **Batteriegrenzen** kannst du die beiden Voltwerte jeder Gruppe ändern. Die aktiven Voltregeln verwenden jeweils die gespeicherten Gruppengrenzen.
 
 Hinweise im Objektpfad wie CR2032, 2 × AA oder 9 V haben Vorrang. Fehlen sie, schätzt die Suche die Gruppe anhand der gemessenen Spannung. Bei 1,2 V wird beispielsweise eine übliche 1,5-V-Alkalibatterie angenommen. Eine einzelne Messung bestimmt weder Bauform noch Ladezustand eindeutig. Prüfe gekennzeichnete Schätzungen vor dem Aktivieren. Bei unplausiblen Werten bleibt die Regel gesperrt. Die Vorschläge gelten für nicht aufladbare Batterien und Messwerte in Volt.
 
-| Gruppe | Wechsel unter (V) | Kritische Geräte unter (V) | Leer bis einschliesslich (V) |
-|---|---:|---:|---:|
-| 1,5 V Alkali | 1,150 | 1,200 | 1,050 |
-| 1,55 V | 1,400 | 1,425 | 1,300 |
-| 3 V | 2,580 | 2,673 | 2,300 |
-| 4,5 V | 3,900 | 4,050 | 3,525 |
-| 6 V | 5,160 | 5,347 | 4,600 |
-| 9 V | 7,335 | 7,680 | 6,300 |
-| 12 V | 9,833 | 10,167 | 8,750 |
-| 2 × 1,5 V Alkali | 2,300 | 2,400 | 2,100 |
-| 3 V Lithium (CR) | 2,540 | 2,620 | 2,200 |
-| 1,5 V Lithium | 1,450 | 1,500 | 1,300 |
+| Gruppe | Wechsel unter (V) | Leer bis einschliesslich (V) |
+|---|---:|---:|
+| 1,5 V Alkali | 1,150 | 1,050 |
+| 1,55 V | 1,400 | 1,300 |
+| 3 V | 2,580 | 2,300 |
+| 4,5 V | 3,900 | 3,525 |
+| 6 V | 5,160 | 4,600 |
+| 9 V | 7,335 | 6,300 |
+| 12 V | 9,833 | 8,750 |
+| 2 × 1,5 V Alkali | 2,300 | 2,100 |
+| 3 V Lithium (CR) | 2,540 | 2,200 |
+| 1,5 V Lithium | 1,450 | 1,300 |
 
-Die Startwerte sind aus den [DG65-Spannungskurven](https://github.com/DG65/Batteriewaechter/blob/beta/Batteriewaechter/BWACHZelle.php) für 20 %, 30 % und 5 % interpoliert. Bei mehrdeutigen Gruppen sind es eigene Näherungen aus dem Mittel passender Bauarten. Für 3 V ohne Typangabe zählen eine Lithiumzelle sowie zwei Alkalizellen oder zwei Lithium-AA in Reihe. Die Voltwerte bleiben unabhängig von späteren Änderungen der Prozentgrenzen. Es besteht keine Abhängigkeit vom Batteriewächter. Bestehende manuelle Regeln bleiben unverändert.
+Die Startwerte sind aus den [DG65-Spannungskurven](https://github.com/DG65/Batteriewaechter/blob/beta/Batteriewaechter/BWACHZelle.php) für 20 % und 5 % interpoliert. Bei mehrdeutigen Gruppen sind es eigene Näherungen aus dem Mittel passender Bauarten. Für 3 V ohne Typangabe zählen eine Lithiumzelle sowie zwei Alkalizellen oder zwei Lithium-AA in Reihe. Die Voltwerte bleiben unabhängig von späteren Änderungen der Prozentgrenzen. Es besteht keine Abhängigkeit vom Batteriewächter. Bestehende manuelle Regeln bleiben unverändert.
 
 ## Testversand
 

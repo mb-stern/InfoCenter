@@ -2,30 +2,29 @@
 
 class PushZentrale extends IPSModuleStrict
 {
-    // Total nominal voltage, then low, critical-device low and empty in volts.
+    // Total nominal voltage, then low and empty in volts.
     private const VOLTS = [
-        'V1p5' => [1.15, 1.2, 1.05], // 1,5 V Alkali
-        'V1p55' => [1.4, 1.425, 1.3], // 1,55 V
-        'V3' => [2.58, 2.673, 2.3], // 3 V
-        'V4p5' => [3.9, 4.05, 3.525], // 4,5 V
-        'V6' => [5.16, 5.347, 4.6], // 6 V
-        'V9' => [7.335, 7.68, 6.3], // 9 V
-        'V12' => [9.833, 10.167, 8.75], // 12 V
-        'Pair' => [2.3, 2.4, 2.1], // 2 × 1,5 V Alkali
-        'Coin' => [2.54, 2.62, 2.2], // 3 V Lithium (CR)
-        'AAli' => [1.45, 1.5, 1.3], // 1,5 V Lithium
+        'V1p5' => [1.15, 1.05], // 1,5 V Alkali
+        'V1p55' => [1.4, 1.3], // 1,55 V
+        'V3' => [2.58, 2.3], // 3 V
+        'V4p5' => [3.9, 3.525], // 4,5 V
+        'V6' => [5.16, 4.6], // 6 V
+        'V9' => [7.335, 6.3], // 9 V
+        'V12' => [9.833, 8.75], // 12 V
+        'Pair' => [2.3, 2.1], // 2 × 1,5 V Alkali
+        'Coin' => [2.54, 2.2], // 3 V Lithium (CR)
+        'AAli' => [1.45, 1.3], // 1,5 V Lithium
     ];
 
     public function Create(): void
     {
         parent::Create();
         foreach (self::VOLTS as $cell => $limits) {
-            foreach (['Low', 'Critical', 'Empty'] as $index => $field) {
+            foreach (['Low', 'Empty'] as $index => $field) {
                 $this->RegisterPropertyFloat('Volt' . $cell . $field, $limits[$index]);
             }
         }
         $this->RegisterPropertyInteger('LowPercent', 20);
-        $this->RegisterPropertyInteger('CriticalLowPercent', 30);
         $this->RegisterPropertyInteger('EmptyPercent', 5);
         $this->RegisterPropertyString('Targets', '[]');
         $this->RegisterPropertyString('Rules', '[]');
@@ -66,13 +65,12 @@ class PushZentrale extends IPSModuleStrict
         $mode = $r['BatteryMode'] ?? 'Manuell';
         if (str_starts_with($mode, 'Volt')) {
             $prefix = 'Volt' . $r['CellType'];
-            $low = $this->ReadPropertyFloat($prefix . ($mode === 'Volt kritisch' ? 'Critical' : 'Low'));
+            $low = $this->ReadPropertyFloat($prefix . 'Low');
             $empty = $this->ReadPropertyFloat($prefix . 'Empty');
             return [$low, $empty];
         }
         $scale = str_starts_with($mode, 'Matter') ? 2 : 1;
-        $low = str_contains($mode, 'kritisch') ? 'CriticalLowPercent' : 'LowPercent';
-        return [$scale * $this->ReadPropertyInteger($low), $scale * $this->ReadPropertyInteger('EmptyPercent')];
+        return [$scale * $this->ReadPropertyInteger('LowPercent'), $scale * $this->ReadPropertyInteger('EmptyPercent')];
     }
 
     private function voltageGroup(string $path, float $value): array

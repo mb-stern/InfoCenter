@@ -12,12 +12,12 @@ class IPSModuleStrict {
     public function ApplyChanges(): void {}
     public array $targets = [['VisuID'=>2]];
     function ReadPropertyString($k) {return json_encode($k==='Targets' ? $this->targets : $this->rules);}
-    public array $limits=['LowPercent'=>20,'CriticalLowPercent'=>30,'EmptyPercent'=>5];
+    public array $limits=['LowPercent'=>20,'EmptyPercent'=>5];
     public array $volts=[];
     function ReadPropertyFloat($k) {
         if (isset($this->volts[$k])) return $this->volts[$k];
         $cells=(new ReflectionClass($this))->getConstant('VOLTS');
-        foreach ($cells as $cell=>$limits) foreach (['Low','Critical','Empty'] as $i=>$suffix)
+        foreach ($cells as $cell=>$limits) foreach (['Low','Empty'] as $i=>$suffix)
             if ($k==='Volt'.$cell.$suffix) return $limits[$i];
         throw new Exception($k);
     }
@@ -212,13 +212,13 @@ $m->rules[0]['BatteryMode']='Prozent kritisch';
 $m->ApplyChanges();
 $values[102]=29;
 $m->Tick();
-check(count($out)===3,'Kritische Geräte unter 30');
+check(count($out)===2,'Alte Prozentregel verwendet normale Grenze');
 $m->limits['LowPercent']=35;
 $m->rules[0]['BatteryMode']='Matter 0–200';
 $m->ApplyChanges();
 $values[102]=69;
 $m->Tick();
-check(count($out)===4 && str_contains($out[3][2],'34.5'),'Angepasster Grenzwert und Matter-Skalierung');
+check(count($out)===3 && str_contains($out[2][2],'34.5'),'Angepasster Grenzwert und Matter-Skalierung');
 $before=$m->history;
 $out=[];
 $row=json_encode(['Source'=>102,'Enabled'=>false,'Body'=>'Stand {wert}','Sound'=>'duck']);
@@ -253,16 +253,20 @@ $m->rules=[$volt];
 $m->ApplyChanges();
 $values[118]=1.18;
 $m->Tick();
-check(count($out)===3,'Kritische Alkalibatterie unter 1,20 V');
-$m->volts['VoltV1p5Critical']=1.25;
+check(count($out)===2,'Alte Voltregel verwendet normale Grenze');
+$m->volts['VoltV1p5Low']=1.25;
 $values[118]=1.5;
 $m->Tick();
 $values[118]=1.24;
 $m->Tick();
-check(count($out)===4,'Eigene Voltgrenze');
+check(count($out)===3,'Eigene Voltgrenze');
 $m->volts['VoltV1p5Empty']=1.3;
 $m->ApplyChanges();
 check($m->status===201,'Ungültige Spannungsgrenzen abweisen');
 $fixture[118]['ObjectName']='Akku Li-Ion';
 $m->Suggest('[]',0);
 check(!in_array(118,array_column($m->fields['Suggestions'],'ID')),'Akku nicht als Voltregel vorschlagen');
+
+$limits=$form['elements'][5]['items'];
+check($limits[1]['items'][1]['name']==='LowPercent' && $limits[3]['items'][1]['name']==='VoltV1p5Low' && !in_array('ExpansionPanel',array_column($limits,'type')),'Prozent und Volt direkt untereinander');
+check(!preg_match('/kritisch|Critical|wichtige Geräte/i',json_encode($form, JSON_UNESCAPED_UNICODE)),'Keine Sondergrenzen im Formular');
