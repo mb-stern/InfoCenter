@@ -6,13 +6,14 @@ class IPSModuleStrict {
     public array $rules = [], $watch = [];
     public array $fields = [];
     public string $ignored='{}';
-    function UpdateFormField($k,$attr,$json) {$this->fields[$k]=json_decode($json,true);}
+    function UpdateFormField($k,$attr,$json) {$this->fields[$k]=$attr==='values'?json_decode($json,true):$json;}
     public string $history = '{}';
     public int $status;
     public function ApplyChanges(): void {}
     public array $targets = [['VisuID'=>2]];
     function ReadPropertyString($k) {return json_encode($k==='Targets' ? $this->targets : $this->rules);}
-    function ReadPropertyInteger($k) {return 2;}
+    public array $limits=['LowPercent'=>20,'CriticalLowPercent'=>30,'EmptyPercent'=>5];
+    function ReadPropertyInteger($k) {return $this->limits[$k];}
     function ReadAttributeString($k) {return $k==='Ignored' ? $this->ignored : $this->history;}
     function WriteAttributeString($k,$v) {if ($k==='Ignored') $this->ignored=$v; else $this->history=$v;}
     function GetMessageList() {return $this->watch;}
@@ -126,8 +127,8 @@ $m->Tick();
 check(array_column($out,0)===[2,3,2,3],'Alle Regeln nutzen dieselben globalen Ziele');
 
 function IPS_GetVariableList() {return array_keys($GLOBALS['samples']);}
-function IPS_GetLocation($id) {return "Raum / $id";}
-function IPS_GetObject($id) {return ['ObjectName'=>$id===106?'Akku':'Gerät','ObjectIdent'=>$id===107?'LOWBAT':''];}
+function IPS_GetLocation($id) {return $GLOBALS["fixture"][$id]["ObjectName"] ?? "Raum / $id";}
+function IPS_GetObject($id) {return $GLOBALS['fixture'][$id] ?? ['ObjectName'=>$id===106?'Akku':'Gerät','ObjectIdent'=>$id===107?'LOWBAT':''];}
 function IPS_VariableProfileExists($key) {return false;}
 $samples=[
     101=>['VariableType'=>0,'VariablePresentation'=>['PRESENTATION'=>'{60AE6B26-B3E2-BDB1-A3A1-BE232940664B}']],
@@ -146,7 +147,7 @@ $m->Suggest('[]',0);
 $list=array_column($m->fields['Suggestions'],null,'ID');
 check(count($list)===9 && !isset($list[105]) && $list[104]['Kind']==='Schalter','Schaltaktion und deaktivierte Aktion');
 check($list[101]['Hint']==='Schalterdarstellung' && $list[103]['Condition']==='= 4','Neue Darstellung und Enumeration');
-check($list[102]['Condition']==='< 20' && $list[106]['Condition']==='Wert festlegen','Prozent und unklare Akkustufen');
+check(str_starts_with($list[102]['Condition'],'< 20 %') && $list[106]['Condition']==='Wert festlegen','Prozent und unklare Akkustufen');
 check($list[107]['Kind']==='Batterie' && $list[108]['Kind']==='Batterie' && $list[109]['Condition']==='Aus','Ident, Altprofil und invertierter Zustand');
 $m->Suggest('[]',-101);
 check(!in_array(101,array_column($m->fields['Suggestions'],'ID')),'Ignorieren');
@@ -160,7 +161,7 @@ check(count($m->fields['Rules'])===2 && count($m->fields['Suggestions'])===7,'Ke
 
 $form=json_decode(file_get_contents(__DIR__.'/../PushZentrale/form.json'),true,512,JSON_THROW_ON_ERROR);
 $names=array_column($form['elements'],'name');
-$panel=$form['elements'][3]['items'];
+$panel=$form['elements'][4]['items'];
 check(in_array('Rules',$names,true) && $panel[2]['name']==='Suggestions','Regeln und Vorschläge im selben Formularbereich');
 $buttons=[$panel[1],...$panel[3]['items']];
 foreach ($buttons as $button) {
@@ -168,4 +169,56 @@ foreach ($buttons as $button) {
     token_get_all('<?php '.$code,TOKEN_PARSE);
     check(str_starts_with($code,'if (!isset($Rules)') && str_contains($code,'return;') &&
         str_contains($code,'foreach ($Rules as $row)'),'Geschützter Zugriff – '.$button['caption']);
+}
+
+$fixture=[
+  111=>['ObjectName'=>'Sensor','ObjectIdent'=>'BATTERY_OK'],
+  112=>['ObjectName'=>'Sensor','ObjectIdent'=>'BatPercentRemaining'],
+  113=>['ObjectName'=>'Batterie','ObjectIdent'=>'Battery'],
+  114=>['ObjectName'=>'Fensterkontakt','ObjectIdent'=>'STATE'],
+  115=>['ObjectName'=>'Wasserpumpe','ObjectIdent'=>'STATE'],
+  116=>['ObjectName'=>'Licht','ObjectIdent'=>'STATE'],
+  117=>['ObjectName'=>'FTP','ObjectIdent'=>'FTP'],
+  118=>['ObjectName'=>'Batteriespannung','ObjectIdent'=>'BatteryVoltage']
+];
+foreach ($fixture as $id=>$obj) {
+    $samples[$id]=['VariableType'=>in_array($id,[112,113,118])?1:0,'VariableAction'=>71111];
+}
+$samples[113]['VariablePresentation']=['OPTIONS'=>array_map(fn($n)=>['Value'=>$n,'Caption'=>"Stufe $n"],range(0,5))];
+$m->Suggest('[]',0);
+$list=array_column($m->fields['Suggestions'],null,'ID');
+check($list[111]['Condition']==='Aus' && str_contains($list[112]['Hint'],'Matter'),'Invertierte Meldung und Matter');
+check($list[113]['Condition']==='≤ 1, leer 0' && $list[118]['Condition']==='Wert festlegen','Batteriestufen und Spannung');
+check(array_values(array_intersect(array_keys($list),[114,115,116,117]))===[114,115,116,117],'Schalter priorisieren');
+$out=[];
+$m->targets=[['VisuID'=>2]];
+$m->rules=[['Source'=>102,'Enabled'=>true,'BatteryMode'=>'Prozent','Priority'=>'Warnung']];
+$m->ApplyChanges();
+foreach ([20,19,15,5,4,0] as $v) {
+    $values[102]=$v;
+    $m->Tick();
+}
+check(count($out)===2 && str_starts_with($out[0][1],'Warnung') && str_starts_with($out[1][1],'Alarm'),'Schwach unter 20 und leer bis 5 ohne doppelte Meldung');
+$m->rules[0]['BatteryMode']='Prozent kritisch';
+$m->ApplyChanges();
+$values[102]=29;
+$m->Tick();
+check(count($out)===3,'Kritische Geräte unter 30');
+$m->limits['LowPercent']=35;
+$m->rules[0]['BatteryMode']='Matter 0–200';
+$m->ApplyChanges();
+$values[102]=69;
+$m->Tick();
+check(count($out)===4 && str_contains($out[3][2],'34.5'),'Angepasster Grenzwert und Matter-Skalierung');
+$before=$m->history;
+$out=[];
+$m->TestPush('[2,3,2]');
+check(array_column($out,0)===[2,3],'Allgemeiner Test an beide Visus');
+$m->TestRule('[2,3]',json_encode(['Source'=>102,'Enabled'=>false,'Body'=>'Stand {wert}','Sound'=>'duck']));
+check(count($out)===4 && $out[2][2]==='Stand 69' && $out[3][3]==='duck' && str_starts_with($out[2][1],'TEST') && $before===$m->history,'Regeltest ohne Statusänderung');
+check(str_contains($m->TestPush('[]'),'auswählen') && count($out)===4,'Kein Test ohne Ziel');
+
+foreach ($form['elements'][3]['items'] as $btn) {
+    token_get_all('<?php '.$btn['onClick'], TOKEN_PARSE);
+    check(!empty($btn['confirm']) && str_contains($btn['onClick'],'$Targets'),'Formular – '.$btn['caption']);
 }

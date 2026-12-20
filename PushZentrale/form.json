@@ -324,6 +324,52 @@
                     "edit": {
                         "type": "CheckBox"
                     }
+                },
+                {
+                    "name": "BatteryMode",
+                    "caption": "Batterieauswertung",
+                    "add": "Manuell",
+                    "width": "130px",
+                    "visible": false,
+                    "edit": {
+                        "type": "Select",
+                        "options": [
+                            {
+                                "caption": "Manuell",
+                                "value": "Manuell"
+                            },
+                            {
+                                "caption": "Prozent",
+                                "value": "Prozent"
+                            },
+                            {
+                                "caption": "Prozent kritisch",
+                                "value": "Prozent kritisch"
+                            },
+                            {
+                                "caption": "Matter 0–200",
+                                "value": "Matter 0–200"
+                            },
+                            {
+                                "caption": "Matter kritisch 0–200",
+                                "value": "Matter kritisch 0–200"
+                            },
+                            {
+                                "caption": "Batteriestufen",
+                                "value": "Batteriestufen"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "name": "StageEmpty",
+                    "caption": "Leere Stufe (nur Batteriestufen)",
+                    "add": "",
+                    "width": "130px",
+                    "visible": false,
+                    "edit": {
+                        "type": "ValidationTextBox"
+                    }
                 }
             ],
             "form": [
@@ -541,6 +587,63 @@
                             "caption": "Nur bei Abwesenheit"
                         }
                     ]
+                },
+                {
+                    "name": "BatteryMode",
+                    "caption": "Batterieauswertung",
+                    "type": "Select",
+                    "options": [
+                        {
+                            "caption": "Manuell",
+                            "value": "Manuell"
+                        },
+                        {
+                            "caption": "Prozent",
+                            "value": "Prozent"
+                        },
+                        {
+                            "caption": "Prozent kritisch",
+                            "value": "Prozent kritisch"
+                        },
+                        {
+                            "caption": "Matter 0–200",
+                            "value": "Matter 0–200"
+                        },
+                        {
+                            "caption": "Matter kritisch 0–200",
+                            "value": "Matter kritisch 0–200"
+                        },
+                        {
+                            "caption": "Batteriestufen",
+                            "value": "Batteriestufen"
+                        }
+                    ]
+                },
+                {
+                    "name": "StageEmpty",
+                    "caption": "Leere Stufe (nur Batteriestufen)",
+                    "type": "ValidationTextBox"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Bei Prozent und Matter gelten die globalen Batteriegrenzen statt Vergleichswert und Bedingung."
+                }
+            ]
+        },
+        {
+            "type": "RowLayout",
+            "items": [
+                {
+                    "type": "Button",
+                    "caption": "Testnachricht senden",
+                    "confirm": "Eine Testnachricht an alle oben ausgewählten Ziel-Visus senden?",
+                    "onClick": "$ids = []; foreach (($Targets ?? []) as $entry) { $ids[] = (int) $entry['VisuID']; } echo PZST_TestPush($id, json_encode($ids));"
+                },
+                {
+                    "type": "Button",
+                    "caption": "Markierte Regel testen",
+                    "confirm": "Markierte Regel unabhängig von Aktivierung und Bedingung als TEST an alle ausgewählten Visus senden?",
+                    "onClick": "if (!isset($Rules) || !(int) $Rules['Source']) { echo 'Bitte eine Regel markieren.'; return; } $row = []; foreach (['Source','Title','Body','Priority','Sound','BatteryMode'] as $key) { $row[$key] = $Rules[$key]; } $ids = []; foreach (($Targets ?? []) as $entry) { $ids[] = (int) $entry['VisuID']; } echo PZST_TestRule($id, json_encode($ids), json_encode($row));"
                 }
             ]
         },
@@ -550,7 +653,7 @@
             "items": [
                 {
                     "type": "Label",
-                    "caption": "Die Analyse liest nur Metadaten. Übernommene Regeln bleiben deaktiviert. Bedingung vor dem Aktivieren prüfen."
+                    "caption": "Lokale Suche ohne Zusatzmodule. Neue Regeln bleiben deaktiviert."
                 },
                 {
                     "type": "Button",
@@ -590,7 +693,7 @@
                         {
                             "name": "Condition",
                             "caption": "Bedingung",
-                            "width": "145px",
+                            "width": "210px",
                             "quickFilter": true,
                             "save": false
                         },
@@ -623,6 +726,42 @@
                             "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $rows[] = $row; } PZST_Suggest($id, json_encode($rows), -1);"
                         }
                     ]
+                },
+                {
+                    "type": "Label",
+                    "name": "DetectionStatus",
+                    "caption": "Noch keine Analyse ausgeführt."
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Batteriegrenzen",
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Für automatische Batterieregeln. Die Leergrenze muss unter beiden Warnschwellen liegen."
+                },
+                {
+                    "name": "LowPercent",
+                    "caption": "Schwach unter (%)",
+                    "type": "NumberSpinner",
+                    "minimum": 1,
+                    "maximum": 100
+                },
+                {
+                    "name": "CriticalLowPercent",
+                    "caption": "Kritische Geräte schwach unter (%)",
+                    "type": "NumberSpinner",
+                    "minimum": 1,
+                    "maximum": 100
+                },
+                {
+                    "name": "EmptyPercent",
+                    "caption": "Leer bis einschliesslich (%)",
+                    "type": "NumberSpinner",
+                    "minimum": 0,
+                    "maximum": 100
                 }
             ]
         }

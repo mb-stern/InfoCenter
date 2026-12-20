@@ -5,6 +5,9 @@ class PushZentrale extends IPSModuleStrict
     public function Create(): void
     {
         parent::Create();
+        $this->RegisterPropertyInteger('LowPercent', 20);
+        $this->RegisterPropertyInteger('CriticalLowPercent', 30);
+        $this->RegisterPropertyInteger('EmptyPercent', 5);
         $this->RegisterPropertyString('Targets', '[]');
         $this->RegisterPropertyString('Rules', '[]');
         $this->RegisterAttributeString('History', '{}');
@@ -12,6 +15,100 @@ class PushZentrale extends IPSModuleStrict
         $this->RegisterTimer('Check', 0, 'PZST_Tick($_IPS["TARGET"]);');
     }
 
+
+
+    public function TestPush(string $Targets): string
+    {
+        return $this->testTargets($Targets, null);
+    }
+
+    public function TestRule(string $Targets, string $Row): string
+    {
+        $rule = json_decode($Row, true, 512, JSON_THROW_ON_ERROR) + $this->ruleDefaults();
+        if (!$rule['Source'] || !IPS_VariableExists((int) $rule['Source']) || !trim($rule['Body'])) {
+            return 'Bitte eine Regel mit gültiger Variable und Nachricht auswählen.';
+        }
+        return $this->testTargets($Targets, $rule);
+    }
+
+    private function testTargets(string $Targets, ?array $rule): string
+    {
+        $results = [];
+        $targets = array_unique(array_map('intval', json_decode($Targets, true, 512, JSON_THROW_ON_ERROR)));
+        foreach ($targets as $target) {
+            try {
+                if (!in_array($this->channel($target), ['VISU', 'WFC'], true)) {
+                    throw new RuntimeException('Keine gültige Visu');
+                }
+                if ($rule === null) {
+                    $this->dispatch($target, 'PushZentrale – Test', 'Testnachricht um ' . date('H:i:s'), 'bell');
+                } else {
+                    $rule['Target'] = $target;
+                    $rule['Priority'] = 'TEST ' . $rule['Priority'];
+                    $this->notify($rule, $rule['Body'], GetValue((int) $rule['Source']), false);
+                }
+                $results[] = IPS_GetName($target) . ' – angenommen';
+            } catch (Throwable $e) {
+                $results[] = $target . ' – ' . $e->getMessage();
+            }
+        }
+        return $results ? implode(PHP_EOL, $results) : 'Bitte zuerst eine Ziel-Visu auswählen.';
+    }
+
+    private function thresholds(array $r): array
+    {
+        $mode = $r['BatteryMode'] ?? 'Manuell';
+        $scale = str_starts_with($mode, 'Matter') ? 2 : 1;
+        $low = str_contains($mode, 'kritisch') ? 'CriticalLowPercent' : 'LowPercent';
+        return [$scale * $this->ReadPropertyInteger($low), $scale * $this->ReadPropertyInteger('EmptyPercent')];
+    }
+
+    private function batteryDraft(array $v, array $obj, array $p, array $profile, string $kind): array
+    {
+        $id = $v['VariableID'];
+        $rule = ['Source'=>$id, 'Enabled'=>false, 'Priority'=>'Warnung', 'Title'=>'Batterie',
+            'Body'=>'Batterie prüfen – {name} ({wert})', 'Op'=>'<', 'Limit'=>'', 'BatteryMode'=>'Manuell'];
+        $condition = 'Wert festlegen';
+        $hint = 'Grenzwert prüfen';
+        if ($kind === 'percent' || $kind === 'levels') {
+            $matter = stripos($obj['ObjectIdent'] ?? '', 'BatPercentRemaining') !== false;
+            $levels = $p['OPTIONS'] ?? ($profile['Associations'] ?? []);
+            if (!empty($p['INTERVALS_ACTIVE']) && empty($p['PERCENTAGE'])) {
+                $levels = $p['INTERVALS'] ?? [];
+            }
+            if (is_string($levels)) {
+                $levels = json_decode($levels, true) ?: [];
+            }
+            $stages = [];
+            foreach ($levels as $entry) {
+                $value = $entry['Value'] ?? $entry['IntervalMinValue'] ?? null;
+                $label = trim($entry['Name'] ?? $entry['Caption'] ?? $entry['ConstantValue'] ?? '');
+                if (is_numeric($value) && $label !== '' && !preg_match('/unknown|unbekannt/iu', $label)) {
+                    $stages[] = (int) $value;
+                }
+            }
+            sort($stages);
+            $percentUnit = str_contains($p['SUFFIX'] ?? $profile['Suffix'] ?? '', '%') || !empty($p['PERCENTAGE']);
+            if (!$matter && !$percentUnit && $v['VariableType'] === 1 && count($stages) >= 3 && count($stages) <= 10) {
+                $rule['BatteryMode'] = 'Batteriestufen';
+                $rule['StageEmpty'] = (string) $stages[0];
+                $rule['Op'] = '<=';
+                $rule['Limit'] = (string) $stages[count($stages) >= 4 ? 1 : 0];
+                $condition = '≤ ' . $rule['Limit'] . ', leer ' . $rule['StageEmpty'];
+                $hint = 'Stufen statt Prozent';
+            } elseif ($kind === 'percent') {
+                $rule['BatteryMode'] = $matter ? 'Matter 0–200' : 'Prozent';
+                [$low, $empty] = $this->thresholds($rule);
+                $factor = $matter ? 2 : 1;
+                $rule['Limit'] = (string) $low;
+                $condition = '< ' . ($low / $factor) . ' %, leer ≤ ' . ($empty / $factor) . ' %';
+                $hint = $rule['BatteryMode'];
+            }
+        } elseif ($kind === 'voltage') {
+            $hint = 'Voltgrenze selbst setzen';
+        }
+        return [$rule, ['ID'=>$id, 'Kind'=>'Batterie', 'Hint'=>$hint, 'Condition'=>$condition]];
+    }
 
     private function ruleDefaults(): array
     {
@@ -37,9 +134,37 @@ class PushZentrale extends IPSModuleStrict
         $meta = $name . ' ' . $ident . ' ' . $icons . ' ' . ($p['PROFILE'] ?? '') . ' ' .
             ($profile['ProfileName'] ?? '') . ' ' . json_encode($options, JSON_UNESCAPED_UNICODE);
         $battery = preg_match('/batter|akku|low[_ -]?bat|bat(t)?[_ -]?(level|low|state|volt|charge|pct)|(^|[^a-z])batt?([^a-z]|$)/iu', $meta);
+        $path = IPS_GetLocation($v['VariableID']);
+        $profileName = $profile['ProfileName'] ?? '';
+        $rawId = $obj['ObjectIdent'] ?? '';
+        $battery = $battery || preg_match('/BatPercentRemaining|BatReplacementNeeded|Operating_?Voltage$/i', $rawId);
+        if ($battery && preg_match('/(zyklen|strom|leistung|preis|kosten|entladung|kwh|reserve|ladeziel|speicher|inverter|photovoltaik|wallbox)/iu', $name . ' ' . $path)) {
+            return null;
+        }
+        if ($battery && preg_match('/^(battery|bat|batt)_?(status|state)$/i', $rawId) && $profileName !== '' && !str_starts_with($profileName, '~') && empty($options) && empty($profile['Suffix'])) {
+            return null;
+        }
+        if ($battery && in_array($type, [1, 2], true)) {
+            $unit = trim($p['SUFFIX'] ?? $profile['Suffix'] ?? '');
+            $volts = preg_match('/volt|spannung/i', $meta) || strtolower($unit) === 'v';
+            if ($volts && ($v['VariableValue'] ?? 0) > 30) {
+                return null;
+            }
+            $percent = $unit === '%' || str_contains($name, '%') || preg_match('/^batterie(stand|zustand|status)?$/iu', trim($name)) || $profileName === '~Battery.100'
+                || (!empty($p['PERCENTAGE']) && ($p['MAX'] ?? null) == 100 && ($p['MIN'] ?? 0) == 0)
+                || preg_match('/BatPercentRemaining|battery_?(percent(age)?|level|charge(_?state)?|variable)$|^(bat|batt|battery)$/i', $rawId);
+            $levels = is_array($options) && count($options) >= 3 || !empty($p['INTERVALS_ACTIVE']);
+            if ($volts || $percent || $levels) {
+                return $this->batteryDraft($v, $obj, $p, $profile, $volts ? 'voltage' : ($percent ? 'percent' : 'levels'));
+            }
+        }
         $action = ($v['VariableCustomAction'] ?? 0) ?: ($v['VariableAction'] ?? 0);
         $switchUI = strtoupper($p['PRESENTATION'] ?? '') === '{60AE6B26-B3E2-BDB1-A3A1-BE232940664B}';
         $named = preg_match('/schalter|switch|relais|relay|steckdose|onoff|taster|fensterkontakt|türkontakt|doorcontact|windowcontact|schaltzustand/iu', $meta);
+        $contact = preg_match('/fenster|tür|tuere?|window|door|tor(kontakt|antrieb)|kontakt|contact/iu', $meta . ' ' . $path);
+        $device = preg_match('/pumpe|pump|steckdose|socket|boiler|heizstab|lüfter|ventilator|ventil|waschmaschine|tumbler|geschirr|trockner/iu', $path);
+        $light = preg_match('/licht|lampe|light|relais|relay/iu', $path);
+        $setting = preg_match('/config|install.?test|ftp|e-?mail|tracking|kamera|aufzeichnung|status.?led|led.?status|mute|automatik|modus|enabled|option|testbool|duty.?cycle|unreach|sabotage/i', $name . ' ' . $rawId);
         $on = $low = null;
         $off = false;
         foreach ($options as $option) {
@@ -47,24 +172,30 @@ class PushZentrale extends IPSModuleStrict
                 continue;
             }
             $caption = trim($option['Caption'] ?? $option['Name'] ?? '');
-            if (preg_match('/^(an|ein|on|aktiv|eingeschaltet)$/iu', $caption)) {
+            if (preg_match('/^(an|ein|on|aktiv|eingeschaltet|offen|open|geöffnet)$/iu', $caption)) {
                 $on = $option['Value'];
             }
-            if (preg_match('/^(aus|off|inaktiv|ausgeschaltet)$/iu', $caption)) {
+            if (preg_match('/^(aus|off|inaktiv|ausgeschaltet|geschlossen|closed)$/iu', $caption)) {
                 $off = true;
             }
             if (preg_match('/schwach|leer|niedrig|kritisch|wechseln|\blow\b|empty/iu', $caption)) {
                 $low = $option['Value'];
             }
         }
-        if (!$battery && !$switchUI && !$named && !($type === 0 && $action > 1) && !($off && $on !== null)) {
+        if (!$battery && $setting && !$switchUI && !$named && $action <= 1 && !$off) {
+            return null;
+        }
+        if (!$battery && !($type === 0 && !$setting && ($contact || $device || $light) && preg_match('/state|status|kontakt|contact|fenster|window|door|tür|schalt|pumpe|relais|licht|steckdose/iu', $meta)) && !$switchUI && !$named && !($type === 0 && $action > 1) && !($off && $on !== null)) {
             return null;
         }
         $op = $type === 0 ? 'Ein' : '=';
         $limit = $type === 3 || $type === 0 ? '' : '1';
         $hint = 'Wert und Richtung prüfen';
         $mapped = $battery ? $low : $on;
-        if ($mapped !== null) {
+        if ($battery && $type === 0 && ($profileName === '~Battery.Reversed' || preg_match('/battery_?ok$/i', $rawId))) {
+            $op = 'Aus';
+            $hint = 'Batterie OK invertiert';
+        } elseif ($mapped !== null) {
             if ($type === 0) {
                 $op = (bool) $mapped ? 'Ein' : 'Aus';
             } else {
@@ -73,12 +204,6 @@ class PushZentrale extends IPSModuleStrict
             $hint = 'Zustandsbezeichnung';
         } elseif ($battery && $type === 0 && preg_match('/low[_ -]?bat|bat(t|tery)?[_ -]?low|~Battery\b|schwach/i', $meta)) {
             $hint = 'Batteriewarnung';
-        } elseif ($battery && in_array($type, [1, 2], true) &&
-            (str_contains($p['SUFFIX'] ?? $profile['Suffix'] ?? '', '%') || str_contains($name, '%')
-             || (!empty($p['PERCENTAGE']) && ($p['MAX'] ?? null) == 100 && ($p['MIN'] ?? null) == 0))) {
-            $op = '<';
-            $limit = '20';
-            $hint = 'Prozentwert';
         } elseif ($battery || $type !== 0) {
             $limit = '';
         } elseif ($switchUI) {
@@ -86,7 +211,14 @@ class PushZentrale extends IPSModuleStrict
         } elseif ($action > 1) {
             $hint = 'Schaltbare Ja/Nein-Variable';
         }
-        $kind = $battery ? 'Batterie' : 'Schalter';
+        $kind = match (true) {
+            (bool) $battery => 'Batterie',
+            (bool) $setting => 'Einstellung',
+            (bool) $contact => 'Kontakt',
+            (bool) $device => 'Gerät',
+            (bool) $light => 'Licht / Relais',
+            default => 'Schalter'
+        };
         $rule = ['Source' => $v['VariableID'], 'Enabled' => false, 'Op' => $op, 'Limit' => $limit,
             'Priority' => $battery ? 'Warnung' : 'Info', 'Title' => $kind,
             'Body' => $battery ? 'Batterie prüfen – {name} ({wert})' : '{name} meldet {wert}'];
@@ -139,7 +271,9 @@ class PushZentrale extends IPSModuleStrict
                 $this->SendDebug('Analyse', 'Variable ' . $id . ' – ' . $e->getMessage(), 0);
             }
         }
-        usort($items, static fn($a, $b) => [$a['Kind'], $a['Path']] <=> [$b['Kind'], $b['Path']]);
+        $rank = array_flip(['Batterie', 'Kontakt', 'Gerät', 'Licht / Relais', 'Schalter', 'Einstellung']);
+        usort($items, static fn($a, $b) => [$rank[$a['Kind']], $a['Path']] <=> [$rank[$b['Kind']], $b['Path']]);
+        $this->UpdateFormField('DetectionStatus', 'caption', count($items) . ' lokale Vorschläge');
         if ($added) {
             $this->UpdateFormField('Rules', 'values', json_encode($rules, JSON_THROW_ON_ERROR));
         }
@@ -196,6 +330,17 @@ class PushZentrale extends IPSModuleStrict
             }
         }
         $type = IPS_GetVariable((int) $r['Source'])['VariableType'];
+        if ($r['BatteryMode'] !== 'Manuell') {
+            if (!in_array($type, [1, 2], true)) {
+                return 'Batterieauswertung benötigt eine Zahl';
+            }
+            if ($r['BatteryMode'] === 'Batteriestufen') {
+                return is_numeric($r['StageEmpty']) && is_numeric($r['Limit']) && $r['StageEmpty'] <= $r['Limit']
+                    ? '' : 'Batteriestufen prüfen';
+            }
+            [$low, $empty] = $this->thresholds($r);
+            return $empty < $low ? '' : 'Leergrenze muss unter der Warnschwelle liegen';
+        }
         if (in_array($r['Op'], ['Ein', 'Aus'], true)) {
             return $type === 0 ? '' : 'Ein/Aus benötigt eine Ja/Nein-Variable';
         }
@@ -257,6 +402,9 @@ class PushZentrale extends IPSModuleStrict
 
     private function keyFor(array $r): string
     {
+        if ($r['BatteryMode'] === 'Manuell') {
+            unset($r['BatteryMode'], $r['StageEmpty']);
+        }
         ksort($r);
         return hash('sha256', json_encode($r));
     }
@@ -330,7 +478,22 @@ class PushZentrale extends IPSModuleStrict
         if ($r['Presence']) {
             $allowed = $allowed && (bool) GetValue((int) $r['Presence']) !== (bool) $r['Away'];
         }
-        if (!$this->matches($r, $value)) {
+        $empty = false;
+        if ($r['BatteryMode'] === 'Batteriestufen') {
+            $empty = $value == $r['StageEmpty'];
+            $active = $value >= $r['StageEmpty'] && $value <= $r['Limit'];
+        } elseif ($r['BatteryMode'] !== 'Manuell') {
+            [$low, $floor] = $this->thresholds($r);
+            $scale = str_starts_with($r['BatteryMode'], 'Matter') ? 2 : 1;
+            if ($value < 0 || $value > 100 * $scale) {
+                return;
+            }
+            $empty = $value <= $floor;
+            $active = $value < $low;
+        } else {
+            $active = $this->matches($r, $value);
+        }
+        if (!$active) {
             unset($s['since']);
             if (!empty($s['sent']) && $allowed && trim($r['Clear'])) {
                 if ($now < ($s['retry'] ?? 0)) {
@@ -338,17 +501,23 @@ class PushZentrale extends IPSModuleStrict
                 }
                 $this->notify($r, $r['Clear'], $value, true);
             }
-            unset($s['sent'], $s['retry']);
+            unset($s['sent'], $s['retry'], $s['empty']);
             return;
         }
         $s['since'] ??= $now;
         $elapsed = $now - ($s['last'] ?? 0);
+        $escalate = $empty && empty($s['empty']);
         if (!$allowed || $now < ($s['retry'] ?? 0) || $now - $s['since'] < 60 * $r['Delay']
             || $elapsed < 60 * $r['Cooldown']
-            || (!empty($s['sent']) && (!$r['Repeat'] || $elapsed < 60 * $r['Repeat']))) {
+            || (!$escalate && !empty($s['sent']) && (!$r['Repeat'] || $elapsed < 60 * $r['Repeat']))) {
             return;
         }
+        if ($empty) {
+            $r['Priority'] = 'Alarm';
+            $r['Body'] = 'Batterie leer – ' . $r['Body'];
+        }
         $this->notify($r, $r['Body'], $value, false);
+        $s['empty'] = $empty;
         $s['last'] = $now;
         $s['sent'] = true;
         unset($s['retry']);
@@ -357,19 +526,26 @@ class PushZentrale extends IPSModuleStrict
     private function notify(array $r, string $body, mixed $value, bool $clear): void
     {
         $id = (int) $r['Source'];
+        if (str_starts_with($r['BatteryMode'], 'Matter')) {
+            $value /= 2;
+        }
         $vars = ['{name}' => IPS_GetName($id), '{wert}' => is_bool($value) ? ($value ? 'Ein' : 'Aus') : (string) $value,
                  '{zeit}' => date('H:i')];
         $prefix = $clear ? 'Entwarnung – ' : $r['Priority'] . ' – ';
         $title = $this->shorten($prefix . strtr($r['Title'], $vars), 32);
         $text = $this->shorten(strtr($body, $vars), 256);
-        $target = $r['Target'];
+        $this->dispatch($r['Target'], $title, $text, $r['Sound']);
+    }
+
+    private function dispatch(int $target, string $title, string $text, string $sound): void
+    {
         $ok = match ($this->channel($target)) {
-            'VISU' => VISU_PostNotificationEx($target, $title, $text, '', $r['Sound'], 0),
-            'WFC' => WFC_PushNotification($target, $title, $text, $r['Sound'], 0),
+            'VISU' => VISU_PostNotificationEx($target, $title, $text, '', $sound, 0),
+            'WFC' => WFC_PushNotification($target, $title, $text, $sound, 0),
             default => false
         };
         if ($ok === false || $ok === 0) {
-            throw new RuntimeException('Versand fehlgeschlagen. Neuer Versuch in fünf Minuten.');
+            throw new RuntimeException('Versand fehlgeschlagen.');
         }
     }
 

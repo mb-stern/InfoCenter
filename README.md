@@ -16,9 +16,32 @@ Mit einer Instanz verwaltest du alle Push-Regeln in IP-Symcon. Jede Zeile verbin
 
 Die lokale Analyse berücksichtigt Namen, Ident, Symbole, Schaltaktionen und Darstellungen, darunter Schalter, Einheiten und Aufzählungen. Die benutzerdefinierte Darstellung hat Vorrang vor der Systemdarstellung. Klassische Profile ergänzen die Erkennung, sind aber keine Voraussetzung. Es werden keine Geräte geschaltet und keine Meldungen gesendet.
 
-- Batterien mit erkennbarer Prozentangabe erhalten den Vorschlag unter 20 %. Bei unbekannter numerischer Skala den Grenzwert selbst festlegen. Bei Ja/Nein-Werten die Bedeutung von Ein und Aus kontrollieren.
+- Zuerst erscheinen Batterien, dann Fenster- und Türkontakte, Geräte wie Pumpen und Steckdosen, Licht und Relais, weitere Schalter und zuletzt Einstellungen wie FTP. Die Zuordnung ist ein Vorschlag. Prüfe insbesondere bei Kontakten, welcher Wert „offen“ bedeutet.
 - Auch schaltbare Einstellungen können erscheinen. Variablen ohne erkennbare Merkmale können fehlen. Manuelle Regeln sind weiterhin möglich.
 - Bereits in Regeln verwendete Variablen fehlen in den Vorschlägen. Ignorierte IDs werden direkt in der Instanz gespeichert. **Ignorierte wieder anzeigen** hebt alle Ausblendungen auf.
+
+## Batteriegrenzen
+
+Die Suche läuft unabhängig von Zusatzmodulen auf der eigenen Symcon-Installation. Sie wertet unter anderem LOWBAT, BATTERY_OK, Batteriestand, Batteriesymbole und Einheiten aus. Umgekehrte Statusmeldungen werden berücksichtigt. Geräte mit Spannungswerten benötigen einen zum Batterietyp passenden Grenzwert in Volt. Für benannte, aufsteigende Stufen schlägt die Suche die niedrigste als leer und ab vier Stufen die zweite als schwach vor. Kontrolliere die Reihenfolge vor dem Aktivieren.
+
+Unter **Batteriegrenzen** lassen sich die drei Prozentgrenzen ändern. Speichere die Werte vor einer neuen Analyse. Die Regeloption **Batterieauswertung** bestimmt das Verhalten.
+
+| Modus | Verhalten |
+|---|---|
+| Manuell | Die eingetragene Bedingung gilt. Bestehende Regeln behalten diesen Modus. |
+| Prozent | Warnung unter 20 % |
+| Prozent kritisch | Für wichtige Geräte manuell auswählen, Warnung unter 30 % |
+| Matter 0–200 | Halbe Prozentpunkte, wahlweise mit der kritischen Grenze |
+| Batteriestufen | Vergleichswert als höchste schwache Stufe, leere Stufe separat |
+
+Bei den Prozent- und Matter-Modi gelten die globalen Grenzen auch für schon gespeicherte Regeln. Der Vergleichswert im Editor ist dann nur der ursprüngliche Vorschlag. Bei höchstens 5 % folgt ein Alarm, auch nach einer Warnung. Zeitfenster, Anwesenheit, Verzögerung und Sperrzeit gelten weiterhin. Bei direktem Sprung auf leer kommt nur der Alarm. Im Modus Manuell erfolgt keine automatische Eskalation.
+
+## Testversand
+
+Unter der Regeltabelle stehen zwei Schaltflächen. Beide senden nach Bestätigung echte Nachrichten an alle im Formular ausgewählten Visus. Die Rückmeldung zeigt die Annahme durch Symcon je Ziel. Sie bestätigt keine Zustellung am Telefon.
+
+- **Testnachricht senden** prüft die Ziele ohne Regel mit dem Ton bell.
+- **Markierte Regel testen** verwendet Titel, Text, Ton und aktuellen Variablenwert der ausgewählten Zeile. Der Titel beginnt mit TEST. Der Test ist auch bei deaktivierter Regel möglich, ignoriert Bedingungen und Zeitfilter und verändert keinen Versandstatus.
 
 ## Mehrere Empfänger
 
