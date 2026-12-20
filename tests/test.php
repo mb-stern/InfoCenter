@@ -593,3 +593,7 @@ $m->settings['LaMetricKey']='';
 $m->requests=[];
 $result=$m->TestRule('[]',json_encode($row));
 check(!$m->requests && str_contains($result,'HTTPS') && str_contains($result,'Schlüssel'),'Fehlender Schlüssel und unsichere Sprach-URL blockiert');
+
+$links=[];
+array_walk_recursive($form['elements'][6],function($v,$k) use (&$links){if($k==='onClick') $links[]=$v;});
+check($links===["echo 'https://developer.lametric.com/';","echo 'https://app.voicemonkey.io/';","echo 'https://voicemonkey.io/pricing';"],'Herstellerlinks ohne Zugangsdaten');

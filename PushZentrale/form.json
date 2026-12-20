@@ -1218,6 +1218,12 @@
                     "caption": "LaMetric API-Schlüssel"
                 },
                 {
+                    "type": "Button",
+                    "caption": "LaMetric · User → My Devices → API Key",
+                    "link": true,
+                    "onClick": "echo 'https://developer.lametric.com/';"
+                },
+                {
                     "type": "Label",
                     "caption": "Voice Monkey · Bei aktivierter Sprachausgabe wird der Meldungstext an den Dienst übermittelt."
                 },
@@ -1235,6 +1241,27 @@
                     "type": "ValidationTextBox",
                     "name": "VoiceDevice",
                     "caption": "Lautsprecher-ID (Device ID)"
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "Button",
+                            "caption": "Voice Monkey · Konsole",
+                            "link": true,
+                            "onClick": "echo 'https://app.voicemonkey.io/';"
+                        },
+                        {
+                            "type": "Button",
+                            "caption": "Tarife und Preise",
+                            "link": true,
+                            "onClick": "echo 'https://voicemonkey.io/pricing';"
+                        }
+                    ]
+                },
+                {
+                    "type": "Label",
+                    "caption": "Abo und Abrechnung in der Konsole unter Settings → Billing verwalten."
                 },
                 {
                     "type": "Label",

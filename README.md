@@ -132,6 +132,8 @@ Unter **LaMetric und Voice Monkey (optional)** richtest du die Ausgaben einmal e
 3. Übernehmen und die Regel öffnen. Jede konfigurierte Ausgabe hat einen eigenen Schalter. Push, LaMetric und Sprache sind einzeln, paarweise oder alle drei gleichzeitig möglich. Nur Push benötigt eine Ziel-Visu. Beispiel Waschmaschine: Gruppe **Fertigmelder**, Push einschalten, **Auf LaMetric anzeigen** und **Über Voice Monkey ansagen** aktivieren.
 4. **Markierte Regel testen** sendet wirklich über die eingeschalteten Ausgaben, auch bei deaktivierter Regel. Der Text kann hörbar vorgelesen werden. Die Bestätigung zeigt die Annahme durch den Dienst. Eine tatsächliche Wiedergabe lässt sich daraus nicht ableiten.
 
+**Herstellerportale** — Im [LaMetric-Entwicklerportal](https://developer.lametric.com/) findest du den API-Schlüssel unter **User → My Devices**. In der [Voice-Monkey-Konsole](https://app.voicemonkey.io/) verwaltest du Geräte und Zugangsdaten. Für Abrechnung und Tarifwechsel öffne dort **Settings → Billing**. Die [Preisübersicht](https://voicemonkey.io/pricing) zeigt die verfügbaren Tarife. Die Schaltflächen öffnen nur die Herstellerseiten.
+
 Die Schlüsselfelder sind maskiert. Schütze Instanzkonfiguration und Sicherungen vor fremdem Zugriff. Die Zugangsdaten liegen als Symcon-Eigenschaften vor. Neue Ausgaben sind bei bestehenden Regeln ausgeschaltet. Der manuelle Gruppenalarm bleibt auf die globalen Visus beschränkt.
 
 ## Mehrere Empfänger
