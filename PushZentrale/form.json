@@ -26,7 +26,7 @@
         },
         {
             "type": "Label",
-            "caption": "„Melden bei“ bestimmt die Anzeige in der Gruppe. Ohne automatischen Push erscheint der Melder nur dort."
+            "caption": "„Melden bei“ bestimmt die Anzeige in der Gruppe. Ohne aktive Ausgabe erscheint der Melder nur dort."
         },
         {
             "type": "List",
@@ -103,6 +103,26 @@
                     "caption": "Push",
                     "add": true,
                     "visible": true,
+                    "width": "70px",
+                    "edit": {
+                        "type": "CheckBox"
+                    }
+                },
+                {
+                    "name": "ToLaMetric",
+                    "caption": "LaMetric",
+                    "add": false,
+                    "visible": false,
+                    "width": "70px",
+                    "edit": {
+                        "type": "CheckBox"
+                    }
+                },
+                {
+                    "name": "ToVoiceMonkey",
+                    "caption": "VoiceMonkey",
+                    "add": false,
+                    "visible": false,
                     "width": "70px",
                     "edit": {
                         "type": "CheckBox"
@@ -514,7 +534,19 @@
                     "name": "AutoPush",
                     "caption": "Automatisch Push senden",
                     "type": "CheckBox",
-                    "onChange": "PZST_PushChanged($id, (bool) $AutoPush);"
+                    "onChange": "PZST_PushChanged($id, (bool) $AutoPush, (bool) ($ToLaMetric ?? false), (bool) ($ToVoiceMonkey ?? false));"
+                },
+                {
+                    "name": "ToLaMetric",
+                    "caption": "Auf LaMetric anzeigen",
+                    "type": "CheckBox",
+                    "onChange": "PZST_PushChanged($id, (bool) $AutoPush, (bool) ($ToLaMetric ?? false), (bool) ($ToVoiceMonkey ?? false));"
+                },
+                {
+                    "name": "ToVoiceMonkey",
+                    "caption": "Über Voice Monkey ansagen",
+                    "type": "CheckBox",
+                    "onChange": "PZST_PushChanged($id, (bool) $AutoPush, (bool) ($ToLaMetric ?? false), (bool) ($ToVoiceMonkey ?? false));"
                 },
                 {
                     "type": "Select",
@@ -720,15 +752,15 @@
                     "visible": false
                 }
             ],
-            "onAdd": "if (isset($Rules) && isset($Suggestions)) { foreach ($Suggestions as $entry) { $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), 0); break; } }",
-            "onEdit": "if (isset($Rules) && isset($Suggestions)) { foreach ($Suggestions as $entry) { $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), 0); break; } }",
-            "onDelete": "if (isset($Rules) && isset($Suggestions)) { foreach ($Suggestions as $entry) { $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), 0); break; } }"
+            "onAdd": "if (isset($Rules) && isset($Suggestions)) { foreach ($Suggestions as $entry) { $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), 0); break; } }",
+            "onEdit": "if (isset($Rules) && isset($Suggestions)) { foreach ($Suggestions as $entry) { $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), 0); break; } }",
+            "onDelete": "if (isset($Rules) && isset($Suggestions)) { foreach ($Suggestions as $entry) { $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), 0); break; } }"
         },
         {
             "type": "Button",
             "caption": "Markierte Regel testen",
-            "confirm": "Markierte Regel unabhängig von Aktivierung und Bedingung als TEST an alle ausgewählten Visus senden?",
-            "onClick": "if (!isset($Rules) || !(int) $Rules['Source']) { echo 'Bitte eine Regel markieren.'; return; } $row = []; foreach (['Source','Title','Body','Priority','Sound','BatteryMode','Op','Limit','StageEmpty','CellType','GroupName','CustomGroup','Finish','FinishMinutes'] as $key) { $row[$key] = $Rules[$key]; } $ids = []; foreach (($Targets ?? []) as $entry) { $ids[] = (int) $entry['VisuID']; } echo PZST_TestRule($id, json_encode($ids), json_encode($row));"
+            "confirm": "Markierte Regel unabhängig von Aktivierung und Bedingung als TEST über die gewählten Ausgaben senden? Bei aktivierter Sprachausgabe wird der Text an Voice Monkey übermittelt und hörbar angesagt.",
+            "onClick": "if (!isset($Rules) || !(int) $Rules['Source']) { echo 'Bitte eine Regel markieren.'; return; } $row = []; foreach (['Source','Title','Body','Priority','Sound','BatteryMode','Op','Limit','StageEmpty','CellType','GroupName','CustomGroup','Finish','FinishMinutes','AutoPush','ToLaMetric','ToVoiceMonkey'] as $key) { $row[$key] = $Rules[$key]; } $ids = []; foreach (($Targets ?? []) as $entry) { $ids[] = (int) $entry['VisuID']; } echo PZST_TestRule($id, json_encode($ids), json_encode($row));"
         },
         {
             "type": "ExpansionPanel",
@@ -741,7 +773,7 @@
                 {
                     "type": "Button",
                     "caption": "Variablen analysieren",
-                    "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), 0);"
+                    "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), 0);"
                 },
                 {
                     "type": "List",
@@ -808,17 +840,17 @@
                         {
                             "type": "Button",
                             "caption": "Markierte Zeile übernehmen",
-                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } if (isset($Suggestions) && (int) $Suggestions['ID'] > 0) { PZST_Suggest($id, json_encode($rows), (int) $Suggestions['ID']); } else { echo 'Bitte eine Zeile auswählen.'; }"
+                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } if (isset($Suggestions) && (int) $Suggestions['ID'] > 0) { PZST_Suggest($id, json_encode($rows), (int) $Suggestions['ID']); } else { echo 'Bitte eine Zeile auswählen.'; }"
                         },
                         {
                             "type": "Button",
                             "caption": "Markierte Zeile ignorieren",
-                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } if (isset($Suggestions) && (int) $Suggestions['ID'] > 0) { PZST_Suggest($id, json_encode($rows), -(int) $Suggestions['ID']); } else { echo 'Bitte eine Zeile auswählen.'; }"
+                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } if (isset($Suggestions) && (int) $Suggestions['ID'] > 0) { PZST_Suggest($id, json_encode($rows), -(int) $Suggestions['ID']); } else { echo 'Bitte eine Zeile auswählen.'; }"
                         },
                         {
                             "type": "Button",
                             "caption": "Ignorierte wieder anzeigen",
-                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), -1);"
+                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), -1);"
                         }
                     ]
                 },
@@ -836,7 +868,7 @@
                             "visible": false,
                             "caption": "Fenster übernehmen",
                             "confirm": "Alle eindeutigen Treffer der Gruppe „Fenster“ als aktive Regeln vorbereiten? Nur Anzeige, kein automatischer Push. Der Suchfilter der Liste gilt nicht für die Sammelübernahme.",
-                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), -2);"
+                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), -2);"
                         },
                         {
                             "type": "Button",
@@ -844,7 +876,7 @@
                             "visible": false,
                             "caption": "Türen übernehmen",
                             "confirm": "Alle eindeutigen Treffer der Gruppe „Türen“ als aktive Regeln vorbereiten? Nur Anzeige, kein automatischer Push. Der Suchfilter der Liste gilt nicht für die Sammelübernahme.",
-                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), -3);"
+                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), -3);"
                         },
                         {
                             "type": "Button",
@@ -852,7 +884,7 @@
                             "visible": false,
                             "caption": "Wassersensoren übernehmen",
                             "confirm": "Alle eindeutigen Treffer der Gruppe „Wassersensoren“ als aktive Regeln vorbereiten? Nach dem Speichern kann bei erkanntem Wasser oder Feuchtigkeit sofort ein Alarm gesendet werden. Der Suchfilter der Liste gilt nicht für die Sammelübernahme.",
-                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), -4);"
+                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), -4);"
                         }
                     ]
                 }
@@ -1163,6 +1195,50 @@
                             ]
                         }
                     ]
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "LaMetric und Voice Monkey (optional)",
+            "expanded": false,
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "LaMetric TIME · Lokales Gerät, z. B. http://192.168.1.50:8080"
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "LaMetricURL",
+                    "caption": "LaMetric Geräte-URL"
+                },
+                {
+                    "type": "PasswordTextBox",
+                    "name": "LaMetricKey",
+                    "caption": "LaMetric API-Schlüssel"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Voice Monkey · Bei aktivierter Sprachausgabe wird der Meldungstext an den Dienst übermittelt."
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "VoiceURL",
+                    "caption": "Voice Monkey URL (HTTPS)"
+                },
+                {
+                    "type": "PasswordTextBox",
+                    "name": "VoiceToken",
+                    "caption": "Voice Monkey API-Token"
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "VoiceDevice",
+                    "caption": "Lautsprecher-ID (Device ID)"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Einstellungen übernehmen. Danach die Ausgaben in den gewünschten Regeln aktivieren."
                 }
             ]
         }

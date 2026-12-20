@@ -547,3 +547,49 @@ $values[700]=1;
 $m->ApplyChanges();
 foreach ([1,10,1] as $values[700]) $m->Tick();
 check(count($out)===5 && $out[4][1]==='Info – Fertig','Alte Fertigmelder bleiben funktionsfähig');
+
+class OutputTest extends PushZentrale {
+    public array $requests=[], $settings=[];
+    public bool $accept=true;
+    function ReadPropertyString($k) {
+        return in_array($k,['Targets','Rules']) ? parent::ReadPropertyString($k) : ($this->settings[$k] ?? '');
+    }
+    protected function sendJSON(string $url, array $headers, array $payload): array {
+        $this->requests[]=[$url,$headers,$payload];
+        if (!$this->accept) return ['success'=>false,'error'=>'test-secret'];
+        return ['success'=>isset($payload['speech']) ? true : ['id'=>'42']];
+    }
+}
+$settings=['LaMetricURL'=>'http://clock.local:8080','LaMetricKey'=>'test-key','VoiceURL'=>'https://api-v3.voicemonkey.io/announce','VoiceToken'=>'test-secret','VoiceDevice'=>'kitchen'];
+for ($mask=1;$mask<=7;$mask++) {
+    $m=new OutputTest();
+    $m->settings=$settings;
+    $out=[];
+    $push=(bool)($mask&1);
+    $display=(bool)($mask&2);
+    $voice=(bool)($mask&4);
+    $m->targets=$push?[['VisuID'=>2],['VisuID'=>3],['VisuID'=>2]]:[];
+    $row=['Source'=>1,'Enabled'=>true,'AutoPush'=>$push,'ToLaMetric'=>$display,'ToVoiceMonkey'=>$voice];
+    $m->rules=[$row];
+    $values[1]=false;
+    $m->ApplyChanges();
+    $values[1]=true;
+    $m->Tick();
+    $m->Tick();
+    check(count($out)===($push?2:0) && count($m->requests)===(int)$display+(int)$voice && count($m->tile)===1,'Ausgabekombination '.$mask.' mit nur einer Aufgabe');
+}
+[$clock,$speaker]=$m->requests;
+check($clock[0]==='http://clock.local:8080/api/v2/device/notifications' && in_array('Authorization: Basic '.base64_encode('dev:test-key'),$clock[1]) && isset($clock[2]['model']['frames'][0]['text']),'Lokale LaMetric-API');
+check($speaker[0]===$settings['VoiceURL'] && $speaker[2]['token']==='test-secret' && $speaker[2]['device']==='kitchen' && $speaker[2]['speech']===$clock[2]['model']['frames'][0]['text'],'Voice Monkey v3 mit identischem Meldungstext');
+check(!str_contains(json_encode($m->tile).$m->history,'test-secret'),'Keine Zugangsdaten in Kachel oder Verlauf');
+$m->requests=$out=[];
+$result=$m->TestRule('[2,3,2]',json_encode($row));
+check(count($out)===2 && count($m->requests)===2 && substr_count($result,'angenommen')===4 && str_starts_with($m->requests[1][2]['speech'],'TEST'),'Regeltest kombiniert alle Kanäle');
+$m->accept=false;
+$result=$m->TestRule('[2]',json_encode($row));
+check(!str_contains($result,'test-secret') && substr_count($result,'nicht bestätigt')===2 && str_contains($result,'angenommen'),'Getrennte Fehler ohne Antwortdaten');
+$m->settings['VoiceURL']='http://example.org/announce';
+$m->settings['LaMetricKey']='';
+$m->requests=[];
+$result=$m->TestRule('[]',json_encode($row));
+check(!$m->requests && str_contains($result,'HTTPS') && str_contains($result,'Schlüssel'),'Fehlender Schlüssel und unsichere Sprach-URL blockiert');

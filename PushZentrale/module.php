@@ -26,6 +26,11 @@ class PushZentrale extends IPSModuleStrict
         }
         $this->RegisterPropertyInteger('LowPercent', 20);
         $this->RegisterPropertyInteger('EmptyPercent', 5);
+        $this->RegisterPropertyString('LaMetricURL', '');
+        $this->RegisterPropertyString('LaMetricKey', '');
+        $this->RegisterPropertyString('VoiceURL', 'https://api-v3.voicemonkey.io/announce');
+        $this->RegisterPropertyString('VoiceToken', '');
+        $this->RegisterPropertyString('VoiceDevice', '');
         $this->RegisterPropertyString('Targets', '[]');
         $this->RegisterPropertyString('Rules', '[]');
         $this->RegisterAttributeString('SourceNames', '{}');
@@ -345,7 +350,7 @@ class PushZentrale extends IPSModuleStrict
     public function GetConfigurationForm(): string
     {
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true);
-        $form['elements'][2]['form'] = 'return json_decode(PZST_RuleForm($id, (int) ($Rules["Source"] ?? 0), (string) ($Rules["Op"] ?? "Ein"), (string) ($Rules["BatteryMode"] ?? "Manuell"), (string) ($Rules["Limit"] ?? ""), (string) ($Rules["GroupName"] ?? ""), (bool) ($Rules["AutoPush"] ?? true), (bool) ($Rules["Finish"] ?? false)), true);';
+        $form['elements'][2]['form'] = 'return json_decode(PZST_RuleForm($id, (int) ($Rules["Source"] ?? 0), (string) ($Rules["Op"] ?? "Ein"), (string) ($Rules["BatteryMode"] ?? "Manuell"), (string) ($Rules["Limit"] ?? ""), (string) ($Rules["GroupName"] ?? ""), (bool) ($Rules["AutoPush"] ?? true), (bool) ($Rules["Finish"] ?? false), (bool) ($Rules["ToLaMetric"] ?? false), (bool) ($Rules["ToVoiceMonkey"] ?? false)), true);';
         $estimated = [];
         foreach (json_decode($this->ReadPropertyString('Rules'), true) ?: [] as $row) {
             if (($row['BatteryMode'] ?? '') === 'Volt' && ($row['CellType'] ?? '') === 'V3') {
@@ -415,7 +420,7 @@ class PushZentrale extends IPSModuleStrict
         return in_array($op, ['=', '!=', '<', '<=', '>', '>='], true);
     }
 
-    public function RuleForm(int $Source, string $Op, string $Mode, string $Limit, string $Group = '', bool $Push = true, bool $Finish = false): string
+    public function RuleForm(int $Source, string $Op, string $Mode, string $Limit, string $Group = '', bool $Push = true, bool $Finish = false, bool $Display = false, bool $Speech = false): string
     {
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true)['elements'][2]['form'];
         $options = $this->choices($Source);
@@ -433,7 +438,13 @@ class PushZentrale extends IPSModuleStrict
         }
         foreach ($form as &$field) {
             if (in_array($field['name'], self::PUSH_FIELDS, true)) {
-                $field['visible'] = $Push;
+                $field['visible'] = $Push || ($field['name'] !== 'Sound' && ($Display || $Speech));
+            }
+            if ($field['name'] === 'ToLaMetric') {
+                $field['visible'] = $Display || $this->ReadPropertyString('LaMetricURL') !== '';
+            }
+            if ($field['name'] === 'ToVoiceMonkey') {
+                $field['visible'] = $Speech || $this->ReadPropertyString('VoiceDevice') !== '';
             }
             if ($field['name'] === 'CustomGroup') {
                 $field['visible'] = $Group === 'Eigene Gruppe';
@@ -535,19 +546,20 @@ class PushZentrale extends IPSModuleStrict
         $value = GetValue((int) $rule['Source']);
         $results = [];
         $targets = array_unique(array_map('intval', json_decode($Targets, true, 512, JSON_THROW_ON_ERROR)));
+        $targets = $this->destinations($rule, array_filter($targets, static fn($id) => $id > 0));
         foreach ($targets as $target) {
             try {
-                if (!in_array($this->channel($target), ['VISU', 'WFC'], true)) {
+                if ($target >= 0 && !in_array($this->channel($target), ['VISU', 'WFC'], true)) {
                     throw new RuntimeException('Keine gültige Visu');
                 }
                 $rule['Target'] = $target;
                 $this->notify($rule, $rule['Body'], $value, false);
-                $results[] = IPS_GetName($target) . ' – angenommen';
+                $results[] = ($target < 0 ? $this->destinationName($target) : IPS_GetName($target)) . ' – angenommen';
             } catch (Throwable $e) {
-                $results[] = $target . ' – ' . $e->getMessage();
+                $results[] = $this->destinationName($target) . ' – ' . $e->getMessage();
             }
         }
-        return $results ? implode(PHP_EOL, $results) : 'Bitte zuerst eine Ziel-Visu auswählen.';
+        return $results ? implode(PHP_EOL, $results) : 'Bitte zuerst eine Ausgabe auswählen.';
     }
 
     private function thresholds(array $r): array
@@ -930,10 +942,10 @@ class PushZentrale extends IPSModuleStrict
 
     private const PUSH_FIELDS = ['Priority', 'Sound', 'Title', 'Body', 'Clear'];
 
-    public function PushChanged(bool $Push): void
+    public function PushChanged(bool $Push, bool $Display = false, bool $Speech = false): void
     {
         foreach (self::PUSH_FIELDS as $field) {
-            $this->UpdateFormField($field, 'visible', $Push);
+            $this->UpdateFormField($field, 'visible', $Push || ($field !== 'Sound' && ($Display || $Speech)));
         }
     }
 
@@ -956,7 +968,7 @@ class PushZentrale extends IPSModuleStrict
         foreach (json_decode($this->ReadPropertyString('Targets'), true) ?? [] as $entry) {
             $targets[] = (int) ($entry['VisuID'] ?? 0);
         }
-        $targets = array_unique($targets ?: [0]);
+        $targets = array_unique(array_filter($targets, static fn($id) => $id > 0)) ?: [0];
         foreach (json_decode($this->ReadPropertyString('Rules'), true) ?? [] as $i => $row) {
             $row = array_intersect_key($row, $defaults) + $defaults;
             $row['GroupName'] = $this->groupName($row);
@@ -969,12 +981,97 @@ class PushZentrale extends IPSModuleStrict
             }
             if ($row['Enabled']) {
                 // Only the global list controls delivery, including for legacy rules.
-                foreach ($row['AutoPush'] ? $targets : [0] as $id) {
+                $destinations = $this->destinations($row, $targets);
+                unset($row['ToLaMetric'], $row['ToVoiceMonkey']);
+                $row['AutoPush'] = (bool) $destinations;
+                foreach ($destinations ?: [0] as $id) {
                     $row['Target'] = $id;
                     yield $i => $row;
                 }
             }
         }
+    }
+
+    private const DISPLAY = -1;
+    private const SPEECH = -2;
+
+    private function destinations(array $rule, array $visus): array
+    {
+        $ids = $rule['AutoPush'] ? $visus : [];
+        if ($rule['ToLaMetric']) {
+            $ids[] = self::DISPLAY;
+        }
+        if ($rule['ToVoiceMonkey']) {
+            $ids[] = self::SPEECH;
+        }
+        return $ids;
+    }
+
+    private function destinationName(int $id): string
+    {
+        return match ($id) {
+            self::DISPLAY => 'LaMetric',
+            self::SPEECH => 'Voice Monkey',
+            default => 'Visu ' . $id
+        };
+    }
+
+    private function externalRequest(int $id, string $message): array
+    {
+        $voice = $id === self::SPEECH;
+        $url = trim($this->ReadPropertyString($voice ? 'VoiceURL' : 'LaMetricURL'));
+        $parts = parse_url($url);
+        if (!filter_var($url, FILTER_VALIDATE_URL) || empty($parts['host']) ||
+            !in_array($parts['scheme'], $voice ? ['https'] : ['http','https'], true) ||
+            array_intersect(['user','pass','fragment','query'], array_keys($parts)) || str_contains($url, '\\')) {
+            throw new RuntimeException('Ungültige Geräte- oder Dienst-URL. Voice Monkey benötigt HTTPS.');
+        }
+        $headers = ['Content-Type: application/json', 'Accept: application/json'];
+        if ($voice) {
+            $token = trim($this->ReadPropertyString('VoiceToken'));
+            $device = trim($this->ReadPropertyString('VoiceDevice'));
+            if ($token === '' || $device === '') {
+                throw new RuntimeException('Voice Monkey benötigt Token und Lautsprecher-ID.');
+            }
+            $payload = ['token'=>$token, 'device'=>$device, 'speech'=>$message];
+        } else {
+            $key = trim($this->ReadPropertyString('LaMetricKey'));
+            if ($key === '') {
+                throw new RuntimeException('LaMetric API-Schlüssel fehlt.');
+            }
+            $url = rtrim($url, '/');
+            if (!str_ends_with($url, '/api/v2/device/notifications')) {
+                $url .= '/api/v2/device/notifications';
+            }
+            $headers[] = 'Authorization: Basic ' . base64_encode('dev:' . $key);
+            $payload = ['model'=>['frames'=>[['text'=>$message]]]];
+        }
+        return [$url, $headers, $payload];
+    }
+
+    protected function sendJSON(string $url, array $headers, array $payload): array
+    {
+        if (!function_exists('curl_init')) {
+            throw new RuntimeException('PHP cURL fehlt.');
+        }
+        $handle = curl_init($url);
+        curl_setopt_array($handle, [
+            CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => json_encode($payload, JSON_THROW_ON_ERROR),
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT_MS => 1500,
+            CURLOPT_TIMEOUT_MS => 4000
+        ]);
+        $response = curl_exec($handle);
+        $status = curl_getinfo($handle, CURLINFO_HTTP_CODE);
+        curl_close($handle);
+        if ($response === false || $status < 200 || $status >= 300) {
+            throw new RuntimeException($status ? 'HTTP-Fehler ' . $status : 'Verbindung fehlgeschlagen.');
+        }
+        $result = json_decode($response, true);
+        return is_array($result) ? $result : [];
     }
 
     private function channel(int $id): string
@@ -998,7 +1095,13 @@ class PushZentrale extends IPSModuleStrict
         if (!$r['AutoPush'] && $r['GroupName'] === '') {
             return 'Für reine Anzeige eine Gruppe wählen';
         }
-        if ($r['AutoPush'] && !in_array($this->channel($r['Target']), ['VISU', 'WFC'], true)) {
+        if ($r['AutoPush'] && $r['Target'] < 0) {
+            try {
+                $this->externalRequest($r['Target'], '');
+            } catch (Throwable $e) {
+                return $e->getMessage();
+            }
+        } elseif ($r['AutoPush'] && !in_array($this->channel($r['Target']), ['VISU', 'WFC'], true)) {
             return 'Globale Ziel-Visu auswählen (Kachel oder WebFront)';
         }
         if ($r['AutoPush'] && !trim($r['Body'])) {
@@ -1036,7 +1139,7 @@ class PushZentrale extends IPSModuleStrict
         foreach ($this->rules() as $i => $r) {
             $rows[$i] = true;
             if ($error = $this->errorFor($r)) {
-                $errors[] = 'Zeile ' . ($i + 1) . ' / Visu ' . $r['Target'] . ' – ' . $error;
+                $errors[] = 'Zeile ' . ($i + 1) . ' / ' . $this->destinationName($r['Target']) . ' – ' . $error;
             }
         }
         return $errors ? implode(PHP_EOL, $errors) : count($rows) . ' aktive Regeln geprüft. Keine Fehler.';
@@ -1078,7 +1181,7 @@ class PushZentrale extends IPSModuleStrict
                     unset($keep[$key]['belowSince']);
                 }
             }
-            if ($r['Target']) {
+            if ($r['Target'] > 0) {
                 $refs[$r['Target']] = true;
             }
             $watch[$r['Source']] = true;
@@ -1183,7 +1286,7 @@ class PushZentrale extends IPSModuleStrict
                     $this->step($r, $history[$key], $current, time(), $tasks);
                 } catch (Throwable $e) {
                     $history[$key]['retry'] = time() + 300;
-                    $this->LogMessage('Zeile ' . ($i + 1) . ' / Visu ' . $r['Target'] . ' – ' . $e->getMessage(), KL_ERROR);
+                    $this->LogMessage('Zeile ' . ($i + 1) . ' / ' . $this->destinationName($r['Target']) . ' – ' . $e->getMessage(), KL_ERROR);
                 }
             }
             $new = json_encode($history);
@@ -1424,7 +1527,17 @@ class PushZentrale extends IPSModuleStrict
         [$title, $text] = $this->message($r, $value, $body, $clear);
         $prefix = $clear ? 'Entwarnung' : (($r['Test'] ?? false) ? 'TEST' : $r['Priority']);
         $text = $this->shorten($text, 256);
-        $this->dispatch($r['Target'], $this->shorten($prefix . ' – ' . $title, 32), $text, $r['Sound']);
+        if ($r['Target'] < 0) {
+            $message = preg_replace('/\s+/u', ' ', $prefix . ' – ' . $title . '. ' . $text);
+            $result = $this->sendJSON(...$this->externalRequest($r['Target'], $message));
+            $ok = $r['Target'] === self::SPEECH
+                ? ($result['success'] ?? false) === true : isset($result['success']['id']);
+            if (!$ok) {
+                throw new RuntimeException('Ausgabe nicht bestätigt.');
+            }
+        } else {
+            $this->dispatch($r['Target'], $this->shorten($prefix . ' – ' . $title, 32), $text, $r['Sound']);
+        }
         return [$title, $text];
     }
 

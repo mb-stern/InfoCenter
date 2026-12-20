@@ -28,7 +28,7 @@ Die Liste zeigt für jede Gruppe eine Zusammenfassung. Sind alle überwachten Ko
 
 Ein Tipp auf die Gruppe klappt die aktiven Melder direkt in der Liste auf und wieder zu. Eine offene Meldung steht dann beim zugehörigen Melder und entfällt unten. Der Haken erledigt die Meldung. Der Live-Zustand bleibt unabhängig davon sichtbar.
 
-- **Aktiv** muss auch für reine Anzeige eingeschaltet sein. Schalte **Automatisch Push senden** aus, wenn der Melder nur in der Gruppe erscheinen soll. Hierfür ist keine Ziel-Visu erforderlich. Bestehende Regeln bleiben ohne Gruppe mit automatischem Versand erhalten.
+- **Aktiv** muss auch für reine Anzeige eingeschaltet sein. Schalte alle Ausgaben aus, wenn der Melder nur in der Gruppe erscheinen soll. Hierfür ist keine Ziel-Visu erforderlich. Bestehende Regeln bleiben ohne Gruppe mit automatischem Versand erhalten.
 - **Alarm senden** erscheint bei aktiven Meldern. Nach Bestätigung prüft das Modul den aktuellen Stand und sendet je globaler Ziel-Visu einen Sammelalarm mit Alarmton. Dabei werden auch reine Anzeigemelder der Gruppe berücksichtigt. Die Nachricht ist auf 256 Zeichen begrenzt. Der manuelle Alarm erzeugt keine zusätzliche Aufgabe.
 - Die Kachel ist gemeinsam. Wer sie bedienen darf, kann auch Gruppenalarme an die eingerichteten Ziel-Visus auslösen.
 
@@ -64,7 +64,7 @@ Bisher per Schalter aktivierte Fertigmelder behalten ihre Funktion, bis du die G
 
 Die Wartezeit gilt nur für die beiden genannten Vergleiche. 0 Minuten meldet sofort. Die Überprüfung läuft auch ohne Wertänderung alle 15 Sekunden. Beim Übernehmen der Konfiguration beginnt eine noch laufende Wartezeit neu. Passe die Grenze an die Einheit und den Standby-Verbrauch an. Wähle eine längere Wartezeit als die normalen Programmpausen. Ein einzelner Leistungsmesswert oberhalb der Grenze kann bereits als Lauf zählen.
 
-Für reine Kachelanzeige behalte die Gruppe **Fertigmelder** und deaktiviere **Automatisch Push senden**. Der Live-Status bleibt bis zum nächsten Lauf sichtbar. **Markierte Regel testen** zeigt den aktuellen Wert, ohne einen Lauf zu simulieren.
+Für reine Kachelanzeige behalte die Gruppe **Fertigmelder** und deaktiviere alle Ausgaben. Der Live-Status bleibt bis zum nächsten Lauf sichtbar. **Markierte Regel testen** zeigt den aktuellen Wert, ohne einen Lauf zu simulieren.
 
 ## Vorschläge für Batterien und Schalter
 
@@ -119,9 +119,20 @@ Auch bereits gespeicherte Standardvorlagen werden automatisch ausgewertet. Eigen
 
 ## Testversand
 
-Markiere eine Regel und klicke unter der Tabelle auf **Markierte Regel testen**. Nach Bestätigung sendet die PushZentrale an alle ausgewählten Visus eine echte Nachricht mit dem Titel, Text und Ton der Regel. Sie setzt den aktuellen Variablenwert ein und verwendet TEST anstelle der Meldungsart.
+Markiere eine Regel und klicke unter der Tabelle auf **Markierte Regel testen**. Nach Bestätigung sendet die PushZentrale über die in der Regel ausgewählten Kanäle eine echte Nachricht mit dem Titel, Text und Ton der Regel. Sie setzt den aktuellen Variablenwert ein und verwendet TEST anstelle der Meldungsart.
 
 Der Test funktioniert auch bei deaktivierten Regeln. Er überspringt die Auslösebedingung und verändert den Versandstatus nicht. Die Rückmeldung zeigt für jede Visu, ob Symcon die Nachricht angenommen hat. Sie bestätigt keine Zustellung am Telefon.
+
+## LaMetric und Voice Monkey (optional)
+
+Unter **LaMetric und Voice Monkey (optional)** richtest du die Ausgaben einmal ein. Die PushZentrale spricht beide Schnittstellen direkt per HTTP POST mit PHP cURL an. Zusätzliche Symcon-Module sind dafür nicht erforderlich.
+
+1. **LaMetric TIME** — Geräte-URL wie `http://192.168.1.50:8080` und den API-Schlüssel des Geräts eintragen. Der Pfad `/api/v2/device/notifications` wird ergänzt. HTTP nur in einem vertrauenswürdigen lokalen Netz verwenden, da Schlüssel und Meldungen unverschlüsselt übertragen werden. Bei HTTPS muss das Zertifikat gültig sein. [Lokale LaMetric-API](https://lametric-documentation.readthedocs.io/en/latest/guides/first-steps/first-local-notification.html)
+2. **Voice Monkey** — die voreingestellte URL `https://api-v3.voicemonkey.io/announce` verwenden, API-Token und Speaker Device ID eintragen. Die Sprachausgabe übermittelt den Meldungstext samt enthaltenen Geräte- und Ortsangaben an Voice Monkey. Nur vertrauenswürdige URLs verwenden. Token gehören ins Passwortfeld, nicht in die URL. [Announcement API](https://voicemonkey.io/docs/api/announcement)
+3. Übernehmen und die Regel öffnen. Jede konfigurierte Ausgabe hat einen eigenen Schalter. Push, LaMetric und Sprache sind einzeln, paarweise oder alle drei gleichzeitig möglich. Nur Push benötigt eine Ziel-Visu. Beispiel Waschmaschine: Gruppe **Fertigmelder**, Push einschalten, **Auf LaMetric anzeigen** und **Über Voice Monkey ansagen** aktivieren.
+4. **Markierte Regel testen** sendet wirklich über die eingeschalteten Ausgaben, auch bei deaktivierter Regel. Der Text kann hörbar vorgelesen werden. Die Bestätigung zeigt die Annahme durch den Dienst. Eine tatsächliche Wiedergabe lässt sich daraus nicht ableiten.
+
+Die Schlüsselfelder sind maskiert. Schütze Instanzkonfiguration und Sicherungen vor fremdem Zugriff. Die Zugangsdaten liegen als Symcon-Eigenschaften vor. Neue Ausgaben sind bei bestehenden Regeln ausgeschaltet. Der manuelle Gruppenalarm bleibt auf die globalen Visus beschränkt.
 
 ## Mehrere Empfänger
 
