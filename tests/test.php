@@ -13,6 +13,14 @@ class IPSModuleStrict {
     public array $targets = [['VisuID'=>2]];
     function ReadPropertyString($k) {return json_encode($k==='Targets' ? $this->targets : $this->rules);}
     public array $limits=['LowPercent'=>20,'CriticalLowPercent'=>30,'EmptyPercent'=>5];
+    public array $volts=[];
+    function ReadPropertyFloat($k) {
+        if (isset($this->volts[$k])) return $this->volts[$k];
+        $cells=(new ReflectionClass($this))->getConstant('VOLTS');
+        foreach ($cells as $cell=>$limits) foreach (['Low','Critical','Empty'] as $i=>$suffix)
+            if ($k==='Volt'.$cell.$suffix) return $limits[$i];
+        throw new Exception($k);
+    }
     function ReadPropertyInteger($k) {return $this->limits[$k];}
     function ReadAttributeString($k) {return $k==='Ignored' ? $this->ignored : $this->history;}
     function WriteAttributeString($k,$v) {if ($k==='Ignored') $this->ignored=$v; else $this->history=$v;}
@@ -185,10 +193,11 @@ foreach ($fixture as $id=>$obj) {
     $samples[$id]=['VariableType'=>in_array($id,[112,113,118])?1:0,'VariableAction'=>71111];
 }
 $samples[113]['VariablePresentation']=['OPTIONS'=>array_map(fn($n)=>['Value'=>$n,'Caption'=>"Stufe $n"],range(0,5))];
+$samples[118]['VariableValue']=1.2;
 $m->Suggest('[]',0);
 $list=array_column($m->fields['Suggestions'],null,'ID');
 check($list[111]['Condition']==='Aus' && str_contains($list[112]['Hint'],'Matter'),'Invertierte Meldung und Matter');
-check($list[113]['Condition']==='≤ 1, leer 0' && $list[118]['Condition']==='Wert festlegen','Batteriestufen und Spannung');
+check($list[113]['Condition']==='≤ 1, leer 0' && $list[118]['Condition']==='Wechsel < 1,15 V','Batteriestufen und Spannung');
 check(array_values(array_intersect(array_keys($list),[114,115,116,117]))===[114,115,116,117],'Schalter priorisieren');
 $out=[];
 $m->targets=[['VisuID'=>2]];
@@ -221,3 +230,39 @@ check(str_contains($m->TestRule('[2]','{}'),'Regel') && count($out)===2,'Kein Ve
 $btn=$form['elements'][3];
 token_get_all('<?php '.$btn['onClick'], TOKEN_PARSE);
 check($btn['caption']==='Markierte Regel testen' && !empty($btn['confirm']) && str_contains($btn['onClick'],'PZST_TestRule(') && substr_count(json_encode($form),'PZST_Test')===1,'Genau ein Testbutton unter der Regeltabelle');
+
+$m=new PushZentrale();
+$m->Suggest('[]',118);
+$volt=$m->fields['Rules'][0];
+$volt['Enabled']=true;
+$m->rules=[$volt];
+$m->ApplyChanges();
+check($m->status===102 && $volt['CellType']==='V1p5','Automatische 1,5-V-Alkaliregel');
+$out=[];
+foreach ([1.15,1.14,1.05,1.04] as $values[118]) $m->Tick();
+check(count($out)===2 && str_contains($out[0][2],'1.14 V') && str_starts_with($out[1][1],'Alarm'),'Wechsel unter 1,15 V und leer bei 1,05 V');
+foreach ([['Sensor 2 × AA',2.9,'Pair','2.3'],['CR2032',2.85,'Coin','2.54'],['Sensor',2.9,'V3','2.58'],['Sensor 9 V',7.8,'V9','7.335'],['SR44',1.4,'V1p55','1.4']] as [$label,$v,$key,$limit]) {
+    $fixture[118]['ObjectName']=$label;
+    $samples[118]['VariableValue']=$v;
+    $m->Suggest('[]',118);
+    $draft=$m->fields['Rules'][0];
+    check($draft['CellType']===$key && $draft['Limit']===$limit && !$draft['Enabled'],'Vorschlag '.$label);
+}
+$volt['BatteryMode']='Volt kritisch';
+$m->rules=[$volt];
+$m->ApplyChanges();
+$values[118]=1.18;
+$m->Tick();
+check(count($out)===3,'Kritische Alkalibatterie unter 1,20 V');
+$m->volts['VoltV1p5Critical']=1.25;
+$values[118]=1.5;
+$m->Tick();
+$values[118]=1.24;
+$m->Tick();
+check(count($out)===4,'Eigene Voltgrenze');
+$m->volts['VoltV1p5Empty']=1.3;
+$m->ApplyChanges();
+check($m->status===201,'Ungültige Spannungsgrenzen abweisen');
+$fixture[118]['ObjectName']='Akku Li-Ion';
+$m->Suggest('[]',0);
+check(!in_array(118,array_column($m->fields['Suggestions'],'ID')),'Akku nicht als Voltregel vorschlagen');

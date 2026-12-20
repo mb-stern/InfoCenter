@@ -2,9 +2,28 @@
 
 class PushZentrale extends IPSModuleStrict
 {
+    // Total nominal voltage, then low, critical-device low and empty in volts.
+    private const VOLTS = [
+        'V1p5' => [1.15, 1.2, 1.05], // 1,5 V Alkali
+        'V1p55' => [1.4, 1.425, 1.3], // 1,55 V
+        'V3' => [2.58, 2.673, 2.3], // 3 V
+        'V4p5' => [3.9, 4.05, 3.525], // 4,5 V
+        'V6' => [5.16, 5.347, 4.6], // 6 V
+        'V9' => [7.335, 7.68, 6.3], // 9 V
+        'V12' => [9.833, 10.167, 8.75], // 12 V
+        'Pair' => [2.3, 2.4, 2.1], // 2 × 1,5 V Alkali
+        'Coin' => [2.54, 2.62, 2.2], // 3 V Lithium (CR)
+        'AAli' => [1.45, 1.5, 1.3], // 1,5 V Lithium
+    ];
+
     public function Create(): void
     {
         parent::Create();
+        foreach (self::VOLTS as $cell => $limits) {
+            foreach (['Low', 'Critical', 'Empty'] as $index => $field) {
+                $this->RegisterPropertyFloat('Volt' . $cell . $field, $limits[$index]);
+            }
+        }
         $this->RegisterPropertyInteger('LowPercent', 20);
         $this->RegisterPropertyInteger('CriticalLowPercent', 30);
         $this->RegisterPropertyInteger('EmptyPercent', 5);
@@ -45,9 +64,56 @@ class PushZentrale extends IPSModuleStrict
     private function thresholds(array $r): array
     {
         $mode = $r['BatteryMode'] ?? 'Manuell';
+        if (str_starts_with($mode, 'Volt')) {
+            $prefix = 'Volt' . $r['CellType'];
+            $low = $this->ReadPropertyFloat($prefix . ($mode === 'Volt kritisch' ? 'Critical' : 'Low'));
+            $empty = $this->ReadPropertyFloat($prefix . 'Empty');
+            return [$low, $empty];
+        }
         $scale = str_starts_with($mode, 'Matter') ? 2 : 1;
         $low = str_contains($mode, 'kritisch') ? 'CriticalLowPercent' : 'LowPercent';
         return [$scale * $this->ReadPropertyInteger($low), $scale * $this->ReadPropertyInteger('EmptyPercent')];
+    }
+
+    private function voltageGroup(string $path, float $value): array
+    {
+        $path = str_replace(',', '.', $path);
+        if (preg_match('/\b([12])\s*[x×]\s*(?:1\.5\s*v|aaa?\b)/iu', $path, $pack)) {
+            if (preg_match('/lithium/iu', $path)) {
+                return [$pack[1] === '1' ? 'AAli' : 'V3', 'Bauform'];
+            }
+            return [$pack[1] === '2' ? 'Pair' : 'V1p5', 'Alkali angenommen'];
+        }
+        if (preg_match('/\b(?:CR(?:2032|2450|2025|2016|1632|1220|2477|123A?|2))\b/iu', $path)) {
+            return ['Coin', 'Lithium'];
+        }
+        if (preg_match('/\bSR44\b/i', $path)) {
+            return ['V1p55', 'SR44'];
+        }
+        if (preg_match('/\b(A23|23A)\b/i', $path)) {
+            return ['V12', 'A23'];
+        }
+        if (preg_match('/(?<![\d.])(1\.55|1\.5|3|4\.5|6|9|12)(?:\.0+)?\s*V\b/i', $path, $nominal)) {
+            if ($nominal[1] === '1.5' && stripos($path, 'lithium') !== false) {
+                return ['AAli', 'Lithium'];
+            }
+            return ['V' . str_replace('.', 'p', $nominal[1]), 'Nennspannung'];
+        }
+        if ($value < 0.6 || $value > 14) {
+            return ['Unknown', 'Kein plausibler Messwert'];
+        }
+        $key = match (true) {
+            $value <= 1.85 => 'V1p5',
+            $value <= 3.55 => 'V3',
+            $value <= 5.2 => 'V4p5',
+            $value <= 7.0 => 'V6',
+            $value <= 10.1 => 'V9',
+            default => 'V12'
+        };
+        if ($key === 'V3' && preg_match('/\bAAA?\b/iu', $path) && !preg_match('/lithium/iu', $path)) {
+            $key = 'Pair';
+        }
+        return [$key, 'Geschätzt'];
     }
 
     private function batteryDraft(array $v, array $obj, array $p, array $profile, string $kind): array
@@ -92,7 +158,18 @@ class PushZentrale extends IPSModuleStrict
                 $hint = $rule['BatteryMode'];
             }
         } elseif ($kind === 'voltage') {
-            $hint = 'Voltgrenze selbst setzen';
+            $rule['BatteryMode'] = 'Volt';
+            $rule['Body'] = 'Batterie wechseln – {name} ({wert} V)';
+            $value = (float) ($v['VariableValue'] ?? GetValue($id));
+            [$group, $hint] = $this->voltageGroup(IPS_GetLocation($id), $value);
+            $rule['CellType'] = $group;
+            $condition = 'Messwert prüfen';
+            if ($group !== 'Unknown') {
+                [$low, $empty] = $this->thresholds($rule);
+                $rule['Limit'] = (string) $low;
+                $condition = 'Wechsel < ' . str_replace('.', ',', (string) $low) . ' V';
+                $hint .= ' · ' . str_replace('.', ',', (string) $value) . ' V';
+            }
         }
         return [$rule, ['ID'=>$id, 'Kind'=>'Batterie', 'Hint'=>$hint, 'Condition'=>$condition]];
     }
@@ -134,7 +211,7 @@ class PushZentrale extends IPSModuleStrict
         if ($battery && in_array($type, [1, 2], true)) {
             $unit = trim($p['SUFFIX'] ?? $profile['Suffix'] ?? '');
             $volts = preg_match('/volt|spannung/i', $meta) || strtolower($unit) === 'v';
-            if ($volts && ($v['VariableValue'] ?? 0) > 30) {
+            if ($volts && (strtolower($unit) === 'mv' || ($v['VariableValue'] ?? 0) > 30 || preg_match('/akku|rechargeable|ni[- ]?mh|li[- ]?ion|lipo|lithium[- ]?ion|rcr123|\blto\b/iu', $meta . ' ' . $path))) {
                 return null;
             }
             $percent = $unit === '%' || str_contains($name, '%') || preg_match('/^batterie(stand|zustand|status)?$/iu', trim($name)) || $profileName === '~Battery.100'
@@ -325,6 +402,10 @@ class PushZentrale extends IPSModuleStrict
                 return is_numeric($r['StageEmpty']) && is_numeric($r['Limit']) && $r['StageEmpty'] <= $r['Limit']
                     ? '' : 'Batteriestufen prüfen';
             }
+            if (str_starts_with($r['BatteryMode'], 'Volt') &&
+                !isset(self::VOLTS[$r['CellType']])) {
+                return 'Bitte Gesamt-Nennspannung auswählen';
+            }
             [$low, $empty] = $this->thresholds($r);
             return $empty < $low ? '' : 'Leergrenze muss unter der Warnschwelle liegen';
         }
@@ -391,6 +472,9 @@ class PushZentrale extends IPSModuleStrict
     {
         if ($r['BatteryMode'] === 'Manuell') {
             unset($r['BatteryMode'], $r['StageEmpty']);
+        }
+        if (!str_starts_with($r['BatteryMode'] ?? '', 'Volt')) {
+            unset($r['CellType']);
         }
         ksort($r);
         return hash('sha256', json_encode($r));
@@ -472,7 +556,7 @@ class PushZentrale extends IPSModuleStrict
         } elseif ($r['BatteryMode'] !== 'Manuell') {
             [$low, $floor] = $this->thresholds($r);
             $scale = str_starts_with($r['BatteryMode'], 'Matter') ? 2 : 1;
-            if ($value < 0 || $value > 100 * $scale) {
+            if ($value < 0 || (!str_starts_with($r['BatteryMode'], 'Volt') && $value > 100 * $scale)) {
                 return;
             }
             $empty = $value <= $floor;
