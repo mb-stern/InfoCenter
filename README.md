@@ -24,6 +24,8 @@ Die Analyse zeigt Gruppe und Versandart je Vorschlag an. Auch beim Wechsel der V
 
 Unter **Melder finden und gruppieren → Variablen analysieren** erscheinen für eindeutige Fenster-, Tür- und Wassertreffer Schaltflächen mit Anzahl. Die Sammelübernahme bereitet alle passenden Melder dieser Gruppe als aktive Regeln vor. Sie berücksichtigt bereits konfigurierte und ignorierte Variablen, aber nicht den Textfilter. Erst beim Speichern starten die Regeln. Bei Wasser oder Feuchtigkeit kann dann sofort ein Alarm ausgelöst werden. Einzelübernahmen bleiben deaktiviert.
 
+Die Übersicht über den Aufgaben nennt bei aktiven Gruppen nur die betroffenen Melder, etwa „Fenster Bad offen“. Sind alle überwachten Kontakte als geschlossen gemeldet, erscheint eine einzige Zeile „Alle Fenster geschlossen“. Für Türen und Wassersensoren gilt das gleiche Prinzip. Unbekannte Zustände oder fehlende Werte ergeben keine pauschale Entwarnung. Ein Tipp auf die Zeile öffnet die Gruppe. Grundlage sind die letzten Symcon-Werte der aktiven Regeln. Die Kachel zeigt gelöschte Variablen mit der zuletzt gespeicherten Bezeichnung und ID, fehlende Erstwerte, Instanzfehler und gemeldete Nichterreichbarkeit. Ohne Gruppe erscheinen diese Hinweise unter **Kommunikation**. Bei HomeMatic wird auch UNREACH auf Kanal 0 derselben Geräteadresse und Verbindung geprüft. Ohne Statussignal ist eine Funkstörung nicht zuverlässig erkennbar. Ein unveränderter Zustand allein gilt nicht als Fehler.
+
 In der Kachel wechselst du über das Menü oben zwischen **Aufgaben** und den Gruppen. Jede Gruppe zeigt nur aktuell zutreffende Melder. Bei Entwarnung verschwindet der Melder aus der Gruppe. Das Abhaken einer Aufgabe ändert den Sensorstatus nicht. Die Anzahl neben der Gruppe zeigt die aktiven Melder.
 
 - **Aktiv** muss auch für reine Anzeige eingeschaltet sein. Schalte **Automatisch Push senden** aus, wenn der Melder nur in der Gruppe erscheinen soll. Hierfür ist keine Ziel-Visu erforderlich. Bestehende Regeln bleiben ohne Gruppe mit automatischem Versand erhalten.
@@ -59,7 +61,7 @@ Die lokale Analyse berücksichtigt Namen, Ident, Symbole, Schaltaktionen und Dar
 
 - Zuerst erscheinen Batterien, dann Fenster- und Türkontakte, Geräte wie Pumpen und Steckdosen, Licht und Relais, weitere Schalter und zuletzt Einstellungen wie FTP. Die Zuordnung ist ein Vorschlag. Prüfe insbesondere bei Kontakten, welcher Wert „offen“ bedeutet.
 - Auch schaltbare Einstellungen können erscheinen. Variablen ohne erkennbare Merkmale können fehlen. Manuelle Regeln sind weiterhin möglich.
-- Bereits in Regeln verwendete Variablen fehlen in den Vorschlägen. Ignorierte IDs werden direkt in der Instanz gespeichert. **Ignorierte wieder anzeigen** hebt alle Ausblendungen auf.
+- Die Analyse vergleicht die Variablen-IDs mit der gespeicherten und der offenen Regelliste. Auch deaktivierte Regeln zählen. Nach dem Löschen einer Regel erst speichern und neu analysieren. Verschiedene Signale desselben Geräts haben unterschiedliche IDs und bleiben separat auswählbar. Ignorierte IDs werden direkt in der Instanz gespeichert. **Ignorierte wieder anzeigen** hebt alle Ausblendungen auf.
 
 ## Batteriegrenzen
 

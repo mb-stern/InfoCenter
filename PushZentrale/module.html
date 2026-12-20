@@ -40,6 +40,15 @@ option{color:var(--content-color,CanvasText);background:var(--card-color,Canvas)
 @container(max-width:310px){select{flex-basis:100%}header{gap:2px}header button{margin-left:auto}}
 #alarm{color:var(--error-color,currentColor)}
 .reading{font-weight:700;max-width:40%;overflow-wrap:anywhere}
+.overview{display:grid;gap:.25em;padding:.45em 0}
+.overview button{display:flex;align-items:center;gap:.6em;text-align:left;border:none;min-height:2.75em;padding:.45em .3em}
+.overview button::before{content:'›';color:var(--accent-color,currentColor);font-weight:700}
+.overview .clear::before{content:'✓'}
+.overview .attention::before{content:'!';color:var(--error-color,currentColor)}
+.overview button::after{content:'›';margin-left:auto;opacity:.6}
+.overview .neutral::before{content:'–'}
+.issue{color:var(--error-color,currentColor);overflow-wrap:anywhere}
+.overview button{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -59,6 +68,20 @@ function node(tag,text,cls){
     if(cls)n.className=cls;
     return n;
 }
+function sensorLabel(item,group){
+    const path=item.source.split(/\\+/);
+    const title=path.pop()||'';
+    const parent=path.pop()||'';
+    const generic=/^(state|status|zustand|kontakt|wasser|alarm|waterlevel_detected|moisture_detected)$/i.test(title);
+    let name=generic&&parent?parent:title;
+    if(/^(Fenster|Tür|Kontakt|Sensor)$/i.test(name) && parent && parent!==name)name+=' '+parent;
+    if(group==='Fenster'){
+        name=name.replace(/^Fensterschalter\s*/i,'Fenster ');
+        if(!/fenster/i.test(name))name='Fenster '+name;
+    }else if(group==='Türen' && !/tür|tuer/i.test(name))name='Tür '+name;
+    const value=/^(offen|geöffnet|open|opened)$/i.test(item.value)?'offen':item.value;
+    return name+(value==='offen'?' offen':' · '+value);
+}
 function render(){
     const current=groups.find(g=>g.name===active);
     if(!current)active='';
@@ -66,11 +89,11 @@ function render(){
     tabs.hidden=!groups.length;
     tabs.replaceChildren();
     byId('count').hidden=groups.length>0;
-    byId('summary').hidden=!current || !current.invalid;
-    byId('summary').textContent=current?.invalid?current.invalid+' nicht verfügbar':'';
+    byId('summary').hidden=!current || !current.items.length || !current.invalid;
+    byId('summary').textContent=current?.summary||'';
     if(groups.length){
         for(const group of [{name:'',items},...groups]){
-            const option=node('option',(group.name||'Aufgaben')+' ('+group.items.length+')');
+            const option=node('option',(group.name||'Aufgaben')+' ('+group.items.length+')'+(group.invalid?' !':''));
             option.value=group.name;
             option.selected=active===group.name;
             tabs.append(option);
@@ -89,9 +112,12 @@ function render(){
         byId('count').textContent=current.items.length+' aktiv'+(current.invalid?' · '+current.invalid+' nicht verfügbar':'');
         const area=byId('list');
         area.replaceChildren();
-        if(!current.items.length){
-            const empty=node('div',current.invalid?'Meldereinstellungen prüfen':'Keine aktiven Melder');
-            if(!current.invalid)empty.id='empty';
+        for(const issue of current.issues||[]){
+            area.append(node('article',issue,'issue'));
+        }
+        if(!current.items.length && !current.issues?.length){
+            const empty=node('div',current.summary||'Keine aktiven Melder');
+            if(!current.invalid && /^(Alle |Keine Feuchtigkeit)/.test(current.summary))empty.id='empty';
             area.append(empty);
         }
         for(const item of current.items){
@@ -115,7 +141,24 @@ function render(){
     const list=byId('list');
     const pos=list.scrollTop;
     list.replaceChildren();
-    if(!items.length){
+    if(groups.length){
+        const overview=node('div',undefined,'overview');
+        for(const group of groups){
+            const labels=group.items.map(item=>[sensorLabel(item,group.name),item.priority==='Alarm'?'attention':'active']);
+            for(const issue of group.issues||[])labels.push([issue,'attention']);
+            if(!labels.length || group.invalid>(group.issues||[]).length){
+                const label=group.summary||group.name;
+                labels.push([label,group.invalid?'attention':/^(Alle |Keine Feuchtigkeit)/.test(label)?'clear':'neutral']);
+            }
+            for(const [label,state] of labels){
+                const button=node('button',label,state);
+                button.onclick=()=>{tabs.value=group.name;tabs.onchange();};
+                overview.append(button);
+            }
+        }
+        list.append(overview);
+    }
+    if(!items.length && !groups.length){
         const empty=node('div','Alles erledigt');
         empty.id='empty';
         list.append(empty);

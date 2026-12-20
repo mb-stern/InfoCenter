@@ -6,7 +6,7 @@ class IPSModuleStrict {
     public int $InstanceID = 10;
     public array $rules = [], $watch = [];
     public array $fields = [];
-    public string $tasks='{}';
+    public string $tasks='{}', $names='{}';
     public array $tile=[], $buffers=[];
     function GetBuffer($key){return $this->buffers[$key]??'';}
     function SetBuffer($key,$value){$this->buffers[$key]=$value;}
@@ -29,8 +29,8 @@ class IPSModuleStrict {
         throw new Exception($k);
     }
     function ReadPropertyInteger($k) {return $this->limits[$k];}
-    function ReadAttributeString($k) {if ($k==='Tasks') return $this->tasks; return $k==='Ignored' ? $this->ignored : $this->history;}
-    function WriteAttributeString($k,$v) {if ($k==='Tasks') $this->tasks=$v; elseif ($k==='Ignored') $this->ignored=$v; else $this->history=$v;}
+    function ReadAttributeString($k) {if ($k==='SourceNames') return $this->names; if ($k==='Tasks') return $this->tasks; return $k==='Ignored' ? $this->ignored : $this->history;}
+    function WriteAttributeString($k,$v) {if ($k==='SourceNames') $this->names=$v; elseif ($k==='Tasks') $this->tasks=$v; elseif ($k==='Ignored') $this->ignored=$v; else $this->history=$v;}
     function GetMessageList() {return $this->watch;}
     function GetReferenceList() {return [];}
     function RegisterReference($id) {}
@@ -237,6 +237,7 @@ check($m->status===102 && $volt['CellType']==='V1p5','Automatische 1,5-V-Alkalir
 $out=[];
 foreach ([1.15,1.14,1.05,1.04] as $values[118]) $m->Tick();
 check(count($out)===2 && str_contains($out[0][2],'1.14 V') && str_starts_with($out[1][1],'Alarm'),'Wechsel unter 1,15 V und leer bei 1,05 V');
+$m->rules=[];
 foreach ([['Sensor 2 × AA',2.9,'Pair','2.3'],['CR2032',2.85,'Coin','2.54'],['Sensor',2.9,'V3','2.58'],['Sensor 9 V',7.8,'V9','7.335'],['SR44',1.4,'V1p55','1.4']] as [$label,$v,$key,$limit]) {
     $fixture[118]['ObjectName']=$label;
     $samples[118]['VariableValue']=$v;
@@ -418,3 +419,39 @@ $values[303]=true;
 $m->MessageSink(0,303,VM_UPDATE,[true,true]);
 $m->Tick();
 check(count($out)===1 && $out[0][1]==='Alarm – Feuchtigkeit erkannt' && $out[0][4]==='alarm','Feuchtigkeit löst sofort genau einen Alarm aus');
+
+$m=new PushZentrale();
+$m->rules=array_slice($draft,0,4);
+foreach ([301,305,306,302] as $id) $values[$id]=0;
+$values[302]=false;
+$m->ApplyChanges();
+$summary=array_column($m->tile['groups'],'summary','name');
+check($summary['Fenster']==='Alle Fenster geschlossen' && $summary['Türen']==='Alle Türen geschlossen','Geschlossene Kontakte zusammengefasst');
+check($summary['Wassersensoren']==='Alle Wassersensoren in Ordnung','Wasserstatus ohne Alarm');
+$values[305]=1;
+$m->Tick();
+check(count($m->tile['groups'][0]['items'])===1 && $m->tile['groups'][0]['items'][0]['source']==='Küche Fenster','Nur offenes Fenster sichtbar');
+$values[305]=2;
+$m->Tick();
+check(!str_contains($m->tile['groups'][0]['summary'],'geschlossen'),'Keine Entwarnung für unbekannten Zustand');
+$values[305]=0;
+$samples[301]['VariableUpdated']=0;
+$m->Tick();
+check(str_contains($m->tile['groups'][0]['summary'],'nicht verfügbar'),'Keine Entwarnung bei fehlenden Daten');
+
+$m=new PushZentrale();
+$m->rules=[['Source'=>301,'Enabled'=>false],['Source'=>305,'Enabled'=>true,'AutoPush'=>false,'GroupName'=>'Fenster','Op'=>'Status 1']];
+$m->Suggest('[{"Source":"306","Enabled":false}]',0);
+$ids=array_column($m->fields['Suggestions'],'ID');
+check(!array_intersect([301,305,306],$ids) && in_array(302,$ids),'Gespeicherte, deaktivierte und ungespeicherte IDs filtern');
+$m->ApplyChanges();
+$m->SetBuffer('Reachability',json_encode([305=>['flag'=>5]]));
+$values[5]=true;
+$m->Tick();
+check(str_contains($m->tile['groups'][0]['issues'][0],'nicht erreichbar'),'Kommunikation gestört');
+$values[5]=false;
+$m->Tick();
+check($m->tile['groups'][0]['summary']==='Alle Fenster geschlossen','Erreichbarkeit wiederhergestellt');
+unset($samples[305]);
+$m->Tick();
+check(str_contains($m->tile['groups'][0]['issues'][0],'Küche Fenster (#305)') && str_contains($m->tile['groups'][0]['issues'][0],'gelöscht'),'Gelöschte Variable mit Name und ID');

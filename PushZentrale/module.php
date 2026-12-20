@@ -28,6 +28,7 @@ class PushZentrale extends IPSModuleStrict
         $this->RegisterPropertyInteger('EmptyPercent', 5);
         $this->RegisterPropertyString('Targets', '[]');
         $this->RegisterPropertyString('Rules', '[]');
+        $this->RegisterAttributeString('SourceNames', '{}');
         $this->RegisterAttributeString('Tasks', '{}');
         $this->RegisterAttributeString('History', '{}');
         $this->RegisterAttributeString('Ignored', '{}');
@@ -47,18 +48,98 @@ class PushZentrale extends IPSModuleStrict
         return array_reverse($rows);
     }
 
+    private function reachabilityMap(array $ids): array
+    {
+        $hm = '{EE4A81C6-5C90-4DB7-AD2F-F6BBD521412E}';
+        $map = $devices = $channels = [];
+        foreach ($ids as $id) {
+            if (!IPS_VariableExists($id)) {
+                continue;
+            }
+            $parent = IPS_GetObject($id)['ParentID'] ?? 0;
+            if (!$parent || !IPS_InstanceExists($parent)) {
+                continue;
+            }
+            $instance = IPS_GetInstance($parent);
+            $map[$id] = ['parent'=>$parent];
+            $direct = @IPS_GetObjectIDByIdent('UNREACH', $parent);
+            if ($direct && $direct !== $id && IPS_VariableExists($direct)) {
+                $map[$id]['flag'] = $direct;
+            } elseif ($instance['ModuleInfo']['ModuleID'] === $hm) {
+                $address = (string) IPS_GetProperty($parent, 'Address');
+                $devices[$id] = $instance['ConnectionID'] . '/' . preg_replace('/:\d+$/', '', $address);
+            }
+        }
+        if ($devices) {
+            foreach (IPS_GetInstanceListByModuleID($hm) as $parent) {
+                $address = (string) IPS_GetProperty($parent, 'Address');
+                if (!str_ends_with($address, ':0')) {
+                    continue;
+                }
+                $flag = @IPS_GetObjectIDByIdent('UNREACH', $parent);
+                if ($flag && IPS_VariableExists($flag)) {
+                    $channels[IPS_GetInstance($parent)['ConnectionID'] . '/' . substr($address, 0, -2)] = $flag;
+                }
+            }
+            foreach ($devices as $id => $key) {
+                if (isset($channels[$key]) && $channels[$key] !== $id) {
+                    $map[$id]['flag'] = $channels[$key];
+                }
+            }
+        }
+        return $map;
+    }
+
+    private function communicationError(int $id, array $map): string
+    {
+        if (!$id || !IPS_VariableExists($id)) {
+            return $id ? 'Variable gelöscht oder nicht vorhanden' : 'Variable fehlt';
+        }
+        $parent = $map[$id]['parent'] ?? 0;
+        if ($parent && (!IPS_InstanceExists($parent) || (IPS_GetInstance($parent)['InstanceStatus'] ?? 102) >= 200)) {
+            return 'Geräteinstanz meldet Fehler';
+        }
+        $flag = $map[$id]['flag'] ?? 0;
+        if ($flag) {
+            if (!IPS_VariableExists($flag)) {
+                return 'Erreichbarkeitsvariable fehlt';
+            }
+            if (GetValue($flag)) {
+                return 'Gerät nicht erreichbar';
+            }
+        }
+        return (IPS_GetVariable($id)['VariableUpdated'] ?? 1) === 0 ? 'Noch kein Messwert' : '';
+    }
+
     private function liveGroups(): array
     {
         $groups = [];
-        $seen = [];
+        $seen = $states = [];
+        $names = json_decode($this->ReadAttributeString('SourceNames'), true) ?: [];
+        $map = json_decode($this->GetBuffer('Reachability'), true) ?: [];
         foreach ($this->rules() as $index => $rule) {
             $name = $rule['GroupName'];
-            if ($name === '' || isset($seen[$index])) {
+            if (isset($seen[$index])) {
                 continue;
             }
             $seen[$index] = true;
-            $groups[$name] ??= ['name'=>$name, 'items'=>[], 'invalid'=>0];
             $id = (int) $rule['Source'];
+            try {
+                $problem = $this->communicationError($id, $map);
+            } catch (Throwable $e) {
+                $problem = 'Status nicht lesbar';
+            }
+            if ($name === '' && $problem === '') {
+                continue;
+            }
+            $name = $name ?: 'Kommunikation';
+            $groups[$name] ??= ['name'=>$name, 'items'=>[], 'invalid'=>0, 'issues'=>[]];
+            if ($problem !== '') {
+                $states[$name][$id] = 'unknown';
+                $groups[$name]['issues'][$id] = ($names[$id] ?? $rule['Title']) . ' (#' . $id . ') – ' . $problem;
+                continue;
+            }
+            $states[$name][$id] ??= 'unknown';
             // The live status is independent of notification delivery and acknowledgement.
             $rule['AutoPush'] = false;
             try {
@@ -72,14 +153,26 @@ class PushZentrale extends IPSModuleStrict
                     $groups[$name]['invalid']++;
                     continue;
                 }
-                if (!$condition[0] || isset($groups[$name]['items'][$id])) {
+                $variable = IPS_GetVariable($id);
+                if (($variable['VariableUpdated'] ?? 1) === 0 || $value === null) {
+                    $groups[$name]['invalid']++;
                     continue;
                 }
-                $labels = $this->labelsFor(IPS_GetVariable($id));
+                $labels = $this->labelsFor($variable);
                 $key = is_bool($value) ? (string) (int) $value : (string) $value;
                 $display = $labels[$key] ?? (is_bool($value) ? ($value ? 'Ein' : 'Aus') : (string) $value);
                 if (str_starts_with($rule['BatteryMode'], 'Matter')) {
                     $display = ($value / 2) . ' %';
+                }
+                $states[$name][$id] = match (true) {
+                    preg_match('/^(geschlossen|zu|closed|shut)$/iu', trim($display)) === 1 => 'closed',
+                    preg_match('/^(geöffnet|offen|open|opened)$/iu', trim($display)) === 1 => 'open',
+                    preg_match('/^(ok|i\.?\s*o\.?|trocken|dry|kein wasser|kein alarm|normal)$/iu', trim($display)) === 1 => 'ok',
+                    !$labels && is_bool($value) && $rule['Op'] === 'Ein' && !$value => 'inactive',
+                    default => 'unknown'
+                };
+                if (!$condition[0] || isset($groups[$name]['items'][$id])) {
+                    continue;
                 }
                 $groups[$name]['items'][$id] = [
                     'source'=>IPS_GetLocation($id), 'value'=>$display,
@@ -90,9 +183,38 @@ class PushZentrale extends IPSModuleStrict
             }
         }
         foreach ($groups as &$group) {
+            $group['issues'] = array_values($group['issues']);
+            $group['invalid'] += count($group['issues']);
             $group['items'] = array_values($group['items']);
+            $readings = $states[$group['name']];
+            $group['total'] = count($readings);
+            $group['summary'] = $this->groupSummary($group, $readings);
         }
         return array_values($groups);
+    }
+
+    private function groupSummary(array $group, array $states): string
+    {
+        $name = $group['name'];
+        $count = count($group['items']);
+        $total = $group['total'];
+        if ($group['invalid']) {
+            return $name . ' · ' . $count . ' aktiv · ' . $group['invalid'] . ' nicht verfügbar';
+        }
+        if (in_array($name, ['Fenster', 'Türen'], true)) {
+            if (!$count && !array_diff($states, ['closed'])) {
+                return 'Alle ' . $name . ' geschlossen';
+            }
+            $open = count(array_keys($states, 'open', true));
+            if ($open && $open === $count && !array_diff($states, ['open', 'closed'])) {
+                return $open . ' von ' . $total . ($name === 'Fenster' ? ' Fenstern offen' : ' Türen offen');
+            }
+        }
+        if (!$count && in_array($name, ['Wassersensoren', 'Feuchtigkeit'], true)
+            && !array_diff($states, ['ok', 'inactive'])) {
+            return $name === 'Wassersensoren' ? 'Alle Wassersensoren in Ordnung' : 'Keine Feuchtigkeit erkannt';
+        }
+        return $name . ' · ' . ($count ? $count . ' von ' . $total . ' aktiv' : 'Keine aktiven Meldungen');
     }
 
     private function tileData(array $tasks, array $groups): array
@@ -689,7 +811,18 @@ class PushZentrale extends IPSModuleStrict
             }
             $this->WriteAttributeString('Ignored', json_encode($hidden));
         }
-        $skip = $hidden + array_fill_keys(array_column($rules, 'Source'), true);
+        $saved = json_decode($this->ReadPropertyString('Rules'), true) ?: [];
+        $skip = $hidden;
+        foreach (array_merge($saved, $rules) as $row) {
+            $id = (int) ($row['Source'] ?? 0);
+            if ($id > 0) {
+                $skip[$id] = true;
+            }
+        }
+        if (!$rules && $saved && ($Selection > 0 || $bulk !== null)) {
+            $this->UpdateFormField('DetectionStatus', 'caption', 'Regelliste leer, aber gespeicherte Regeln vorhanden. Bitte Änderungen zuerst speichern oder die Instanz neu öffnen.');
+            return;
+        }
         $profiles = $items = [];
         $added = false;
         foreach (IPS_GetVariableList() as $id) {
@@ -888,6 +1021,16 @@ class PushZentrale extends IPSModuleStrict
                 $this->RegisterMessage((int) $id, VM_UPDATE);
             }
         }
+        $names = json_decode($this->ReadAttributeString('SourceNames'), true) ?: [];
+        $configured = [];
+        foreach ($oldRows as $row) {
+            $id = (int) ($row['Source'] ?? 0);
+            if ($id && !empty($row['Enabled'])) {
+                $configured[$id] = IPS_VariableExists($id) ? IPS_GetLocation($id) : ($names[$id] ?? 'Melder');
+            }
+        }
+        $this->WriteAttributeString('SourceNames', json_encode($configured));
+        $this->SetBuffer('Reachability', json_encode($this->reachabilityMap(array_keys($configured))));
         $this->WriteAttributeString('History', json_encode($keep));
         $lock = 'PushZentrale.' . $this->InstanceID;
         if (IPS_SemaphoreEnter($lock, 5000)) {
@@ -909,7 +1052,7 @@ class PushZentrale extends IPSModuleStrict
             }
         }
         $this->refreshTile(json_decode($this->ReadAttributeString('Tasks'), true), true);
-        $this->SetTimerInterval('Check', $watch ? 15000 : 0);
+        $this->SetTimerInterval('Check', $configured ? 15000 : 0);
         $this->SetStatus($valid ? 102 : 201);
     }
 

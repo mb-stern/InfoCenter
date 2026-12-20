@@ -679,7 +679,10 @@
                     ],
                     "visible": false
                 }
-            ]
+            ],
+            "onAdd": "if (isset($Rules) && isset($Suggestions)) { foreach ($Suggestions as $entry) { $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), 0); break; } }",
+            "onEdit": "if (isset($Rules) && isset($Suggestions)) { foreach ($Suggestions as $entry) { $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), 0); break; } }",
+            "onDelete": "if (isset($Rules) && isset($Suggestions)) { foreach ($Suggestions as $entry) { $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), 0); break; } }"
         },
         {
             "type": "Button",
@@ -698,7 +701,7 @@
                 {
                     "type": "Button",
                     "caption": "Variablen analysieren",
-                    "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $rows[] = $row; } PZST_Suggest($id, json_encode($rows), 0);"
+                    "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), 0);"
                 },
                 {
                     "type": "List",
@@ -765,17 +768,17 @@
                         {
                             "type": "Button",
                             "caption": "Markierte Zeile übernehmen",
-                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $rows[] = $row; } if (isset($Suggestions) && (int) $Suggestions['ID'] > 0) { PZST_Suggest($id, json_encode($rows), (int) $Suggestions['ID']); } else { echo 'Bitte eine Zeile auswählen.'; }"
+                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } if (isset($Suggestions) && (int) $Suggestions['ID'] > 0) { PZST_Suggest($id, json_encode($rows), (int) $Suggestions['ID']); } else { echo 'Bitte eine Zeile auswählen.'; }"
                         },
                         {
                             "type": "Button",
                             "caption": "Markierte Zeile ignorieren",
-                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $rows[] = $row; } if (isset($Suggestions) && (int) $Suggestions['ID'] > 0) { PZST_Suggest($id, json_encode($rows), -(int) $Suggestions['ID']); } else { echo 'Bitte eine Zeile auswählen.'; }"
+                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } if (isset($Suggestions) && (int) $Suggestions['ID'] > 0) { PZST_Suggest($id, json_encode($rows), -(int) $Suggestions['ID']); } else { echo 'Bitte eine Zeile auswählen.'; }"
                         },
                         {
                             "type": "Button",
                             "caption": "Ignorierte wieder anzeigen",
-                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $rows[] = $row; } PZST_Suggest($id, json_encode($rows), -1);"
+                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), -1);"
                         }
                     ]
                 },
@@ -793,7 +796,7 @@
                             "visible": false,
                             "caption": "Fenster übernehmen",
                             "confirm": "Alle eindeutigen Treffer der Gruppe „Fenster“ als aktive Regeln vorbereiten? Nur Anzeige, kein automatischer Push. Der Suchfilter der Liste gilt nicht für die Sammelübernahme.",
-                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $rows[] = $row; } PZST_Suggest($id, json_encode($rows), -2);"
+                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), -2);"
                         },
                         {
                             "type": "Button",
@@ -801,7 +804,7 @@
                             "visible": false,
                             "caption": "Türen übernehmen",
                             "confirm": "Alle eindeutigen Treffer der Gruppe „Türen“ als aktive Regeln vorbereiten? Nur Anzeige, kein automatischer Push. Der Suchfilter der Liste gilt nicht für die Sammelübernahme.",
-                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $rows[] = $row; } PZST_Suggest($id, json_encode($rows), -3);"
+                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), -3);"
                         },
                         {
                             "type": "Button",
@@ -809,7 +812,7 @@
                             "visible": false,
                             "caption": "Wassersensoren übernehmen",
                             "confirm": "Alle eindeutigen Treffer der Gruppe „Wassersensoren“ als aktive Regeln vorbereiten? Nach dem Speichern kann bei erkanntem Wasser oder Feuchtigkeit sofort ein Alarm gesendet werden. Der Suchfilter der Liste gilt nicht für die Sammelübernahme.",
-                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $rows[] = $row; } PZST_Suggest($id, json_encode($rows), -4);"
+                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Suggest($id, json_encode($rows), -4);"
                         }
                     ]
                 }
