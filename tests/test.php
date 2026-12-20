@@ -7,11 +7,13 @@ class IPSModuleStrict {
     public array $rules = [], $watch = [];
     public array $fields = [];
     public string $tasks='{}';
-    public array $tile=[];
+    public array $tile=[], $buffers=[];
+    function GetBuffer($key){return $this->buffers[$key]??'';}
+    function SetBuffer($key,$value){$this->buffers[$key]=$value;}
     function SetVisualizationType($type) {}
     function UpdateVisualizationValue($json) {$this->tile=json_decode($json,true);}
     public string $ignored='{}';
-    function UpdateFormField($k,$attr,$json) {$this->fields[$k]=$attr==='values'?json_decode($json,true):$json;}
+    function UpdateFormField($k,$attr,$json) {if ($attr==='visible') $this->fields[$k.'Visible']=$json; if ($attr==='visible' && in_array($k,['Priority','Sound','Title','Body','Clear'])) return; $this->fields[$k]=$attr==='values'?json_decode($json,true):$json;}
     public string $history = '{}';
     public int $status;
     public function ApplyChanges(): void {}
@@ -147,7 +149,7 @@ $m=new PushZentrale();
 $m->Suggest('[]',0);
 $list=array_column($m->fields['Suggestions'],null,'ID');
 check(count($list)===9 && !isset($list[105]) && $list[104]['Kind']==='Schalter','Schaltaktion und deaktivierte Aktion');
-check($list[101]['Hint']==='Schalterdarstellung' && $list[103]['Condition']==='= 4','Neue Darstellung und Enumeration');
+check($list[101]['Hint']==='Schalterdarstellung' && $list[103]['Condition']==='Ein','Neue Darstellung und Enumeration');
 check(str_starts_with($list[102]['Condition'],'< 20 %') && $list[106]['Condition']==='Wert festlegen','Prozent und unklare Akkustufen');
 check($list[107]['Kind']==='Batterie' && $list[108]['Kind']==='Batterie' && $list[109]['Condition']==='Aus','Ident, Altprofil und invertierter Zustand');
 $m->Suggest('[]',-101);
@@ -186,6 +188,7 @@ foreach ($fixture as $id=>$obj) {
     $samples[$id]=['VariableType'=>in_array($id,[112,113,118])?1:0,'VariableAction'=>71111];
 }
 $samples[113]['VariablePresentation']=['OPTIONS'=>array_map(fn($n)=>['Value'=>$n,'Caption'=>"Stufe $n"],range(0,5))];
+$values[118]=1.2;
 $samples[118]['VariableValue']=1.2;
 $m->Suggest('[]',0);
 $list=array_column($m->fields['Suggestions'],null,'ID');
@@ -337,3 +340,70 @@ $values[102]=5;
 $m->Tick();
 $m->RequestAction('CompleteTasks',json_encode([$warning]));
 check(count($m->tile)===1 && $m->tile[0]['priority']==='Alarm','Alarm ersetzt Warnung und ist vor alter Bestätigung geschützt');
+
+$m=new PushZentrale();
+$m->rules=[['Enabled'=>true,'Source'=>202,'Op'=>'Ein','GroupName'=>'Fenster','AutoPush'=>false],
+           ['Enabled'=>true,'Source'=>5,'Op'=>'Ein','GroupName'=>'Eigene Gruppe','CustomGroup'=>'Wasser','Priority'=>'Alarm']];
+$m->targets=[['VisuID'=>2],['VisuID'=>3],['VisuID'=>2]];
+$values[202]=false;
+$values[5]=false;
+$out=[];
+$m->ApplyChanges();
+$m->Tick();
+check(count($m->tile['groups'])===2 && !$m->tile['groups'][0]['items'],'Leere Gruppe');
+$values[202]=true;
+$m->MessageSink(0,202,VM_UPDATE,[true,true]);
+check(!$out && $m->tile['groups'][0]['items'][0]['value']==='Offen','Nur offene Fenster ohne Push');
+$values[5]=true;
+$m->Tick();
+check(count($out)===2 && count($m->tile['tasks'])===1 && count($m->tile['groups'][1]['items'])===1,'Alarm und Anzeige ohne Mehrfacheintrag');
+$m->RequestAction('CompleteTasks',json_encode(array_column($m->tile['tasks'],'id')));
+check(!$m->tile['tasks'] && count($m->tile['groups'][1]['items'])===1,'Aktiver Sensor bleibt nach Erledigung sichtbar');
+$m->RequestAction('GroupAlarm','Fenster');
+check(count($out)===4 && $out[2][1]==='Alarm – Fenster' && str_contains($out[2][2],'Offen'),'Sammelalarm an eindeutige Visus');
+$values[202]=false;
+$m->RequestAction('GroupAlarm','Fenster');
+$m->RequestAction('GroupAlarm','Unbekannt');
+check(count($out)===4 && !$m->tile['groups'][0]['items'],'Keine Meldung für inaktive oder unbekannte Gruppe');
+$m->targets=[];
+$m->rules=[$m->rules[0]];
+$m->ApplyChanges();
+check($m->status===102 && isset($m->watch[202]),'Reine Gruppenanzeige ohne Pushziel');
+$dialog=editor(202,'Ein');
+check(in_array('Fenster',array_column($dialog['GroupName']['options'],'value')),'Gruppenauswahl');
+
+$m->PushChanged(false);
+check($m->fields['SoundVisible']===false && $m->fields['BodyVisible']===false,'Nur Anzeige blendet Pushfelder aus');
+
+$fixture[301]=['ObjectName'=>'Fensterschalter Bad','ObjectIdent'=>'STATE'];
+$samples[301]=['VariableType'=>1,'VariableCustomPresentation'=>['OPTIONS'=>[['Value'=>0,'Caption'=>'Geschlossen'],['Value'=>1,'Caption'=>'Geöffnet']]]];
+foreach ([302=>'WATERLEVEL_DETECTED',303=>'MOISTURE_DETECTED',304=>'ALARMSTATE'] as $i=>$ident) {
+    $fixture[$i]=['ObjectName'=>'Wassersensor Küche','ObjectIdent'=>$ident];
+    $samples[$i]=['VariableType'=>0,'VariableCustomPresentation'=>['OPTIONS'=>[['Value'=>false,'Caption'=>'OK'],['Value'=>true,'Caption'=>'Alarm']]]];
+}
+$m=new PushZentrale();
+$m->Suggest('[]',0);
+$list=array_column($m->fields['Suggestions'],null,'ID');
+check($list[301]['GroupLabel']==='Fenster' && $list[301]['Delivery']==='Nur Liste' && $list[301]['Condition']==='Geöffnet','Offene Fenster nur anzeigen');
+check($list[302]['Delivery']==='Push · Alarm' && $list[302]['GroupLabel']==='Wassersensoren','Wasseraustritt mit Alarm');
+check($list[303]['Delivery']==='Nur Liste' && $list[304]['Delivery']==='Nur Liste','Feuchte und Sammelstatus ohne zusätzlichen Push');
+check($list[102]['Delivery']==='Push · Warnung' && $list[107]['GroupLabel']==='Batterien','Batterien mit Warnung');
+$m->SourceChanged(301);
+check($m->fields['Op']==='Status 1' && $m->fields['AutoPush']===false,'Manuelle Fensterauswahl');
+$m->SourceChanged(302);
+check($m->fields['AutoPush']===true && $m->fields['Priority']==='Alarm' && $m->fields['Sound']==='alarm','Manuelle Wassererkennung');
+
+$fixture[305]=['ObjectName'=>'Küche Fenster','ObjectIdent'=>'STATE'];
+$fixture[306]=['ObjectName'=>'Schiebetür','ObjectIdent'=>'STATE'];
+$samples[305]=$samples[306]=$samples[301];
+$m->Suggest('[]',-2);
+$draft=$m->fields['Rules'];
+check(array_column($draft,'Source')===[301,305] && $draft[0]['Enabled'] && !$draft[1]['AutoPush'],'Nur sichere Fenster gesammelt übernehmen');
+$m->Suggest(json_encode($draft),-3);
+$draft=$m->fields['Rules'];
+check(count($draft)===3 && $draft[2]['GroupName']==='Türen','Tür getrennt gruppieren');
+$m->Suggest(json_encode($draft),-4);
+$draft=$m->fields['Rules'];
+check(count($draft)===4 && $draft[3]['Source']===302 && $draft[3]['AutoPush'],'Nur Wassersignal als Alarm übernehmen');
+$m->Suggest(json_encode($draft),-2);
+check(count($m->fields['Rules'])===4,'Keine doppelten Gruppenimporte');

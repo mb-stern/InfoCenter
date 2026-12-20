@@ -33,18 +33,26 @@ h2{font-size:1em;margin:4px 0 2px}p{margin:0}
 .actions{margin-top:6px}
 [hidden]{display:none!important}
 @container(max-width:340px){.done span{display:none}.done{min-width:42px;justify-content:center}article{gap:4px}header{gap:6px}}
+select{min-width:0;max-width:100%;flex:1;color:inherit;background:transparent;font:inherit;font-weight:700;border:0;padding:.45em .15em;cursor:pointer;text-overflow:ellipsis}
+option{color:var(--content-color,CanvasText);background:var(--card-color,Canvas)}
+#summary{font-size:.85em;opacity:.8;padding-bottom:.45em}
+.reading{white-space:normal}
+@container(max-width:310px){select{flex-basis:100%}header{gap:2px}header button{margin-left:auto}}
+#alarm{color:var(--error-color,currentColor)}
+.reading{font-weight:700;max-width:40%;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
 <main>
-<header><h1 aria-live="polite" id="count">Aufgaben</h1><button id="all">Alle erledigen</button></header>
+<header><select id="tabs" aria-label="Aufgaben und Gruppen" hidden></select><h1 aria-live="polite" id="count">Aufgaben</h1><button id="all">Alle erledigen</button><button id="alarm" hidden>Alarm senden</button></header><div id="summary" role="status" hidden></div>
 <section id="confirm" hidden><strong id="question"></strong><div class="actions"><button id="cancel">Abbrechen</button><button id="yes">Erledigen</button></div></section>
 <section id="list" aria-label="Offene Aufgaben"></section>
 <p id="status" role="status"></p>
 </main>
 <script>
 const byId=id=>document.getElementById(id);
-let items=/*INITIAL*/[], selected=[], timer;
+let items=[], groups=[], active='', selected=[], alarmGroup='', timer;
+const initial=/*INITIAL*/[];
 function node(tag,text,cls){
     const n=document.createElement(tag);
     if(text!==undefined)n.textContent=text;
@@ -52,6 +60,56 @@ function node(tag,text,cls){
     return n;
 }
 function render(){
+    const current=groups.find(g=>g.name===active);
+    if(!current)active='';
+    const tabs=byId('tabs');
+    tabs.hidden=!groups.length;
+    tabs.replaceChildren();
+    byId('count').hidden=groups.length>0;
+    byId('summary').hidden=!current || !current.invalid;
+    byId('summary').textContent=current?.invalid?current.invalid+' nicht verfügbar':'';
+    if(groups.length){
+        for(const group of [{name:'',items},...groups]){
+            const option=node('option',(group.name||'Aufgaben')+' ('+group.items.length+')');
+            option.value=group.name;
+            option.selected=active===group.name;
+            tabs.append(option);
+        }
+    }
+    tabs.onchange=()=>{
+        active=tabs.value;
+        byId('confirm').hidden=true;
+        byId('status').textContent='';
+        byId('list').scrollTop=0;
+        render();
+    };
+    byId('alarm').hidden=!current || !current.items.length || !byId('confirm').hidden;
+    if(current){
+        byId('all').hidden=true;
+        byId('count').textContent=current.items.length+' aktiv'+(current.invalid?' · '+current.invalid+' nicht verfügbar':'');
+        const area=byId('list');
+        area.replaceChildren();
+        if(!current.items.length){
+            const empty=node('div',current.invalid?'Meldereinstellungen prüfen':'Keine aktiven Melder');
+            if(!current.invalid)empty.id='empty';
+            area.append(empty);
+        }
+        for(const item of current.items){
+            const row=node('article'), info=node('div',undefined,'content');
+            const parts=item.source.split(/\\+/);
+            const title=parts.pop();
+            const parent=parts.pop()||'';
+            const generic=/^(state|status|zustand|kontakt|wasser|alarm)$/i.test(title);
+            const label=generic&&parent?parent:title;
+            const room=parts.pop()||(!generic?parent:'');
+            info.append(node('h2',label));
+            if(room && room!==label)info.append(node('div',room,'meta'));
+            row.title=item.source;
+            row.append(info,node('span',item.value,'reading kind '+item.priority));
+            area.append(row);
+        }
+        return;
+    }
     byId('count').textContent=items.length===1?'1 offene Aufgabe':items.length+' offene Aufgaben';
     byId('all').hidden=!items.length || !byId('confirm').hidden;
     const list=byId('list');
@@ -86,24 +144,42 @@ function submitTasks(ids){
     timer=setTimeout(()=>{byId('status').textContent='Keine Bestätigung. Bitte erneut versuchen.';},8000);
     requestAction('CompleteTasks',JSON.stringify(ids));
 }
+byId('alarm').onclick=()=>{
+    alarmGroup=active;
+    byId('question').textContent='Alarm für die aktuell aktiven Melder in „'+active+'“ an alle Ziel-Visus senden?';
+    byId('yes').textContent='Alarm senden';
+    byId('confirm').hidden=false;
+    byId('alarm').hidden=true;
+};
 byId('all').onclick=()=>{
+    alarmGroup='';
+    byId('yes').textContent='Erledigen';
     selected=items.map(t=>t.id);
     byId('question').textContent=selected.length===1?'Diese Aufgabe erledigen?':'Alle '+selected.length+' Aufgaben erledigen?';
     byId('confirm').hidden=false;
     byId('all').hidden=true;
 };
 byId('cancel').onclick=()=>{byId('confirm').hidden=true;render();};
-byId('yes').onclick=()=>submitTasks(selected);
+byId('yes').onclick=()=>{
+    if(!alarmGroup)return submitTasks(selected);
+    byId('confirm').hidden=true;
+    byId('status').textContent='Alarm wird gesendet …';
+    clearTimeout(timer);
+    timer=setTimeout(()=>{byId('status').textContent='Keine Bestätigung erhalten.'; render();},10000);
+    requestAction('GroupAlarm',alarmGroup);
+};
 function handleMessage(data){
     const next=typeof data==='string'?JSON.parse(data):data;
-    if(!Array.isArray(next))return;
+    if(!next)return;
+    groups=next.groups||[];
     clearTimeout(timer);
     byId('status').textContent='';
-    items=next;
-    if(!items.length)byId('confirm').hidden=true;
+    items=Array.isArray(next)?next:next.tasks;
+    if(next.feedback)byId('status').textContent=next.feedback;
+    if(active?!groups.some(g=>g.name===active&&g.items.length):!items.length)byId('confirm').hidden=true;
     render();
 }
-render();
+handleMessage(initial);
 </script>
 </body>
 </html>

@@ -47,21 +47,126 @@ class PushZentrale extends IPSModuleStrict
         return array_reverse($rows);
     }
 
+    private function liveGroups(): array
+    {
+        $groups = [];
+        $seen = [];
+        foreach ($this->rules() as $index => $rule) {
+            $name = $rule['GroupName'];
+            if ($name === '' || isset($seen[$index])) {
+                continue;
+            }
+            $seen[$index] = true;
+            $groups[$name] ??= ['name'=>$name, 'items'=>[], 'invalid'=>0];
+            $id = (int) $rule['Source'];
+            // The live status is independent of notification delivery and acknowledgement.
+            $rule['AutoPush'] = false;
+            try {
+                if ($this->errorFor($rule) !== '') {
+                    $groups[$name]['invalid']++;
+                    continue;
+                }
+                $value = GetValue($id);
+                $condition = $this->condition($rule, $value);
+                if ($condition === null) {
+                    $groups[$name]['invalid']++;
+                    continue;
+                }
+                if (!$condition[0] || isset($groups[$name]['items'][$id])) {
+                    continue;
+                }
+                $labels = $this->labelsFor(IPS_GetVariable($id));
+                $key = is_bool($value) ? (string) (int) $value : (string) $value;
+                $display = $labels[$key] ?? (is_bool($value) ? ($value ? 'Ein' : 'Aus') : (string) $value);
+                if (str_starts_with($rule['BatteryMode'], 'Matter')) {
+                    $display = ($value / 2) . ' %';
+                }
+                $groups[$name]['items'][$id] = [
+                    'source'=>IPS_GetLocation($id), 'value'=>$display,
+                    'priority'=>$condition[1] ? 'Alarm' : $rule['Priority']
+                ];
+            } catch (Throwable $e) {
+                $groups[$name]['invalid']++;
+            }
+        }
+        foreach ($groups as &$group) {
+            $group['items'] = array_values($group['items']);
+        }
+        return array_values($groups);
+    }
+
+    private function tileData(array $tasks, array $groups): array
+    {
+        $list = $this->taskList($tasks);
+        return $groups ? ['tasks'=>$list, 'groups'=>$groups] : $list;
+    }
+
+    private function refreshTile(array $tasks, bool $force = false, string $feedback = ''): void
+    {
+        $groups = $this->liveGroups();
+        $signature = hash('sha256', json_encode($groups));
+        if (!$force && $signature === $this->GetBuffer('GroupState')) {
+            return;
+        }
+        $this->SetBuffer('GroupState', $signature);
+        $data = $this->tileData($tasks, $groups);
+        if ($feedback !== '') {
+            $data = ['tasks'=>$this->taskList($tasks), 'groups'=>$groups, 'feedback'=>$feedback];
+        }
+        $this->UpdateVisualizationValue(json_encode($data, JSON_INVALID_UTF8_SUBSTITUTE));
+    }
+
+    private function sendGroupAlarm(string $name): string
+    {
+        foreach ($this->liveGroups() as $group) {
+            if ($name !== $group['name'] || !$group['items']) {
+                continue;
+            }
+            $parts = [];
+            foreach ($group['items'] as $item) {
+                $path = explode('\\', $item['source']);
+                $parts[] = implode(' / ', array_slice($path, -2)) . ' – ' . $item['value'];
+            }
+            $title = $this->shorten('Alarm – ' . $name, 32);
+            $text = $this->shorten(count($parts) . ' aktiv · ' . implode(', ', $parts), 256);
+            $targets = array_unique(array_map('intval', array_column(json_decode($this->ReadPropertyString('Targets'), true) ?? [], 'VisuID')));
+            if (!$targets) {
+                return 'Keine Ziel-Visu eingerichtet.';
+            }
+            $success = 0;
+            foreach ($targets as $target) {
+                try {
+                    $this->dispatch($target, $title, $text, 'alarm');
+                    $success++;
+                } catch (Throwable $e) {
+                    $this->LogMessage('Gruppenalarm – Visu ' . $target . ' – ' . $e->getMessage(), KL_ERROR);
+                }
+            }
+            return 'Alarm angenommen von ' . $success . ' von ' . count($targets) . ' Visus.';
+        }
+        return 'Keine aktiven Melder in dieser Gruppe.';
+    }
+
     private function storeTasks(array $tasks): void
     {
         $this->WriteAttributeString('Tasks', json_encode($tasks, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
-        $this->UpdateVisualizationValue(json_encode($this->taskList($tasks), JSON_INVALID_UTF8_SUBSTITUTE));
+        $this->refreshTile($tasks, true);
     }
 
     public function GetVisualizationTile(): string
     {
         $tasks = json_decode($this->ReadAttributeString('Tasks'), true);
-        $json = json_encode($this->taskList($tasks), JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE);
+        $json = json_encode($this->tileData($tasks, $this->liveGroups()), JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE);
         return str_replace('/*INITIAL*/[]', $json, file_get_contents(__DIR__ . '/module.html'));
     }
 
     public function RequestAction(string $Ident, mixed $Value): void
     {
+        if ($Ident === 'GroupAlarm' && is_string($Value)) {
+            $feedback = $this->sendGroupAlarm($Value);
+            $this->refreshTile(json_decode($this->ReadAttributeString('Tasks'), true), true, $feedback);
+            return;
+        }
         if ($Ident !== 'CompleteTasks' || !is_string($Value)) {
             return;
         }
@@ -94,7 +199,7 @@ class PushZentrale extends IPSModuleStrict
     public function GetConfigurationForm(): string
     {
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true);
-        $form['elements'][2]['form'] = 'return json_decode(PZST_RuleForm($id, (int) ($Rules["Source"] ?? 0), (string) ($Rules["Op"] ?? "Ein"), (string) ($Rules["BatteryMode"] ?? "Manuell"), (string) ($Rules["Limit"] ?? "")), true);';
+        $form['elements'][2]['form'] = 'return json_decode(PZST_RuleForm($id, (int) ($Rules["Source"] ?? 0), (string) ($Rules["Op"] ?? "Ein"), (string) ($Rules["BatteryMode"] ?? "Manuell"), (string) ($Rules["Limit"] ?? ""), (string) ($Rules["GroupName"] ?? ""), (bool) ($Rules["AutoPush"] ?? true)), true);';
         return json_encode($form);
     }
 
@@ -155,7 +260,7 @@ class PushZentrale extends IPSModuleStrict
         return in_array($op, ['=', '!=', '<', '<=', '>', '>='], true);
     }
 
-    public function RuleForm(int $Source, string $Op, string $Mode, string $Limit): string
+    public function RuleForm(int $Source, string $Op, string $Mode, string $Limit, string $Group = '', bool $Push = true): string
     {
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true)['elements'][2]['form'];
         $options = $this->choices($Source);
@@ -172,6 +277,25 @@ class PushZentrale extends IPSModuleStrict
             $options[] = ['caption'=>$Op . ' (bisher)', 'value'=>$Op];
         }
         foreach ($form as &$field) {
+            if (in_array($field['name'], self::PUSH_FIELDS, true)) {
+                $field['visible'] = $Push;
+            }
+            if ($field['name'] === 'CustomGroup') {
+                $field['visible'] = $Group === 'Eigene Gruppe';
+            }
+            if ($field['name'] === 'GroupName') {
+                $custom = array_pop($field['options']);
+                $names = [$Group];
+                foreach (json_decode($this->ReadPropertyString('Rules'), true) ?? [] as $row) {
+                    $names[] = $this->groupName($row);
+                }
+                foreach (array_unique($names) as $name) {
+                    if ($name !== '' && $name !== 'Eigene Gruppe' && !in_array($name, array_column($field['options'], 'value'), true)) {
+                        $field['options'][] = ['caption'=>$name, 'value'=>$name];
+                    }
+                }
+                $field['options'][] = $custom;
+            }
             if ($field['name'] === 'Op') {
                 $field['options'] = $options;
             }
@@ -190,6 +314,40 @@ class PushZentrale extends IPSModuleStrict
         $this->UpdateFormField('Op', 'value', $op);
         $this->UpdateFormField('Limit', 'value', '');
         $this->ConditionChanged($op);
+        if (!$Source || !IPS_VariableExists($Source)) {
+            return;
+        }
+        $v = IPS_GetVariable($Source);
+        $v['VariableID'] = $Source;
+        $p = ($v['VariableCustomPresentation'] ?? []) ?: ($v['VariablePresentation'] ?? []);
+        $key = $p['PROFILE'] ?? ($p ? '' : (($v['VariableCustomProfile'] ?? '') ?: ($v['VariableProfile'] ?? '')));
+        $profile = $key !== '' && IPS_VariableProfileExists($key) ? IPS_GetVariableProfile($key) : [];
+        $profile['ProfileName'] = $key;
+        $match = $this->classify($v, IPS_GetObject($Source), $profile);
+        if (!$match) {
+            return;
+        }
+        [$draft] = $this->recommend($match);
+        foreach (['GroupName','AutoPush','Priority','Sound'] as $field) {
+            $this->UpdateFormField($field, 'value', $draft[$field] ?? 'bell');
+        }
+        $this->GroupChanged($draft['GroupName']);
+        $this->PushChanged($draft['AutoPush']);
+        if (in_array($draft['Op'], array_column($options, 'value'), true)) {
+            $this->UpdateFormField('Op', 'value', $draft['Op']);
+            $this->ConditionChanged($draft['Op']);
+            $this->UpdateFormField('Limit', 'value', $draft['Limit']);
+        }
+        if (($draft['BatteryMode'] ?? 'Manuell') !== 'Manuell' && ($draft['CellType'] ?? '') !== 'Unknown') {
+            foreach (['CellType','StageEmpty','BatteryMode'] as $field) {
+                if (isset($draft[$field])) {
+                    $this->UpdateFormField($field, 'value', $draft[$field]);
+                }
+            }
+            $this->UpdateFormField('Limit', 'visible', false);
+            $editor = json_decode($this->RuleForm($Source, $draft['Op'], $draft['BatteryMode'], $draft['Limit']), true);
+            $this->UpdateFormField('Op', 'options', json_encode(array_column($editor, null, 'name')['Op']['options']));
+        }
     }
 
     public function ConditionChanged(string $Op): void
@@ -390,6 +548,34 @@ class PushZentrale extends IPSModuleStrict
         $device = preg_match('/pumpe|pump|steckdose|socket|boiler|heizstab|lüfter|ventilator|ventil|waschmaschine|tumbler|geschirr|trockner/iu', $path);
         $light = preg_match('/licht|lampe|light|relais|relay/iu', $path);
         $setting = preg_match('/config|install.?test|ftp|e-?mail|tracking|kamera|aufzeichnung|status.?led|led.?status|mute|automatik|modus|enabled|option|testbool|duty.?cycle|unreach|sabotage/i', $name . ' ' . $rawId);
+        if (!$battery && !$setting && preg_match('/wassersensor|wassermelder|leckage|water.?leak|waterlevel.?detected|water.?sensor|flood|leak.?detect/iu', $path . ' ' . $meta)) {
+            $moisture = preg_match('/moisture|feuchtigkeit/iu', $name . ' ' . $rawId);
+            $general = preg_match('/^(alarmstate|alarm_state|status)$/i', $rawId);
+            $signal = preg_match('/^(water_?level_?detected|water_?detected|leak_?detected|flood_?detected|water_?leak)$/i', $rawId);
+            $trigger = null;
+            foreach ($this->labelsFor($v) as $code => $label) {
+                if (preg_match('/^(wasser( erkannt)?|wasseraustritt|leckage|water detected|wet|leak|flood|nass)$/iu', $label)) {
+                    $trigger = $code;
+                    $signal = true;
+                    break;
+                }
+                if (preg_match('/^(alarm|aktiv|erkannt|feucht)$/iu', $label)) {
+                    $trigger = $code;
+                }
+            }
+            if ($signal || $moisture || $general || ($type === 0 && $action <= 1 && preg_match('/wasser|leak|flood/i', $name))) {
+                $confident = $signal && !$moisture && !$general && $action <= 1 && ($type === 0 || $trigger !== null);
+                $op = $type === 0 ? (($trigger === 0) ? 'Aus' : 'Ein') : '=';
+                $limit = $type === 0 ? '' : (string) $trigger;
+                $rule = ['Source'=>$v['VariableID'], 'Enabled'=>false, 'Op'=>$op, 'Limit'=>$limit,
+                    'GroupName'=>$moisture ? 'Feuchtigkeit' : ($general ? 'Sensorstatus' : 'Wassersensoren'),
+                    'AutoPush'=>$confident, 'Priority'=>$confident ? 'Alarm' : 'Info',
+                    'Sound'=>$confident ? 'alarm' : 'bell', 'Title'=>$confident ? 'Wasser erkannt' : 'Sensorstatus',
+                    'Body'=>'{name} – {wert}'];
+                $condition = $trigger !== null ? ($this->labelsFor($v)[$trigger] ?? $op) : ($type === 0 ? $op : 'Wert festlegen');
+                return [$rule,['ID'=>$v['VariableID'],'Kind'=>'Wasser','Hint'=>$confident ? 'Wasser erkannt' : 'Status prüfen','Condition'=>$condition]];
+            }
+        }
         $on = $low = null;
         $off = false;
         foreach ($options as $option) {
@@ -451,12 +637,50 @@ class PushZentrale extends IPSModuleStrict
         return [$rule, ['ID' => $v['VariableID'], 'Kind' => $kind, 'Hint' => $hint, 'Condition' => $condition]];
     }
 
-    // 0 scans, a positive ID imports one draft, a negative ID hides it, -1 resets the filter.
+    private function recommend(array $match): array
+    {
+        [$rule, $item] = $match;
+        $path = IPS_GetLocation($rule['Source']);
+        $kind = $item['Kind'];
+        $group = match ($kind) {
+            'Batterie' => 'Batterien',
+            'Kontakt' => preg_match('/fenster|window/iu', $path) ? 'Fenster' : (preg_match('/tür|tuer|door/iu', $path) ? 'Türen' : 'Kontakte'),
+            'Gerät' => 'Geräte',
+            'Licht / Relais' => 'Licht und Relais',
+            'Einstellung' => 'Einstellungen',
+            default => 'Schalter'
+        };
+        $rule['GroupName'] ??= $group;
+        $rule['AutoPush'] ??= $kind === 'Batterie' && !in_array($item['Condition'], ['Wert festlegen','Messwert prüfen'], true)
+            && $item['Hint'] !== 'Wert und Richtung prüfen';
+        $item['Delivery'] = $rule['AutoPush'] ? 'Push · ' . $rule['Priority'] : 'Nur Liste';
+        $item['GroupLabel'] = $rule['GroupName'];
+        if ($kind !== 'Batterie' && $kind !== 'Wasser') {
+            $labels = $this->labelsFor(IPS_GetVariable($rule['Source']));
+            $key = match ($rule['Op']) {
+                'Ein'=>1, 'Aus'=>0, default=>$rule['Limit']
+            };
+            if (isset($labels[$key])) {
+                $item['Condition'] = $labels[$key];
+                if ($rule['Op'] === '=') {
+                    $rule['Op'] = 'Status ' . $key;
+                }
+            }
+        }
+        return [$rule, $item];
+    }
+
+    private const GROUP_IMPORT = [-2=>'Fenster', -3=>'Türen', -4=>'Wassersensoren'];
+
+    // Negative sensor IDs are ignored, -1 clears exclusions, -2 to -4 import groups.
     public function Suggest(string $Rows, int $Selection): void
     {
         $rules = json_decode($Rows, true, 512, JSON_THROW_ON_ERROR);
         $hidden = json_decode($this->ReadAttributeString('Ignored'), true) ?: [];
-        if ($Selection < 0) {
+        $bulk = self::GROUP_IMPORT[$Selection] ?? null;
+        $counts = array_fill_keys(self::GROUP_IMPORT, 0);
+        $defaults = $this->ruleDefaults();
+        if ($Selection < 0 && $bulk === null) {
             if ($Selection === -1) {
                 $hidden = [];
             } else {
@@ -485,24 +709,56 @@ class PushZentrale extends IPSModuleStrict
                 if (!$match) {
                     continue;
                 }
-                [$rule, $item] = $match;
-                if ($Selection === $id) {
-                    $rules[] = $rule + $this->ruleDefaults();
+                [$rule, $item] = $this->recommend($match);
+                $group = $rule['GroupName'];
+                $eligible = ($group === 'Wassersensoren' && $rule['AutoPush'])
+                    || (in_array($group, ['Fenster', 'Türen'], true) &&
+                        preg_match('/^(offen|geöffnet|open|opened)$/iu', trim($item['Condition'])) &&
+                        (($v['VariableCustomAction'] ?? 0) ?: ($v['VariableAction'] ?? 0)) <= 1);
+                if ($Selection === $id || ($eligible && $bulk === $group)) {
+                    $rule['Enabled'] = $bulk !== null;
+                    $rules[] = $rule + $defaults;
                     $added = true;
                 } else {
+                    if ($eligible) {
+                        $counts[$group]++;
+                    }
                     $items[] = $item + ['Path' => IPS_GetLocation($id)];
                 }
             } catch (Throwable $e) {
                 $this->SendDebug('Analyse', 'Variable ' . $id . ' – ' . $e->getMessage(), 0);
             }
         }
-        $rank = array_flip(['Batterie', 'Kontakt', 'Gerät', 'Licht / Relais', 'Schalter', 'Einstellung']);
+        foreach (self::GROUP_IMPORT as $code => $name) {
+            $this->UpdateFormField('Import' . abs($code), 'caption', $name . ' übernehmen (' . $counts[$name] . ')');
+            $this->UpdateFormField('Import' . abs($code), 'visible', $counts[$name] > 0);
+        }
+        $rank = array_flip(['Kontakt', 'Wasser', 'Batterie', 'Gerät', 'Licht / Relais', 'Schalter', 'Einstellung']);
         usort($items, static fn($a, $b) => [$rank[$a['Kind']], $a['Path']] <=> [$rank[$b['Kind']], $b['Path']]);
         $this->UpdateFormField('DetectionStatus', 'caption', count($items) . ' lokale Vorschläge');
         if ($added) {
             $this->UpdateFormField('Rules', 'values', json_encode($rules, JSON_THROW_ON_ERROR));
         }
         $this->UpdateFormField('Suggestions', 'values', json_encode($items, JSON_THROW_ON_ERROR));
+    }
+
+    private function groupName(array $row): string
+    {
+        return trim((string) (($row['GroupName'] ?? '') === 'Eigene Gruppe' ? ($row['CustomGroup'] ?? '') : ($row['GroupName'] ?? '')));
+    }
+
+    private const PUSH_FIELDS = ['Priority', 'Sound', 'Title', 'Body', 'Clear'];
+
+    public function PushChanged(bool $Push): void
+    {
+        foreach (self::PUSH_FIELDS as $field) {
+            $this->UpdateFormField($field, 'visible', $Push);
+        }
+    }
+
+    public function GroupChanged(string $Group): void
+    {
+        $this->UpdateFormField('CustomGroup', 'visible', $Group === 'Eigene Gruppe');
     }
 
     private function rules(): Generator
@@ -515,6 +771,8 @@ class PushZentrale extends IPSModuleStrict
         $targets = array_unique($targets ?: [0]);
         foreach (json_decode($this->ReadPropertyString('Rules'), true) ?? [] as $i => $row) {
             $row = array_intersect_key($row, $defaults) + $defaults;
+            $row['GroupName'] = $this->groupName($row);
+            unset($row['CustomGroup']);
             if (str_starts_with($row['Op'], 'Status ')) {
                 $row['Limit'] = substr($row['Op'], 7);
                 $row['Op'] = '=';
@@ -522,7 +780,7 @@ class PushZentrale extends IPSModuleStrict
             }
             if ($row['Enabled']) {
                 // Only the global list controls delivery, including for legacy rules.
-                foreach ($targets as $id) {
+                foreach ($row['AutoPush'] ? $targets : [0] as $id) {
                     $row['Target'] = $id;
                     yield $i => $row;
                 }
@@ -544,10 +802,13 @@ class PushZentrale extends IPSModuleStrict
         if (!IPS_VariableExists((int) $r['Source'])) {
             return 'Variable fehlt';
         }
-        if (!in_array($this->channel($r['Target']), ['VISU', 'WFC'], true)) {
+        if (!$r['AutoPush'] && $r['GroupName'] === '') {
+            return 'Für reine Anzeige eine Gruppe wählen';
+        }
+        if ($r['AutoPush'] && !in_array($this->channel($r['Target']), ['VISU', 'WFC'], true)) {
             return 'Globale Ziel-Visu auswählen (Kachel oder WebFront)';
         }
-        if (!trim($r['Body'])) {
+        if ($r['AutoPush'] && !trim($r['Body'])) {
             return 'Nachricht fehlt';
         }
         $type = IPS_GetVariable((int) $r['Source'])['VariableType'];
@@ -615,7 +876,9 @@ class PushZentrale extends IPSModuleStrict
             $activeKeys[$this->keyFor($identity)] = true;
             $legacy = array_intersect_key($oldRows[$index], array_flip(['Delay','Cooldown','Repeat','From','Until','Presence','Away']));
             $keep[$key] = $history[$key] ?? $history[$this->keyFor($r + $legacy)] ?? [];
-            $refs[$r['Target']] = true;
+            if ($r['Target']) {
+                $refs[$r['Target']] = true;
+            }
             $watch[$r['Source']] = true;
         }
         foreach ($watch + $refs as $id => $_) {
@@ -644,12 +907,14 @@ class PushZentrale extends IPSModuleStrict
                 IPS_SemaphoreLeave($lock);
             }
         }
+        $this->refreshTile(json_decode($this->ReadAttributeString('Tasks'), true), true);
         $this->SetTimerInterval('Check', $watch ? 15000 : 0);
         $this->SetStatus($valid ? 102 : 201);
     }
 
     private function keyFor(array $r): string
     {
+        unset($r['GroupName'], $r['CustomGroup'], $r['AutoPush']);
         if ($r['BatteryMode'] === 'Manuell') {
             unset($r['BatteryMode'], $r['StageEmpty']);
         }
@@ -685,7 +950,7 @@ class PushZentrale extends IPSModuleStrict
             $history = json_decode($old, true);
             foreach ($this->rules() as $i => $r) {
                 $id = (int) $r['Source'];
-                if ($sender && $sender !== $id) {
+                if (!$r['AutoPush'] || ($sender && $sender !== $id)) {
                     continue;
                 }
                 $key = $this->keyFor($r);
@@ -706,6 +971,8 @@ class PushZentrale extends IPSModuleStrict
             }
             if ($initialTasks !== $tasks) {
                 $this->storeTasks($tasks);
+            } else {
+                $this->refreshTile($tasks);
             }
         } finally {
             IPS_SemaphoreLeave($lock);
@@ -725,7 +992,7 @@ class PushZentrale extends IPSModuleStrict
         };
     }
 
-    private function step(array $r, array &$s, mixed $value, int $now, array &$tasks): void
+    private function condition(array $r, mixed $value): ?array
     {
         $empty = false;
         if ($r['BatteryMode'] === 'Batteriestufen') {
@@ -735,13 +1002,23 @@ class PushZentrale extends IPSModuleStrict
             [$low, $floor] = $this->thresholds($r);
             $scale = str_starts_with($r['BatteryMode'], 'Matter') ? 2 : 1;
             if ($value < 0 || (!str_starts_with($r['BatteryMode'], 'Volt') && $value > 100 * $scale)) {
-                return;
+                return null;
             }
             $empty = $value <= $floor;
             $active = $value < $low;
         } else {
             $active = $this->matches($r, $value);
         }
+        return [$active, $empty];
+    }
+
+    private function step(array $r, array &$s, mixed $value, int $now, array &$tasks): void
+    {
+        $condition = $this->condition($r, $value);
+        if ($condition === null) {
+            return;
+        }
+        [$active, $empty] = $condition;
         $identity = $r;
         unset($identity['Target']);
         $taskKey = $this->keyFor($identity);

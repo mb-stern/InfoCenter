@@ -6,9 +6,29 @@ Mit einer Instanz verwaltest du alle Push-Regeln in IP-Symcon. Jede Zeile verbin
 
 1. Öffne in der Symcon-Verwaltungskonsole **Module Control** und füge die Bibliothek über `https://github.com/mb-stern/PushZentrale.git` hinzu. Bei einem privaten Repository benötigt der Symcon-Server Lesezugriff. Alternativ den entpackten Quellordner mit library.json als lokale Bibliothek verwenden.
 2. Lege eine Instanz **PushZentrale** an. Füge unter **Globale Ziel-Visus für alle Regeln** über **+** eine oder mehrere Kachel- oder WebFront-Visualisierungen hinzu. Für Push müssen die Endgeräte registriert und die Symcon-Subskription gültig sein.
-3. Füge unter **Push-Regeln** eine Zeile hinzu. Wähle Variable, Meldungsart und Ton. Jede globale Visu erreicht alle ihr zugeordneten Geräte.
+3. Füge unter **Melder und Push-Regeln** eine Zeile hinzu. Wähle Variable, Meldungsart und Ton. Jede globale Visu erreicht alle ihr zugeordneten Geräte.
 4. Stelle die Bedingung ein und gib Titel und Nachricht ein. Lass die Regel zunächst deaktiviert, falls du noch keinen Versand möchtest. **Aktiv** einschalten und übernehmen startet die Überwachung. Bereits erfüllte Bedingungen können sofort eine Nachricht auslösen.
 5. **Gespeicherte Regeln prüfen** prüft aktive Zeilen ohne eigenen Versand. Bei Fehlern bleiben die übrigen gültigen Regeln aktiv.
+
+## Gruppen in der Kachel
+
+Alle Melder stehen in derselben Liste. Wähle pro Zeile **Variable**, **Melden bei** und optional **Gruppe**. Fenster, Türen und Wassersensoren sind vorgegeben. Über **+ Eigene Gruppe** legst du einen Namen fest. Nach dem Speichern steht er in der Auswahl weiterer Melder. Eine Gruppe braucht keine eigene Instanz.
+
+| Variable | Melden bei | Gruppe | Automatisch Push senden |
+|---|---|---|---|
+| Fenster Bad | Offen | Fenster | Aus |
+| Fenster Küche | Offen | Fenster | Aus |
+| Wassersensor Keller | Wasser erkannt | Wassersensoren | Ein, Meldungsart Alarm |
+
+Die Analyse zeigt Gruppe und Versandart je Vorschlag an. Auch beim Wechsel der Variable im Regeldialog werden passende Voreinstellungen gesetzt. Prüfe sie vor dem Aktivieren. Fenster und Türen werden zunächst nur angezeigt. Bei eindeutiger Batteriewarnung ist ein Warn-Push voreingestellt. Eine eindeutige Wassererkennung schlägt Alarm mit Alarmton vor. Feuchtigkeit und Sammelstatus erscheinen separat ohne automatischen Versand, um doppelte Meldungen zu vermeiden. Einstellungen lassen sich je Melder ändern. Bestehende Regeln werden nicht automatisch umgestellt.
+
+Unter **Melder finden und gruppieren → Variablen analysieren** erscheinen für eindeutige Fenster-, Tür- und Wassertreffer Schaltflächen mit Anzahl. Die Sammelübernahme bereitet alle passenden Melder dieser Gruppe als aktive Regeln vor. Sie berücksichtigt bereits konfigurierte und ignorierte Variablen, aber nicht den Textfilter. Erst beim Speichern starten die Regeln. Bei Wasser kann dann sofort ein Alarm ausgelöst werden. Einzelübernahmen bleiben deaktiviert.
+
+In der Kachel wechselst du über das Menü oben zwischen **Aufgaben** und den Gruppen. Jede Gruppe zeigt nur aktuell zutreffende Melder. Bei Entwarnung verschwindet der Melder aus der Gruppe. Das Abhaken einer Aufgabe ändert den Sensorstatus nicht. Die Anzahl neben der Gruppe zeigt die aktiven Melder.
+
+- **Aktiv** muss auch für reine Anzeige eingeschaltet sein. Schalte **Automatisch Push senden** aus, wenn der Melder nur in der Gruppe erscheinen soll. Hierfür ist keine Ziel-Visu erforderlich. Bestehende Regeln bleiben ohne Gruppe mit automatischem Versand erhalten.
+- **Alarm senden** erscheint bei aktiven Meldern. Nach Bestätigung prüft das Modul den aktuellen Stand und sendet je globaler Ziel-Visu einen Sammelalarm mit Alarmton. Dabei werden auch reine Anzeigemelder der Gruppe berücksichtigt. Die Nachricht ist auf 256 Zeichen begrenzt. Der manuelle Alarm erzeugt keine zusätzliche Aufgabe.
+- Die Kachel ist gemeinsam. Wer sie bedienen darf, kann auch Gruppenalarme an die eingerichteten Ziel-Visus auslösen.
 
 ## Aufgaben in der Kachel-Visualisierung
 
@@ -33,7 +53,7 @@ Wähle eine beliebige Variable im Objektbaum. Unter **Melden bei** erscheinen di
 
 ## Vorschläge für Batterien und Schalter
 
-Öffne den Bereich **Vorschläge für Batterien und Schalter** und klicke auf **Variablen analysieren**. Filtere die Tabelle nach Raum, Name, ID oder Art. Markiere eine Zeile und wähle **Markierte Zeile übernehmen**. Der Entwurf erscheint deaktiviert in den Push-Regeln. Prüfe Richtung, Vergleichswert und Text, aktiviere die gewünschte Regel und speichere die Änderungen.
+Öffne den Bereich **Melder finden und gruppieren** und klicke auf **Variablen analysieren**. Filtere die Tabelle nach Raum, Name, ID oder Art. Markiere eine Zeile und wähle **Markierte Zeile übernehmen**. Der Entwurf erscheint deaktiviert in den Push-Regeln. Prüfe Richtung, Vergleichswert und Text, aktiviere die gewünschte Regel und speichere die Änderungen.
 
 Die lokale Analyse berücksichtigt Namen, Ident, Symbole, Schaltaktionen und Darstellungen, darunter Schalter, Einheiten und Aufzählungen. Die benutzerdefinierte Darstellung hat Vorrang vor der Systemdarstellung. Klassische Profile ergänzen die Erkennung, sind aber keine Voraussetzung. Es werden keine Geräte geschaltet und keine Meldungen gesendet.
 
