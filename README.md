@@ -53,6 +53,17 @@ Wähle eine beliebige Variable im Objektbaum. Unter **Melden bei** erscheinen di
 
 **Hinweis zum Update:** Zeitfenster, Anwesenheit, Verzögerung, Sperrzeit und Wiederholungen entfallen auch bei vorhandenen Regeln. Prüfe vor dem Update, welche aktiven Regeln dadurch sofort auslösen könnten.
 
+## Fertigmelder
+
+Wähle in einer Regel zuerst die Variable und die Bedingung unter **Melden bei**. Aktiviere dann **Fertigmelder**. Eine bereits erfüllte Bedingung beim Einrichten löst keine Meldung aus. Erst wenn die Bedingung zunächst nicht erfüllt ist und danach zutrifft, erscheint die Fertigmeldung.
+
+- **Programmstatus** — wähle beispielsweise „Fertig“ aus den Zustandsbezeichnungen oder bei einer Laufvariable „Aus“. Auch ein Textvergleich mit „Fertig“ ist möglich.
+- **Leistung** — wähle bei einer Watt-Variable „Kleiner als“, als Beispiel 5 und eine Wartezeit von 2 Minuten. Nach einem Messwert ab 5 W muss die Leistung 2 Minuten durchgehend unter 5 W bleiben. Ein erneuter Wert ab 5 W startet die Wartezeit beim nächsten Abfall neu. Bei „Kleiner oder gleich“ zählt die Grenze mit.
+
+Die Wartezeit gilt nur für die beiden genannten Vergleiche. 0 Minuten meldet sofort. Die Überprüfung läuft auch ohne Wertänderung alle 15 Sekunden. Beim Übernehmen der Konfiguration beginnt eine noch laufende Wartezeit neu. Passe die Grenze an die Einheit und den Standby-Verbrauch an. Wähle eine längere Wartezeit als die normalen Programmpausen. Ein einzelner Leistungsmesswert oberhalb der Grenze kann bereits als Lauf zählen.
+
+Für reine Kachelanzeige wähle eine Gruppe und deaktiviere **Automatisch Push senden**. Der Live-Status bleibt bis zum nächsten Lauf sichtbar. **Markierte Regel testen** zeigt den aktuellen Wert, ohne einen Lauf zu simulieren.
+
 ## Vorschläge für Batterien und Schalter
 
 Öffne den Bereich **Melder finden und gruppieren** und klicke auf **Variablen analysieren**. Filtere die Tabelle nach Raum, Name, ID oder Art. Markiere eine Zeile und wähle **Markierte Zeile übernehmen**. Der Entwurf erscheint deaktiviert in den Push-Regeln. Prüfe Richtung, Vergleichswert und Text, aktiviere die gewünschte Regel und speichere die Änderungen.

@@ -115,6 +115,7 @@ class PushZentrale extends IPSModuleStrict
     {
         $groups = [];
         $seen = $states = [];
+        $history = json_decode($this->ReadAttributeString('History'), true) ?: [];
         $names = json_decode($this->ReadAttributeString('SourceNames'), true) ?: [];
         $map = json_decode($this->GetBuffer('Reachability'), true) ?: [];
         foreach ($this->rules() as $index => $rule) {
@@ -171,10 +172,16 @@ class PushZentrale extends IPSModuleStrict
                     !$labels && is_bool($value) && $rule['Op'] === 'Ein' && !$value => 'inactive',
                     default => 'unknown'
                 };
+                if ($rule['Finish'] && empty($history[$this->keyFor($rule)]['ready'])) {
+                    continue;
+                }
                 if (!$condition[0] || isset($groups[$name]['items'][$id])) {
                     continue;
                 }
                 [, , $device, $reading] = $this->message($rule, $value, $rule['Body']);
+                if ($rule['Finish'] && strcasecmp($reading, 'Fertig') !== 0) {
+                    $reading = 'Fertig · ' . $reading;
+                }
                 $identity = $rule;
                 unset($identity['Target']);
                 $groups[$name]['items'][$id] = [
@@ -335,7 +342,7 @@ class PushZentrale extends IPSModuleStrict
     public function GetConfigurationForm(): string
     {
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true);
-        $form['elements'][2]['form'] = 'return json_decode(PZST_RuleForm($id, (int) ($Rules["Source"] ?? 0), (string) ($Rules["Op"] ?? "Ein"), (string) ($Rules["BatteryMode"] ?? "Manuell"), (string) ($Rules["Limit"] ?? ""), (string) ($Rules["GroupName"] ?? ""), (bool) ($Rules["AutoPush"] ?? true)), true);';
+        $form['elements'][2]['form'] = 'return json_decode(PZST_RuleForm($id, (int) ($Rules["Source"] ?? 0), (string) ($Rules["Op"] ?? "Ein"), (string) ($Rules["BatteryMode"] ?? "Manuell"), (string) ($Rules["Limit"] ?? ""), (string) ($Rules["GroupName"] ?? ""), (bool) ($Rules["AutoPush"] ?? true), (bool) ($Rules["Finish"] ?? false)), true);';
         $estimated = [];
         foreach (json_decode($this->ReadPropertyString('Rules'), true) ?: [] as $row) {
             if (($row['BatteryMode'] ?? '') === 'Volt' && ($row['CellType'] ?? '') === 'V3') {
@@ -405,7 +412,7 @@ class PushZentrale extends IPSModuleStrict
         return in_array($op, ['=', '!=', '<', '<=', '>', '>='], true);
     }
 
-    public function RuleForm(int $Source, string $Op, string $Mode, string $Limit, string $Group = '', bool $Push = true): string
+    public function RuleForm(int $Source, string $Op, string $Mode, string $Limit, string $Group = '', bool $Push = true, bool $Finish = false): string
     {
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true)['elements'][2]['form'];
         $options = $this->choices($Source);
@@ -444,6 +451,9 @@ class PushZentrale extends IPSModuleStrict
             if ($field['name'] === 'Op') {
                 $field['options'] = $options;
             }
+            if ($field['name'] === 'FinishMinutes') {
+                $field['visible'] = $Finish && in_array($Op, ['<','<='], true);
+            }
             if ($field['name'] === 'Limit') {
                 $field['visible'] = !$automatic && $this->needsLimit($Op);
             }
@@ -453,6 +463,7 @@ class PushZentrale extends IPSModuleStrict
 
     public function SourceChanged(int $Source): void
     {
+        $this->UpdateFormField('Finish', 'value', false);
         $options = $this->choices($Source);
         $op = $options[0]['value'];
         $this->UpdateFormField('Op', 'options', json_encode($options));
@@ -495,8 +506,9 @@ class PushZentrale extends IPSModuleStrict
         }
     }
 
-    public function ConditionChanged(string $Op): void
+    public function ConditionChanged(string $Op, bool $Finish = false): void
     {
+        $this->UpdateFormField('FinishMinutes', 'visible', $Finish && in_array($Op, ['<','<='], true));
         $this->UpdateFormField('BatteryMode', 'value', 'Manuell');
         $this->UpdateFormField('Limit', 'visible', $this->needsLimit($Op));
     }
@@ -967,6 +979,10 @@ class PushZentrale extends IPSModuleStrict
         if (!IPS_VariableExists((int) $r['Source'])) {
             return 'Variable fehlt';
         }
+        if ($r['Finish'] && ($r['BatteryMode'] !== 'Manuell' || !is_numeric($r['FinishMinutes'])
+            || $r['FinishMinutes'] < 0 || $r['FinishMinutes'] > 1440)) {
+            return 'Fertigmelder benötigt einen manuellen Vergleich und 0 bis 1440 Minuten';
+        }
         if (!$r['AutoPush'] && $r['GroupName'] === '') {
             return 'Für reine Anzeige eine Gruppe wählen';
         }
@@ -1041,6 +1057,15 @@ class PushZentrale extends IPSModuleStrict
             $activeKeys[$this->keyFor($identity)] = true;
             $legacy = array_intersect_key($oldRows[$index], array_flip(['Delay','Cooldown','Repeat','From','Until','Presence','Away']));
             $keep[$key] = $history[$key] ?? $history[$this->keyFor($r + $legacy)] ?? [];
+            if ($r['Finish']) {
+                $source = (int) $r['Source'];
+                if (!isset($keep[$key]['armed']) && $this->communicationError($source, $this->reachabilityMap([$source])) === '') {
+                    $keep[$key]['armed'] = !$this->matches($r, GetValue($source));
+                }
+                if (empty($keep[$key]['ready'])) {
+                    unset($keep[$key]['belowSince']);
+                }
+            }
             if ($r['Target']) {
                 $refs[$r['Target']] = true;
             }
@@ -1090,6 +1115,11 @@ class PushZentrale extends IPSModuleStrict
     private function keyFor(array $r): string
     {
         unset($r['GroupName'], $r['CustomGroup'], $r['AutoPush']);
+        if (empty($r['Finish'])) {
+            unset($r['Finish'], $r['FinishMinutes']);
+        } elseif (!in_array($r['Op'], ['<','<='], true)) {
+            unset($r['FinishMinutes']);
+        }
         if ($r['BatteryMode'] === 'Manuell') {
             unset($r['BatteryMode'], $r['StageEmpty']);
         }
@@ -1125,7 +1155,7 @@ class PushZentrale extends IPSModuleStrict
             $history = json_decode($old, true);
             foreach ($this->rules() as $i => $r) {
                 $id = (int) $r['Source'];
-                if (!$r['AutoPush'] || ($sender && $sender !== $id)) {
+                if ((!$r['AutoPush'] && !$r['Finish']) || ($sender && $sender !== $id)) {
                     continue;
                 }
                 $key = $this->keyFor($r);
@@ -1133,6 +1163,10 @@ class PushZentrale extends IPSModuleStrict
                     continue;
                 }
                 try {
+                    if ($r['Finish'] && $this->communicationError($id, json_decode($this->GetBuffer('Reachability'), true) ?: []) !== '') {
+                        unset($history[$key]['belowSince']);
+                        continue;
+                    }
                     $current = $sender === $id ? $value : GetValue($id);
                     $this->step($r, $history[$key], $current, time(), $tasks);
                 } catch (Throwable $e) {
@@ -1194,6 +1228,24 @@ class PushZentrale extends IPSModuleStrict
             return;
         }
         [$active, $empty] = $condition;
+        if ($r['Finish']) {
+            if (!$active) {
+                $s['armed'] = true;
+                unset($s['belowSince'], $s['ready']);
+            } elseif (empty($s['armed'])) {
+                return;
+            } else {
+                $s['belowSince'] ??= $now;
+                $delay = in_array($r['Op'], ['<','<='], true) ? 60 * (int) $r['FinishMinutes'] : 0;
+                if ($now - $s['belowSince'] < $delay) {
+                    return;
+                }
+                $s['ready'] = true;
+            }
+            if (!$r['AutoPush']) {
+                return;
+            }
+        }
         $identity = $r;
         unset($identity['Target']);
         $taskKey = $this->keyFor($identity);
@@ -1312,6 +1364,15 @@ class PushZentrale extends IPSModuleStrict
             return [$r['Problem'], $device, $device, $r['Problem']];
         }
         $condition = $this->condition($r, $value);
+        if ($r['Finish']) {
+            if ($title === 'Symcon' || in_array($title, ['Schalter','Gerät','Einstellung','Licht / Relais','Kontakt'], true)) {
+                $title = ($r['Test'] ?? false) ? 'Fertigmelder' : 'Fertig';
+            }
+            if (in_array($body, $defaults, true)) {
+                $text = $device . "\n" . IPS_GetName($id) . ': ' . $reading;
+            }
+            return [$title, $text, $device, $reading];
+        }
         if ($mode !== 'Manuell' || $group === 'Batterien' || $title === 'Batterie') {
             $heading = match (true) {
                 $condition === null => 'Batteriewert ungültig',
