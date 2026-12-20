@@ -8,13 +8,147 @@ class PushZentrale extends IPSModuleStrict
         $this->RegisterPropertyString('Targets', '[]');
         $this->RegisterPropertyString('Rules', '[]');
         $this->RegisterAttributeString('History', '{}');
+        $this->RegisterAttributeString('Ignored', '{}');
         $this->RegisterTimer('Check', 0, 'PZST_Tick($_IPS["TARGET"]);');
+    }
+
+
+    private function ruleDefaults(): array
+    {
+        $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true);
+        return array_column($form['elements'][2]['columns'], 'add', 'name');
+    }
+
+    private function classify(array $v, array $obj, array $profile): ?array
+    {
+        $p = ($v['VariableCustomPresentation'] ?? []) ?: ($v['VariablePresentation'] ?? []);
+        $name = $obj['ObjectName'];
+        $ident = $obj['ObjectIdent'] ?? '';
+        if (!empty($obj['ParentID']) && preg_match('/^(status|state|zustand|level|ladung|füllstand|wert|charge|spannung|kontakt|schaltzustand)$/iu', $name)) {
+            $ident .= ' ' . IPS_GetName($obj['ParentID']);
+        }
+        $type = $v['VariableType'];
+        $options = $p['OPTIONS'] ?? ($profile['Associations'] ?? []);
+        if (is_string($options)) {
+            $options = json_decode($options, true) ?? [];
+        }
+        $icons = implode(' ', [$obj['ObjectIcon'] ?? '', $p['ICON'] ?? '', $p['ICON_TRUE'] ?? '',
+            $p['ICON_FALSE'] ?? '', $profile['Icon'] ?? '']);
+        $meta = $name . ' ' . $ident . ' ' . $icons . ' ' . ($p['PROFILE'] ?? '') . ' ' .
+            ($profile['ProfileName'] ?? '') . ' ' . json_encode($options, JSON_UNESCAPED_UNICODE);
+        $battery = preg_match('/batter|akku|low[_ -]?bat|bat(t)?[_ -]?(level|low|state|volt|charge|pct)|(^|[^a-z])batt?([^a-z]|$)/iu', $meta);
+        $action = ($v['VariableCustomAction'] ?? 0) ?: ($v['VariableAction'] ?? 0);
+        $switchUI = strtoupper($p['PRESENTATION'] ?? '') === '{60AE6B26-B3E2-BDB1-A3A1-BE232940664B}';
+        $named = preg_match('/schalter|switch|relais|relay|steckdose|onoff|taster|fensterkontakt|türkontakt|doorcontact|windowcontact|schaltzustand/iu', $meta);
+        $on = $low = null;
+        $off = false;
+        foreach ($options as $option) {
+            if (!is_array($option) || !isset($option['Value'])) {
+                continue;
+            }
+            $caption = trim($option['Caption'] ?? $option['Name'] ?? '');
+            if (preg_match('/^(an|ein|on|aktiv|eingeschaltet)$/iu', $caption)) {
+                $on = $option['Value'];
+            }
+            if (preg_match('/^(aus|off|inaktiv|ausgeschaltet)$/iu', $caption)) {
+                $off = true;
+            }
+            if (preg_match('/schwach|leer|niedrig|kritisch|wechseln|\blow\b|empty/iu', $caption)) {
+                $low = $option['Value'];
+            }
+        }
+        if (!$battery && !$switchUI && !$named && !($type === 0 && $action > 1) && !($off && $on !== null)) {
+            return null;
+        }
+        $op = $type === 0 ? 'Ein' : '=';
+        $limit = $type === 3 || $type === 0 ? '' : '1';
+        $hint = 'Wert und Richtung prüfen';
+        $mapped = $battery ? $low : $on;
+        if ($mapped !== null) {
+            if ($type === 0) {
+                $op = (bool) $mapped ? 'Ein' : 'Aus';
+            } else {
+                $limit = (string) $mapped;
+            }
+            $hint = 'Zustandsbezeichnung';
+        } elseif ($battery && $type === 0 && preg_match('/low[_ -]?bat|bat(t|tery)?[_ -]?low|~Battery\b|schwach/i', $meta)) {
+            $hint = 'Batteriewarnung';
+        } elseif ($battery && in_array($type, [1, 2], true) &&
+            (str_contains($p['SUFFIX'] ?? $profile['Suffix'] ?? '', '%') || str_contains($name, '%')
+             || (!empty($p['PERCENTAGE']) && ($p['MAX'] ?? null) == 100 && ($p['MIN'] ?? null) == 0))) {
+            $op = '<';
+            $limit = '20';
+            $hint = 'Prozentwert';
+        } elseif ($battery || $type !== 0) {
+            $limit = '';
+        } elseif ($switchUI) {
+            $hint = 'Schalterdarstellung';
+        } elseif ($action > 1) {
+            $hint = 'Schaltbare Ja/Nein-Variable';
+        }
+        $kind = $battery ? 'Batterie' : 'Schalter';
+        $rule = ['Source' => $v['VariableID'], 'Enabled' => false, 'Op' => $op, 'Limit' => $limit,
+            'Priority' => $battery ? 'Warnung' : 'Info', 'Title' => $kind,
+            'Body' => $battery ? 'Batterie prüfen – {name} ({wert})' : '{name} meldet {wert}'];
+        $condition = ($type !== 0 && $limit === '') ? 'Wert festlegen' : trim($op . ' ' . $limit);
+        return [$rule, ['ID' => $v['VariableID'], 'Kind' => $kind, 'Hint' => $hint, 'Condition' => $condition]];
+    }
+
+    // 0 scans, a positive ID imports one draft, a negative ID hides it, -1 resets the filter.
+    public function Suggest(string $Rows, int $Selection): void
+    {
+        $rules = json_decode($Rows, true, 512, JSON_THROW_ON_ERROR);
+        $hidden = json_decode($this->ReadAttributeString('Ignored'), true) ?: [];
+        if ($Selection < 0) {
+            if ($Selection === -1) {
+                $hidden = [];
+            } else {
+                $hidden[-$Selection] = true;
+            }
+            $this->WriteAttributeString('Ignored', json_encode($hidden));
+        }
+        $skip = $hidden + array_fill_keys(array_column($rules, 'Source'), true);
+        $profiles = $items = [];
+        $added = false;
+        foreach (IPS_GetVariableList() as $id) {
+            if (isset($skip[$id]) || !IPS_VariableExists($id)) {
+                continue;
+            }
+            try {
+                $v = IPS_GetVariable($id);
+                $v['VariableID'] = $id;
+                $p = ($v['VariableCustomPresentation'] ?? []) ?: ($v['VariablePresentation'] ?? []);
+                $legacy = ($v['VariableCustomProfile'] ?? '') ?: ($v['VariableProfile'] ?? '');
+                $key = $p['PROFILE'] ?? ($p ? '' : $legacy);
+                if (!isset($profiles[$key])) {
+                    $profiles[$key] = $key !== '' && IPS_VariableProfileExists($key) ? IPS_GetVariableProfile($key) : [];
+                    $profiles[$key]['ProfileName'] = $key;
+                }
+                $match = $this->classify($v, IPS_GetObject($id), $profiles[$key]);
+                if (!$match) {
+                    continue;
+                }
+                [$rule, $item] = $match;
+                if ($Selection === $id) {
+                    $rules[] = $rule + $this->ruleDefaults();
+                    $added = true;
+                } else {
+                    $items[] = $item + ['Path' => IPS_GetLocation($id)];
+                }
+            } catch (Throwable $e) {
+                $this->SendDebug('Analyse', 'Variable ' . $id . ' – ' . $e->getMessage(), 0);
+            }
+        }
+        usort($items, static fn($a, $b) => [$a['Kind'], $a['Path']] <=> [$b['Kind'], $b['Path']]);
+        if ($added) {
+            $this->UpdateFormField('Rules', 'values', json_encode($rules, JSON_THROW_ON_ERROR));
+        }
+        $this->UpdateFormField('Suggestions', 'values', json_encode($items, JSON_THROW_ON_ERROR));
     }
 
     private function rules(): Generator
     {
-        $columns = json_decode(file_get_contents(__DIR__ . '/form.json'), true)['elements'][2]['columns'];
-        $defaults = array_column($columns, 'add', 'name');
+        $defaults = $this->ruleDefaults();
         $targets = [];
         foreach (json_decode($this->ReadPropertyString('Targets'), true) ?? [] as $entry) {
             $targets[] = (int) ($entry['VisuID'] ?? 0);

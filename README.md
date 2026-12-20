@@ -10,11 +10,21 @@ Mit einer Instanz verwaltest du alle Push-Regeln in IP-Symcon. Jede Zeile verbin
 4. Stelle die Bedingung ein und gib Titel und Nachricht ein. Lass die Regel zunächst deaktiviert, falls du noch keinen Versand möchtest. **Aktiv** einschalten und übernehmen startet die Überwachung. Bereits erfüllte Bedingungen können sofort eine Nachricht auslösen.
 5. **Gespeicherte Regeln prüfen** prüft aktive Zeilen ohne eigenen Versand. Bei Fehlern bleiben die übrigen gültigen Regeln aktiv.
 
+## Vorschläge für Batterien und Schalter
+
+Öffne den Bereich **Vorschläge für Batterien und Schalter** und klicke auf **Variablen analysieren**. Filtere die Tabelle nach Raum, Name, ID oder Art. Markiere eine Zeile und wähle **Markierte Zeile übernehmen**. Der Entwurf erscheint deaktiviert in den Push-Regeln. Prüfe Richtung, Vergleichswert und Text, aktiviere die gewünschte Regel und speichere die Änderungen.
+
+Die lokale Analyse berücksichtigt Namen, Ident, Symbole, Schaltaktionen und Darstellungen, darunter Schalter, Einheiten und Aufzählungen. Die benutzerdefinierte Darstellung hat Vorrang vor der Systemdarstellung. Klassische Profile ergänzen die Erkennung, sind aber keine Voraussetzung. Es werden keine Geräte geschaltet und keine Meldungen gesendet.
+
+- Batterien mit erkennbarer Prozentangabe erhalten den Vorschlag unter 20 %. Bei unbekannter numerischer Skala den Grenzwert selbst festlegen. Bei Ja/Nein-Werten die Bedeutung von Ein und Aus kontrollieren.
+- Auch schaltbare Einstellungen können erscheinen. Variablen ohne erkennbare Merkmale können fehlen. Manuelle Regeln sind weiterhin möglich.
+- Bereits in Regeln verwendete Variablen fehlen in den Vorschlägen. Ignorierte IDs werden direkt in der Instanz gespeichert. **Ignorierte wieder anzeigen** hebt alle Ausblendungen auf.
+
 ## Mehrere Empfänger
 
 Wähle beispielsweise oben die Telefon- und die Tablet-Visu aus. Alle aktiven Regeln senden an beide. Um ein Ziel für alle Regeln zu entfernen, lösche seine Zeile in der globalen Liste.
 
-**Update von 1.0 auf 1.1** – Die Liste startet leer. Das bisherige Standardziel und Ziele aus einzelnen Regeln werden ignoriert. Prüfe die aktiven Regeln und wähle die gemeinsamen Empfänger einmal neu aus. Ohne gültige Ziele erfolgt kein Versand.
+**Umstieg von Einzelzielen** – Die Liste startet leer. Das bisherige Standardziel und Ziele aus einzelnen Regeln werden ignoriert. Prüfe die aktiven Regeln und wähle die gemeinsamen Empfänger einmal neu aus. Ohne gültige Ziele erfolgt kein Versand.
 
 Pro Regel wird jede Visu nur einmal angesprochen. Ist dasselbe Gerät bei mehreren ausgewählten Visus registriert, kann es dennoch mehrere Nachrichten erhalten.
 
@@ -44,7 +54,7 @@ Für negative Werte das normale Minuszeichen eingeben, etwa `-15`. **Ein/Aus** g
 
 `php -n tests/test.php` prüft die Regellogik mit simulierten Symcon-Funktionen ohne Nachrichtenversand. Die Tests ersetzen keinen Praxistest in der Konsole und auf dem Endgerät.
 
-Während der Inbetriebnahme erhalten `main`, `beta` und `development` denselben Stand. Nach erfolgreichem Praxistest erfolgen weitere Änderungen nur auf `development`.
+Bis zur Veröffentlichung bleibt die Version auf 1.0 ohne laufende Revision. Während der Inbetriebnahme erhalten `main`, `beta` und `development` denselben Stand. Nach erfolgreichem Praxistest erfolgen weitere Änderungen nur auf `development`.
 
 ## Lizenz
 
