@@ -1,10 +1,15 @@
 <?php
 // Offline-Test. Die Symcon- und Versandfunktionen sind vollständig simuliert.
+const INSTANCE_VISUALIZATION_TYPE_HTML=1;
 const VM_UPDATE = 1, KL_ERROR = 2;
 class IPSModuleStrict {
     public int $InstanceID = 10;
     public array $rules = [], $watch = [];
     public array $fields = [];
+    public string $tasks='{}';
+    public array $tile=[];
+    function SetVisualizationType($type) {}
+    function UpdateVisualizationValue($json) {$this->tile=json_decode($json,true);}
     public string $ignored='{}';
     function UpdateFormField($k,$attr,$json) {$this->fields[$k]=$attr==='values'?json_decode($json,true):$json;}
     public string $history = '{}';
@@ -22,8 +27,8 @@ class IPSModuleStrict {
         throw new Exception($k);
     }
     function ReadPropertyInteger($k) {return $this->limits[$k];}
-    function ReadAttributeString($k) {return $k==='Ignored' ? $this->ignored : $this->history;}
-    function WriteAttributeString($k,$v) {if ($k==='Ignored') $this->ignored=$v; else $this->history=$v;}
+    function ReadAttributeString($k) {if ($k==='Tasks') return $this->tasks; return $k==='Ignored' ? $this->ignored : $this->history;}
+    function WriteAttributeString($k,$v) {if ($k==='Tasks') $this->tasks=$v; elseif ($k==='Ignored') $this->ignored=$v; else $this->history=$v;}
     function GetMessageList() {return $this->watch;}
     function GetReferenceList() {return [];}
     function RegisterReference($id) {}
@@ -287,3 +292,48 @@ check($m->fields['Limit']===true,'Wert nur bei freiem Vergleich');
 $dynamic=json_decode($m->GetConfigurationForm(),true);
 token_get_all('<?php '.$dynamic['elements'][2]['form'],TOKEN_PARSE);
 check(!preg_match('/Presence|Delay|Repeat|Cooldown|Until|Away/',json_encode($dynamic)),'Keine Zeit- und Anwesenheitsfelder');
+
+$m=new PushZentrale();
+$m->targets=[['VisuID'=>2],['VisuID'=>3]];
+$values[1]=true;
+$values[5]=false;
+$row=['Enabled'=>true,'Source'=>1,'Clear'=>'Zu'];
+$m->rules=[$row+['Body'=>'</script>Sensor'],['Enabled'=>true,'Source'=>5]];
+$m->ApplyChanges();
+$m->TestRule('[2]',json_encode($row));
+check(!$m->tile,'Keine Testaufgaben');
+$m->Tick();
+check(count($m->tile)===1 && !str_contains($m->GetVisualizationTile(),'</script>Sensor'),'Eine Aufgabe je Regel mit sicherer Einbettung');
+$first=$m->tile[0]['id'];
+$m->RequestAction('CompleteTasks',json_encode([$first]));
+$m->Tick();
+check(!$m->tile && !str_contains($m->GetVisualizationTile(),$first),'Erledigt trotz anhaltendem Zustand');
+$values[1]=false;
+$m->Tick();
+$values[1]=true;
+$m->Tick();
+check(count($m->tile)===1 && $m->tile[0]['id']!==$first,'Neue Auslösung erzeugt neue Aufgabe');
+$batch=array_column($m->tile,'id');
+$values[5]=true;
+$m->Tick();
+check(count($m->tile)===2,'Zwei offene Aufgaben');
+$m->RequestAction('CompleteTasks',json_encode($batch));
+check(count($m->tile)===1 && $m->tile[0]['id']!==$batch[0],'Spätere Meldung bleibt bei Sammelbestätigung offen');
+$values[5]=false;
+$m->Tick();
+check(count($m->tile)===1 && $m->tile[0]['resolved'],'Entwarnung lässt offene Aufgabe bestehen');
+$values[1]=false;
+$m->Tick();
+$values[1]=true;
+$m->Tick();
+$m->RequestAction('CompleteTasks',json_encode(array_column($m->tile,'id')));
+check(!$m->tile,'Alle Aufgaben erledigen');
+$m->rules=[['Source'=>102,'Enabled'=>true,'BatteryMode'=>'Prozent','Priority'=>'Warnung']];
+$m->ApplyChanges();
+$values[102]=15;
+$m->Tick();
+$warning=$m->tile[0]['id'];
+$values[102]=5;
+$m->Tick();
+$m->RequestAction('CompleteTasks',json_encode([$warning]));
+check(count($m->tile)===1 && $m->tile[0]['priority']==='Alarm','Alarm ersetzt Warnung und ist vor alter Bestätigung geschützt');

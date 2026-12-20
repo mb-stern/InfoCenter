@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:transparent;color:var(--content-color,inherit);font-size:var(--font-size,1em);line-height:1.4}
+main{height:100vh;display:flex;flex-direction:column;padding:var(--margin-top,.75em) var(--margin-side,.85em) var(--margin-bottom,.75em);container-type:inline-size}
+header,.meta,.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{justify-content:space-between;padding-bottom:10px}
+h1{font-size:1.1em;margin:0;font-weight:700}
+button{cursor:pointer;color:inherit;font:inherit;font-size:.87em;border:1px solid color-mix(in srgb,currentColor 26%,transparent);background:transparent;border-radius:9px;min-height:36px;padding:6px 11px}
+button:hover,button:focus-visible{background:color-mix(in srgb,currentColor 10%,transparent)}
+button:disabled{opacity:.5;cursor:default}
+#list{overflow:auto;min-height:0;flex:1;scrollbar-width:thin}
+article{display:flex;align-items:center;gap:8px;border-top:1px solid color-mix(in srgb,currentColor 17%,transparent);padding:12px 0}
+.content{flex:1;min-width:0;overflow-wrap:anywhere}
+.meta{font-size:.79em;opacity:.92;gap:6px}
+.kind{font-weight:700;display:inline-flex;align-items:center;gap:5px}
+.kind:before{content:"";width:9px;height:9px;background:var(--accent-color,currentColor);border-radius:50%}
+.Warnung:before{background:currentColor;border-radius:1px;transform:rotate(45deg)}
+.Alarm:before{background:var(--error-color,currentColor)}
+#yes{background:var(--accent-color,transparent);color:var(--on-accent-color,inherit)}
+.done:before{color:var(--accent-color,currentColor)}
+time{opacity:.78}
+h2{font-size:1em;margin:4px 0 2px}p{margin:0}
+.done{display:flex;align-items:center;gap:5px;min-height:42px}
+.done:before{content:"✓";font-weight:bold;font-size:1.25em}
+#empty{height:100%;display:grid;place-content:center;text-align:center;opacity:.8}
+#empty:before{content:"✓";color:var(--accent-color,currentColor);font-size:2em}
+#confirm{border-top:1px solid currentColor;padding:8px 0}
+.actions{margin-top:6px}
+[hidden]{display:none!important}
+@container(max-width:340px){.done span{display:none}.done{min-width:42px;justify-content:center}article{gap:4px}header{gap:6px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1 aria-live="polite" id="count">Aufgaben</h1><button id="all">Alle erledigen</button></header>
+<section id="confirm" hidden><strong id="question"></strong><div class="actions"><button id="cancel">Abbrechen</button><button id="yes">Erledigen</button></div></section>
+<section id="list" aria-label="Offene Aufgaben"></section>
+<p id="status" role="status"></p>
+</main>
+<script>
+const byId=id=>document.getElementById(id);
+let items=/*INITIAL*/[], selected=[], timer;
+function node(tag,text,cls){
+    const n=document.createElement(tag);
+    if(text!==undefined)n.textContent=text;
+    if(cls)n.className=cls;
+    return n;
+}
+function render(){
+    byId('count').textContent=items.length===1?'1 offene Aufgabe':items.length+' offene Aufgaben';
+    byId('all').hidden=!items.length || !byId('confirm').hidden;
+    const list=byId('list');
+    const pos=list.scrollTop;
+    list.replaceChildren();
+    if(!items.length){
+        const empty=node('div','Alles erledigt');
+        empty.id='empty';
+        list.append(empty);
+    }
+    for(const task of items){
+        const row=node('article'), content=node('div',undefined,'content'), meta=node('div',undefined,'meta');
+        const date=new Date(task.time*1000);
+        const stamp=node('time',date.toLocaleString('de-CH',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}));
+        stamp.dateTime=date.toISOString();
+        meta.append(node('span',task.priority,'kind '+task.priority),stamp);
+        if(task.resolved)meta.append(node('span','· Entwarnt'));
+        content.append(meta,node('h2',task.title===task.source?task.title:[task.title,task.source].filter(Boolean).join(' · ')),node('p',task.text));
+        const btn=node('button',undefined,'done');
+        btn.append(node('span','Erledigt'));
+        btn.setAttribute('aria-label',task.text+' – erledigen');
+        btn.onclick=()=>submitTasks([task.id]);
+        row.append(content,btn);
+        list.append(row);
+    }
+    list.scrollTop=pos;
+}
+function submitTasks(ids){
+    byId('confirm').hidden=true;
+    byId('status').textContent='Speichere …';
+    clearTimeout(timer);
+    timer=setTimeout(()=>{byId('status').textContent='Keine Bestätigung. Bitte erneut versuchen.';},8000);
+    requestAction('CompleteTasks',JSON.stringify(ids));
+}
+byId('all').onclick=()=>{
+    selected=items.map(t=>t.id);
+    byId('question').textContent=selected.length===1?'Diese Aufgabe erledigen?':'Alle '+selected.length+' Aufgaben erledigen?';
+    byId('confirm').hidden=false;
+    byId('all').hidden=true;
+};
+byId('cancel').onclick=()=>{byId('confirm').hidden=true;render();};
+byId('yes').onclick=()=>submitTasks(selected);
+function handleMessage(data){
+    const next=typeof data==='string'?JSON.parse(data):data;
+    if(!Array.isArray(next))return;
+    clearTimeout(timer);
+    byId('status').textContent='';
+    items=next;
+    if(!items.length)byId('confirm').hidden=true;
+    render();
+}
+render();
+</script>
+</body>
+</html>

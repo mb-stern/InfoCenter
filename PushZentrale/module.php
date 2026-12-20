@@ -28,12 +28,68 @@ class PushZentrale extends IPSModuleStrict
         $this->RegisterPropertyInteger('EmptyPercent', 5);
         $this->RegisterPropertyString('Targets', '[]');
         $this->RegisterPropertyString('Rules', '[]');
+        $this->RegisterAttributeString('Tasks', '{}');
         $this->RegisterAttributeString('History', '{}');
         $this->RegisterAttributeString('Ignored', '{}');
         $this->RegisterTimer('Check', 0, 'PZST_Tick($_IPS["TARGET"]);');
     }
 
 
+
+    private function taskList(array $tasks): array
+    {
+        $rows = [];
+        foreach ($tasks as $task) {
+            if (isset($task['item'])) {
+                $rows[] = $task['item'] + ['resolved' => !$task['active']];
+            }
+        }
+        return array_reverse($rows);
+    }
+
+    private function storeTasks(array $tasks): void
+    {
+        $this->WriteAttributeString('Tasks', json_encode($tasks, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
+        $this->UpdateVisualizationValue(json_encode($this->taskList($tasks), JSON_INVALID_UTF8_SUBSTITUTE));
+    }
+
+    public function GetVisualizationTile(): string
+    {
+        $tasks = json_decode($this->ReadAttributeString('Tasks'), true);
+        $json = json_encode($this->taskList($tasks), JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE);
+        return str_replace('/*INITIAL*/[]', $json, file_get_contents(__DIR__ . '/module.html'));
+    }
+
+    public function RequestAction(string $Ident, mixed $Value): void
+    {
+        if ($Ident !== 'CompleteTasks' || !is_string($Value)) {
+            return;
+        }
+        $ids = json_decode($Value, true);
+        if (!is_array($ids) || !$ids || count(array_filter($ids, 'is_string')) !== count($ids)) {
+            return;
+        }
+        $lock = 'PushZentrale.' . $this->InstanceID;
+        if (!IPS_SemaphoreEnter($lock, 5000)) {
+            return;
+        }
+        try {
+            $tasks = json_decode($this->ReadAttributeString('Tasks'), true);
+            $selected = array_fill_keys($ids, true);
+            foreach ($tasks as $key => $task) {
+                if (isset($task['item']) && isset($selected[$task['item']['id']])) {
+                    if ($task['active']) {
+                        unset($tasks[$key]['item']);
+                    } else {
+                        unset($tasks[$key]);
+                    }
+                }
+            }
+            $this->storeTasks($tasks);
+        } finally {
+            IPS_SemaphoreLeave($lock);
+        }
+    }
 
     public function GetConfigurationForm(): string
     {
@@ -535,6 +591,7 @@ class PushZentrale extends IPSModuleStrict
     public function ApplyChanges(): void
     {
         parent::ApplyChanges();
+        $this->SetVisualizationType(INSTANCE_VISUALIZATION_TYPE_HTML);
         foreach ($this->GetMessageList() as $id => $messages) {
             $this->UnregisterMessage($id, VM_UPDATE);
         }
@@ -545,6 +602,7 @@ class PushZentrale extends IPSModuleStrict
         $valid = true;
         $history = json_decode($this->ReadAttributeString('History'), true);
         $keep = [];
+        $activeKeys = [];
         $oldRows = json_decode($this->ReadPropertyString('Rules'), true) ?? [];
         foreach ($this->rules() as $index => $r) {
             if ($this->errorFor($r)) {
@@ -552,6 +610,9 @@ class PushZentrale extends IPSModuleStrict
                 continue;
             }
             $key = $this->keyFor($r);
+            $identity = $r;
+            unset($identity['Target']);
+            $activeKeys[$this->keyFor($identity)] = true;
             $legacy = array_intersect_key($oldRows[$index], array_flip(['Delay','Cooldown','Repeat','From','Until','Presence','Away']));
             $keep[$key] = $history[$key] ?? $history[$this->keyFor($r + $legacy)] ?? [];
             $refs[$r['Target']] = true;
@@ -564,6 +625,25 @@ class PushZentrale extends IPSModuleStrict
             }
         }
         $this->WriteAttributeString('History', json_encode($keep));
+        $lock = 'PushZentrale.' . $this->InstanceID;
+        if (IPS_SemaphoreEnter($lock, 5000)) {
+            try {
+                $tasks = json_decode($this->ReadAttributeString('Tasks'), true);
+                $before = $tasks;
+                foreach (array_diff_key($tasks, $activeKeys) as $key => $task) {
+                    if (isset($task['item'])) {
+                        $tasks[$key]['active'] = false;
+                    } else {
+                        unset($tasks[$key]);
+                    }
+                }
+                if ($tasks !== $before) {
+                    $this->storeTasks($tasks);
+                }
+            } finally {
+                IPS_SemaphoreLeave($lock);
+            }
+        }
         $this->SetTimerInterval('Check', $watch ? 15000 : 0);
         $this->SetStatus($valid ? 102 : 201);
     }
@@ -599,6 +679,8 @@ class PushZentrale extends IPSModuleStrict
             return;
         }
         try {
+            $tasks = json_decode($this->ReadAttributeString('Tasks'), true);
+            $initialTasks = $tasks;
             $old = $this->ReadAttributeString('History');
             $history = json_decode($old, true);
             foreach ($this->rules() as $i => $r) {
@@ -612,7 +694,7 @@ class PushZentrale extends IPSModuleStrict
                 }
                 try {
                     $current = $sender === $id ? $value : GetValue($id);
-                    $this->step($r, $history[$key], $current, time());
+                    $this->step($r, $history[$key], $current, time(), $tasks);
                 } catch (Throwable $e) {
                     $history[$key]['retry'] = time() + 300;
                     $this->LogMessage('Zeile ' . ($i + 1) . ' / Visu ' . $r['Target'] . ' – ' . $e->getMessage(), KL_ERROR);
@@ -621,6 +703,9 @@ class PushZentrale extends IPSModuleStrict
             $new = json_encode($history);
             if ($old !== $new) {
                 $this->WriteAttributeString('History', $new);
+            }
+            if ($initialTasks !== $tasks) {
+                $this->storeTasks($tasks);
             }
         } finally {
             IPS_SemaphoreLeave($lock);
@@ -640,7 +725,7 @@ class PushZentrale extends IPSModuleStrict
         };
     }
 
-    private function step(array $r, array &$s, mixed $value, int $now): void
+    private function step(array $r, array &$s, mixed $value, int $now, array &$tasks): void
     {
         $empty = false;
         if ($r['BatteryMode'] === 'Batteriestufen') {
@@ -657,7 +742,15 @@ class PushZentrale extends IPSModuleStrict
         } else {
             $active = $this->matches($r, $value);
         }
+        $identity = $r;
+        unset($identity['Target']);
+        $taskKey = $this->keyFor($identity);
         if (!$active) {
+            if (isset($tasks[$taskKey]['item'])) {
+                $tasks[$taskKey]['active'] = false;
+            } else {
+                unset($tasks[$taskKey]);
+            }
             if (!empty($s['sent']) && trim($r['Clear'])) {
                 if ($now < ($s['retry'] ?? 0)) {
                     return;
@@ -675,13 +768,21 @@ class PushZentrale extends IPSModuleStrict
             $r['Priority'] = 'Alarm';
             $r['Body'] = 'Batterie leer – ' . $r['Body'];
         }
-        $this->notify($r, $r['Body'], $value, false);
+        [$title, $text] = $this->notify($r, $r['Body'], $value, false);
+        if (empty($tasks[$taskKey]['active']) || ($empty && empty($tasks[$taskKey]['empty']))) {
+            unset($tasks[$taskKey]);
+            $tasks[$taskKey] = [
+                'active'=>true, 'empty'=>$empty,
+                'item'=>['id'=>bin2hex(random_bytes(12)), 'priority'=>$r['Priority'], 'title'=>$title,
+                    'text'=>$text, 'time'=>$now, 'source'=>IPS_GetName((int) $r['Source'])]
+            ];
+        }
         $s['empty'] = $empty;
         $s['sent'] = true;
         unset($s['retry']);
     }
 
-    private function notify(array $r, string $body, mixed $value, bool $clear): void
+    private function notify(array $r, string $body, mixed $value, bool $clear): array
     {
         $id = (int) $r['Source'];
         $raw = is_bool($value) ? (string) (int) $value : (string) $value;
@@ -695,6 +796,7 @@ class PushZentrale extends IPSModuleStrict
         $title = $this->shorten($prefix . strtr($r['Title'], $vars), 32);
         $text = $this->shorten(strtr($body, $vars), 256);
         $this->dispatch($r['Target'], $title, $text, $r['Sound']);
+        return [strtr($r['Title'], $vars), $text];
     }
 
     private function dispatch(int $target, string $title, string $text, string $sound): void

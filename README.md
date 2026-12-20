@@ -10,6 +10,16 @@ Mit einer Instanz verwaltest du alle Push-Regeln in IP-Symcon. Jede Zeile verbin
 4. Stelle die Bedingung ein und gib Titel und Nachricht ein. Lass die Regel zunächst deaktiviert, falls du noch keinen Versand möchtest. **Aktiv** einschalten und übernehmen startet die Überwachung. Bereits erfüllte Bedingungen können sofort eine Nachricht auslösen.
 5. **Gespeicherte Regeln prüfen** prüft aktive Zeilen ohne eigenen Versand. Bei Fehlern bleiben die übrigen gültigen Regeln aktiv.
 
+## Aufgaben in der Kachel-Visualisierung
+
+Füge die Instanz **PushZentrale** als eigene Kachel zur gewünschten Visualisierung hinzu. Die HTML-SDK-Kachel übernimmt Schrift, Abstände und Farben vom Symcon-Theme. Alle Visualisierungen derselben Instanz teilen sich die Liste und den Erledigt-Status.
+
+- Die Liste beginnt mit neuen, von Symcon zum Versand angenommenen Regelmeldungen. Alte Pushs werden nicht nachträglich importiert. Tests erzeugen keine Aufgabe.
+- Pro Regel gibt es höchstens eine offene Aufgabe, auch beim Versand an mehrere Visus. Die neueste steht oben. Eine erneute Auslösung aktualisiert den Eintrag. Der Leeralarm ersetzt die vorherige Batteriewarnung.
+- **Erledigt** entfernt die einzelne Aufgabe. **Alle erledigen** verlangt eine Bestätigung und erfasst nur die beim ersten Klick offenen Meldungen. Später eingehende Aufgaben bleiben erhalten.
+- Sobald die Bedingung endet, bleibt der Eintrag als entwarnt sichtbar, bis du ihn erledigst. Bestätigen verändert weder den Gerätewert noch die Push-Historie auf dem Telefon. Eine bereits erledigte Meldung erscheint erst bei einer neuen Auslösung oder einer Eskalation wieder.
+- Die Liste wird in der Instanz gespeichert. Platziere die Kachel nur auf Visus, deren Nutzer alle Meldungen lesen und bestätigen dürfen.
+
 ## Regel bearbeiten
 
 Wähle eine beliebige Variable im Objektbaum. Unter **Melden bei** erscheinen die passenden Bedingungen.
