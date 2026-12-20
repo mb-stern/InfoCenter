@@ -31,7 +31,7 @@
         {
             "type": "List",
             "name": "Rules",
-            "caption": "Melder und Push-Regeln",
+            "caption": "Melder und Regeln",
             "add": true,
             "delete": true,
             "rowCount": 9,

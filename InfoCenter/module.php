@@ -1,6 +1,6 @@
 <?php
 
-class PushZentrale extends IPSModuleStrict
+class InfoCenter extends IPSModuleStrict
 {
     // Total nominal voltage, then low and empty in volts.
     private const VOLTS = [
@@ -325,7 +325,7 @@ class PushZentrale extends IPSModuleStrict
         if (!is_array($ids) || !$ids || count(array_filter($ids, 'is_string')) !== count($ids)) {
             return;
         }
-        $lock = 'PushZentrale.' . $this->InstanceID;
+        $lock = 'InfoCenter.' . $this->InstanceID;
         if (!IPS_SemaphoreEnter($lock, 5000)) {
             return;
         }
@@ -1203,7 +1203,7 @@ class PushZentrale extends IPSModuleStrict
         $this->WriteAttributeString('SourceNames', json_encode($configured));
         $this->SetBuffer('Reachability', json_encode($this->reachabilityMap(array_keys($configured))));
         $this->WriteAttributeString('History', json_encode($keep));
-        $lock = 'PushZentrale.' . $this->InstanceID;
+        $lock = 'InfoCenter.' . $this->InstanceID;
         if (IPS_SemaphoreEnter($lock, 5000)) {
             try {
                 $tasks = json_decode($this->ReadAttributeString('Tasks'), true);
@@ -1259,7 +1259,7 @@ class PushZentrale extends IPSModuleStrict
 
     private function evaluate(int $sender, mixed $value): void
     {
-        $lock = 'PushZentrale.' . $this->InstanceID;
+        $lock = 'InfoCenter.' . $this->InstanceID;
         if (!IPS_SemaphoreEnter($lock, 5000)) {
             return;
         }

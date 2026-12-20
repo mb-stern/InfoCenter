@@ -1,6 +1,6 @@
 {
     "id": "{732321DB-EEB8-4D05-A50A-8EAC9881E595}",
-    "name": "PushZentrale",
+    "name": "InfoCenter",
     "type": 3,
     "vendor": "",
     "aliases": [
@@ -10,5 +10,5 @@
     "childRequirements": [],
     "implemented": [],
     "prefix": "PZST",
-    "url": "https://github.com/mb-stern/PushZentrale#readme"
+    "url": "https://github.com/mb-stern/InfoCenter#readme"
 }

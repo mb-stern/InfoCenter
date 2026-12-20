@@ -55,13 +55,13 @@ function check($ok,$name) {
     if (!$ok) throw new Exception($name);
     echo "OK $name\n";
 }
-$manifest=json_decode(file_get_contents(__DIR__.'/../PushZentrale/module.json'),true,512,JSON_THROW_ON_ERROR);
+$manifest=json_decode(file_get_contents(__DIR__.'/../InfoCenter/module.json'),true,512,JSON_THROW_ON_ERROR);
 check(!array_diff(['id','name','type','vendor','aliases','url','parentRequirements','childRequirements','implemented','prefix'],array_keys($manifest))
     && filter_var($manifest['url'], FILTER_VALIDATE_URL),'Modulbeschreibung und URL');
-require __DIR__.'/../PushZentrale/module.php';
+require __DIR__.'/../InfoCenter/module.php';
 $values=[1=>false,4=>-14.5,5=>false];
 $out=[];
-$m=new PushZentrale();
+$m=new InfoCenter();
 $row=['Enabled'=>true,'Source'=>1,'Clear'=>'Zu','Sound'=>'siren','Priority'=>'Alarm'];
 $m->rules=[$row];
 $m->ApplyChanges();
@@ -145,7 +145,7 @@ $samples=[
     109=>['VariableType'=>0,'VariableCustomPresentation'=>['ICON_TRUE'=>'battery-empty','OPTIONS'=>[['Caption'=>'Leer','Value'=>0]]]],
     110=>['VariableType'=>0,'VariablePresentation'=>['PROFILE'=>'~Switch']]
 ];
-$m=new PushZentrale();
+$m=new InfoCenter();
 $m->Suggest('[]',0);
 $list=array_column($m->fields['Suggestions'],null,'ID');
 check(count($list)===9 && !isset($list[105]) && $list[104]['Kind']==='Schalter','Schaltaktion und deaktivierte Aktion');
@@ -162,7 +162,7 @@ check(count($draft)===2 && $draft[0]['Body']==='Entwurf' && !$draft[1]['Enabled'
 $m->Suggest(json_encode($draft),102);
 check(count($m->fields['Rules'])===2 && count($m->fields['Suggestions'])===7,'Keine doppelten Vorschläge');
 
-$form=json_decode(file_get_contents(__DIR__.'/../PushZentrale/form.json'),true,512,JSON_THROW_ON_ERROR);
+$form=json_decode(file_get_contents(__DIR__.'/../InfoCenter/form.json'),true,512,JSON_THROW_ON_ERROR);
 $names=array_column($form['elements'],'name');
 $panel=$form['elements'][4]['items'];
 check(in_array('Rules',$names,true) && $panel[2]['name']==='Suggestions','Regeln und Vorschläge im selben Formularbereich');
@@ -227,7 +227,7 @@ $btn=$form['elements'][3];
 token_get_all('<?php '.$btn['onClick'], TOKEN_PARSE);
 check($btn['caption']==='Markierte Regel testen' && !empty($btn['confirm']) && str_contains($btn['onClick'],'PZST_TestRule(') && substr_count(json_encode($form),'PZST_Test')===1,'Genau ein Testbutton unter der Regeltabelle');
 
-$m=new PushZentrale();
+$m=new InfoCenter();
 $m->Suggest('[]',118);
 $volt=$m->fields['Rules'][0];
 $volt['Enabled']=true;
@@ -271,7 +271,7 @@ check(!preg_match('/kritisch|Critical|wichtige Geräte/i',json_encode($form, JSO
 $samples[201]=['VariableType'=>1,'VariableCustomProfile'=>'Program'];
 $samples[202]=['VariableType'=>0,'VariableCustomPresentation'=>['OPTIONS'=>[['Value'=>false,'Caption'=>'Geschlossen'],['Value'=>true,'Caption'=>'Offen']]]];
 $samples[203]=['VariableType'=>3];
-$m=new PushZentrale();
+$m=new InfoCenter();
 function editor($id,$op) {
     global $m;
     return array_column(json_decode($m->RuleForm($id,$op,'Manuell',''),true),null,'name');
@@ -297,7 +297,7 @@ $dynamic=json_decode($m->GetConfigurationForm(),true);
 token_get_all('<?php '.$dynamic['elements'][2]['form'],TOKEN_PARSE);
 check(!preg_match('/Presence|Delay|Repeat|Cooldown|Until|Away/',json_encode($dynamic)),'Keine Zeit- und Anwesenheitsfelder');
 
-$m=new PushZentrale();
+$m=new InfoCenter();
 $m->targets=[['VisuID'=>2],['VisuID'=>3]];
 $values[1]=true;
 $values[5]=false;
@@ -342,7 +342,7 @@ $m->Tick();
 $m->RequestAction('CompleteTasks',json_encode([$warning]));
 check(count($m->tile)===1 && $m->tile[0]['priority']==='Alarm','Alarm ersetzt Warnung und ist vor alter Bestätigung geschützt');
 
-$m=new PushZentrale();
+$m=new InfoCenter();
 $m->rules=[['Enabled'=>true,'Source'=>202,'Op'=>'Ein','GroupName'=>'Fenster','AutoPush'=>false],
            ['Enabled'=>true,'Source'=>5,'Op'=>'Ein','GroupName'=>'Eigene Gruppe','CustomGroup'=>'Wasser','Priority'=>'Alarm']];
 $m->targets=[['VisuID'=>2],['VisuID'=>3],['VisuID'=>2]];
@@ -382,7 +382,7 @@ foreach ([302=>'WATERLEVEL_DETECTED',303=>'MOISTURE_DETECTED',304=>'ALARMSTATE']
     $fixture[$i]=['ObjectName'=>'Wassersensor Küche','ObjectIdent'=>$ident];
     $samples[$i]=['VariableType'=>0,'VariableCustomPresentation'=>['OPTIONS'=>[['Value'=>false,'Caption'=>'OK'],['Value'=>true,'Caption'=>'Alarm']]]];
 }
-$m=new PushZentrale();
+$m=new InfoCenter();
 $m->Suggest('[]',0);
 $list=array_column($m->fields['Suggestions'],null,'ID');
 check($list[301]['GroupLabel']==='Fenster' && $list[301]['Delivery']==='Nur Liste' && $list[301]['Condition']==='Geöffnet','Offene Fenster nur anzeigen');
@@ -420,7 +420,7 @@ $m->MessageSink(0,303,VM_UPDATE,[true,true]);
 $m->Tick();
 check(count($out)===1 && $out[0][1]==='Alarm – Feuchtigkeit erkannt' && $out[0][4]==='alarm','Feuchtigkeit löst sofort genau einen Alarm aus');
 
-$m=new PushZentrale();
+$m=new InfoCenter();
 $m->rules=array_slice($draft,0,4);
 foreach ([301,305,306,302] as $id) $values[$id]=0;
 $values[302]=false;
@@ -439,7 +439,7 @@ $samples[301]['VariableUpdated']=0;
 $m->Tick();
 check(str_contains($m->tile['groups'][0]['summary'],'nicht verfügbar'),'Keine Entwarnung bei fehlenden Daten');
 
-$m=new PushZentrale();
+$m=new InfoCenter();
 $m->rules=[['Source'=>301,'Enabled'=>false],['Source'=>305,'Enabled'=>true,'AutoPush'=>false,'GroupName'=>'Fenster','Op'=>'Status 1']];
 $m->Suggest('[{"Source":"306","Enabled":false}]',0);
 $ids=array_column($m->fields['Suggestions'],'ID');
@@ -495,7 +495,7 @@ $m->rules[0]['CellType']='V3';
 $optional=json_decode($m->GetConfigurationForm(),true)['elements'][5];
 check(!$optional['expanded'] && str_contains($optional['items'][5]['caption'],'3 V (geschätzt)'),'Optionale Batteriegrenzen und Hinweis auf Schätzung');
 
-$m=new PushZentrale();
+$m=new InfoCenter();
 $out=[];
 $samples[700]=['VariableType'=>2,'VariableUpdated'=>1];
 $fixture[700]=['ObjectName'=>'Keller\Waschmaschine\Leistung'];
@@ -548,7 +548,7 @@ $m->ApplyChanges();
 foreach ([1,10,1] as $values[700]) $m->Tick();
 check(count($out)===5 && $out[4][1]==='Info – Fertig','Alte Fertigmelder bleiben funktionsfähig');
 
-class OutputTest extends PushZentrale {
+class OutputTest extends InfoCenter {
     public array $requests=[], $settings=[];
     public bool $accept=true;
     function ReadPropertyString($k) {

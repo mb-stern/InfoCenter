@@ -1,12 +1,14 @@
-# PushZentrale
+# InfoCenter
 
-Mit einer Instanz verwaltest du alle Push-Regeln in IP-Symcon. Jede Zeile verbindet eine Variable mit einer Bedingung, einer Meldungsart, einem Ton und einem Nachrichtentext. Das Modul registriert die Änderungen selbst. Eigene Ereignisse oder Ablaufpläne entfallen.
+Das InfoCenter bündelt Meldungen, Alarme und offene Aufgaben in einer IP-Symcon-Kachel. Pro Regel wählst du Push, LaMetric und Voice Monkey einzeln oder zusammen. Auch eine reine Anzeige ist möglich.
 
 ## Installation
 
-1. Öffne in der Symcon-Verwaltungskonsole **Module Control** und füge die Bibliothek über `https://github.com/mb-stern/PushZentrale.git` hinzu. Bei einem privaten Repository benötigt der Symcon-Server Lesezugriff. Alternativ den entpackten Quellordner mit library.json als lokale Bibliothek verwenden.
-2. Lege eine Instanz **PushZentrale** an. Füge unter **Globale Ziel-Visus für alle Regeln** über **+** eine oder mehrere Kachel- oder WebFront-Visualisierungen hinzu. Für Push müssen die Endgeräte registriert und die Symcon-Subskription gültig sein.
-3. Füge unter **Melder und Push-Regeln** eine Zeile hinzu. Wähle Variable, Meldungsart und Ton. Jede globale Visu erreicht alle ihr zugeordneten Geräte.
+Das InfoCenter hiess bisher PushZentrale. Bibliotheks-ID, Modul-ID und Funktionspräfix `PZST` bleiben gleich. Für den aktuellen Entwicklungsstand wähle den Branch `development`.
+
+1. Öffne in der Symcon-Verwaltungskonsole **Module Control** und füge die Bibliothek über `https://github.com/mb-stern/InfoCenter.git` hinzu. Bei einem privaten Repository benötigt der Symcon-Server Lesezugriff. Alternativ den entpackten Quellordner mit library.json als lokale Bibliothek verwenden.
+2. Lege eine Instanz **InfoCenter** an. Füge unter **Globale Ziel-Visus für alle Regeln** über **+** eine oder mehrere Kachel- oder WebFront-Visualisierungen hinzu. Für Push müssen die Endgeräte registriert und die Symcon-Subskription gültig sein.
+3. Füge unter **Melder und Regeln** eine Zeile hinzu. Wähle Variable, Meldungsart und Ton. Jede globale Visu erreicht alle ihr zugeordneten Geräte.
 4. Stelle die Bedingung ein. Titel und Nachricht kannst du bei Bedarf anpassen. Lass die Regel zunächst deaktiviert, falls du noch keinen Versand möchtest. **Aktiv** einschalten und übernehmen startet die Überwachung. Bereits erfüllte Bedingungen können sofort eine Nachricht auslösen.
 5. **Gespeicherte Regeln prüfen** prüft aktive Zeilen ohne eigenen Versand. Bei Fehlern bleiben die übrigen gültigen Regeln aktiv.
 
@@ -34,7 +36,7 @@ Ein Tipp auf die Gruppe klappt die aktiven Melder direkt in der Liste auf und wi
 
 ## Aufgaben in der Kachel-Visualisierung
 
-Füge die Instanz **PushZentrale** als eigene Kachel zur gewünschten Visualisierung hinzu. Die HTML-SDK-Kachel übernimmt Schrift, Abstände und Farben vom Symcon-Theme. Alle Visualisierungen derselben Instanz teilen sich die Liste und den Erledigt-Status.
+Füge die Instanz **InfoCenter** als eigene Kachel zur gewünschten Visualisierung hinzu. Die HTML-SDK-Kachel übernimmt Schrift, Abstände und Farben vom Symcon-Theme. Alle Visualisierungen derselben Instanz teilen sich die Liste und den Erledigt-Status.
 
 - Die Liste beginnt mit neuen, von Symcon zum Versand angenommenen Regelmeldungen. Alte Pushs werden nicht nachträglich importiert. Tests erzeugen keine Aufgabe.
 - Pro Regel gibt es höchstens eine offene Aufgabe, auch beim Versand an mehrere Visus. Die neueste steht oben. Eine erneute Auslösung aktualisiert den Eintrag. Der Leeralarm ersetzt die vorherige Batteriewarnung.
@@ -84,7 +86,7 @@ Unter **Batteriegrenzen (optional)** siehst du zwei Stufen. Bei 20 % erfolgt noc
 
 ### Automatische Wechselvorschläge in Volt
 
-Bei **Variablen analysieren** steht der Vorschlag direkt in der Trefferliste, etwa **Wechsel < 1,15 V**. Beim Übernehmen speichert die PushZentrale die ermittelte Spannungsgruppe in der deaktivierten Regel. Der Wert wandert beim Entladen nicht mit. Unter **Batteriegrenzen (optional)** kannst du die beiden Voltwerte jeder Gruppe ändern. Die aktiven Voltregeln verwenden jeweils die gespeicherten Gruppengrenzen.
+Bei **Variablen analysieren** steht der Vorschlag direkt in der Trefferliste, etwa **Wechsel < 1,15 V**. Beim Übernehmen speichert das InfoCenter die ermittelte Spannungsgruppe in der deaktivierten Regel. Der Wert wandert beim Entladen nicht mit. Unter **Batteriegrenzen (optional)** kannst du die beiden Voltwerte jeder Gruppe ändern. Die aktiven Voltregeln verwenden jeweils die gespeicherten Gruppengrenzen.
 
 Hinweise im Objektpfad wie CR2032, 2 × AA oder 9 V haben Vorrang. Fehlen sie, schätzt die Suche die Gruppe anhand der gemessenen Spannung. Bei 1,2 V wird beispielsweise eine übliche 1,5-V-Alkalibatterie angenommen. Eine einzelne Messung bestimmt weder Bauform noch Ladezustand eindeutig. Prüfe gekennzeichnete Schätzungen vor dem Aktivieren. Bei unplausiblen Werten bleibt die Regel gesperrt. Die Vorschläge gelten für nicht aufladbare Batterien und Messwerte in Volt.
 
@@ -105,7 +107,7 @@ Die Startwerte sind aus den [DG65-Spannungskurven](https://github.com/DG65/Batte
 
 ## Automatische Meldungen
 
-Neue Aufgaben und Push-Nachrichten verwenden denselben Text. Die Live-Gruppen zeigen den aktuellen Zustand mit derselben Gerätebezeichnung. Die PushZentrale ermittelt Gerät und Standort aus dem Objektpfad. Bei einem flachen Objektbaum stehen entsprechend weniger Ortsangaben zur Verfügung.
+Neue Aufgaben und Push-Nachrichten verwenden denselben Text. Die Live-Gruppen zeigen den aktuellen Zustand mit derselben Gerätebezeichnung. Das InfoCenter ermittelt Gerät und Standort aus dem Objektpfad. Bei einem flachen Objektbaum stehen entsprechend weniger Ortsangaben zur Verfügung.
 
 Beispiel für einen Test bei voller Batterie
 
@@ -119,13 +121,13 @@ Auch bereits gespeicherte Standardvorlagen werden automatisch ausgewertet. Eigen
 
 ## Testversand
 
-Markiere eine Regel und klicke unter der Tabelle auf **Markierte Regel testen**. Nach Bestätigung sendet die PushZentrale über die in der Regel ausgewählten Kanäle eine echte Nachricht mit dem Titel, Text und Ton der Regel. Sie setzt den aktuellen Variablenwert ein und verwendet TEST anstelle der Meldungsart.
+Markiere eine Regel und klicke unter der Tabelle auf **Markierte Regel testen**. Nach Bestätigung sendet das InfoCenter über die in der Regel ausgewählten Kanäle eine echte Nachricht mit dem Titel, Text und Ton der Regel. Sie setzt den aktuellen Variablenwert ein und verwendet TEST anstelle der Meldungsart.
 
 Der Test funktioniert auch bei deaktivierten Regeln. Er überspringt die Auslösebedingung und verändert den Versandstatus nicht. Die Rückmeldung zeigt für jede Visu, ob Symcon die Nachricht angenommen hat. Sie bestätigt keine Zustellung am Telefon.
 
 ## LaMetric und Voice Monkey (optional)
 
-Unter **LaMetric und Voice Monkey (optional)** richtest du die Ausgaben einmal ein. Die PushZentrale spricht beide Schnittstellen direkt per HTTP POST mit PHP cURL an. Zusätzliche Symcon-Module sind dafür nicht erforderlich.
+Unter **LaMetric und Voice Monkey (optional)** richtest du die Ausgaben einmal ein. Das InfoCenter spricht beide Schnittstellen direkt per HTTP POST mit PHP cURL an. Zusätzliche Symcon-Module sind dafür nicht erforderlich.
 
 1. **LaMetric TIME** — Geräte-URL wie `http://192.168.1.50:8080` und den API-Schlüssel des Geräts eintragen. Der Pfad `/api/v2/device/notifications` wird ergänzt. HTTP nur in einem vertrauenswürdigen lokalen Netz verwenden, da Schlüssel und Meldungen unverschlüsselt übertragen werden. Bei HTTPS muss das Zertifikat gültig sein. [Lokale LaMetric-API](https://lametric-documentation.readthedocs.io/en/latest/guides/first-steps/first-local-notification.html)
 2. **Voice Monkey** — die voreingestellte URL `https://api-v3.voicemonkey.io/announce` verwenden, API-Token und Speaker Device ID eintragen. Die Sprachausgabe übermittelt den Meldungstext samt enthaltenen Geräte- und Ortsangaben an Voice Monkey. Nur vertrauenswürdige URLs verwenden. Token gehören ins Passwortfeld, nicht in die URL. [Announcement API](https://voicemonkey.io/docs/api/announcement)

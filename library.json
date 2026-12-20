@@ -1,8 +1,8 @@
 {
     "id": "{E29E5291-A733-459F-904B-44F34F193091}",
-    "name": "PushZentrale",
+    "name": "InfoCenter",
     "author": "Stefan Künzli",
-    "url": "https://github.com/mb-stern/PushZentrale",
+    "url": "https://github.com/mb-stern/InfoCenter",
     "compatibility": {
         "version": "8.1"
     },
