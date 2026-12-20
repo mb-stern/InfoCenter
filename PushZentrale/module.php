@@ -35,6 +35,113 @@ class PushZentrale extends IPSModuleStrict
 
 
 
+    public function GetConfigurationForm(): string
+    {
+        $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true);
+        $form['elements'][2]['form'] = 'return json_decode(PZST_RuleForm($id, (int) ($Rules["Source"] ?? 0), (string) ($Rules["Op"] ?? "Ein"), (string) ($Rules["BatteryMode"] ?? "Manuell"), (string) ($Rules["Limit"] ?? "")), true);';
+        return json_encode($form);
+    }
+
+    private function labelsFor(array $v): array
+    {
+        $presentation = ($v['VariableCustomPresentation'] ?? []) ?: ($v['VariablePresentation'] ?? []);
+        $profile = $presentation['PROFILE'] ?? ($presentation ? '' : (($v['VariableCustomProfile'] ?? '') ?: ($v['VariableProfile'] ?? '')));
+        $entries = $presentation['OPTIONS'] ?? [];
+        if (!empty($presentation['INTERVALS_ACTIVE']) && !$entries) {
+            $entries = $presentation['INTERVALS'] ?? [];
+        }
+        if (is_string($entries)) {
+            $entries = json_decode($entries, true) ?: [];
+        }
+        if (!$entries && $profile !== '' && IPS_VariableProfileExists($profile)) {
+            $entries = IPS_GetVariableProfile($profile)['Associations'] ?? [];
+        }
+        $labels = [];
+        foreach ($entries as $entry) {
+            $value = $entry['Value'] ?? $entry['IntervalMinValue'] ?? null;
+            $caption = trim((string) ($entry['Caption'] ?? $entry['Name'] ?? $entry['ConstantValue'] ?? ''));
+            if ($caption !== '' && $value !== null) {
+                $labels[(string) (is_bool($value) ? (int) $value : $value)] = $caption;
+            }
+        }
+        return $labels;
+    }
+
+    private function choices(int $id): array
+    {
+        if (!$id || !IPS_VariableExists($id)) {
+            return [['caption'=>'Zuerst Variable auswählen', 'value'=>'Ein']];
+        }
+        $v = IPS_GetVariable($id);
+        $labels = $this->labelsFor($v);
+        if ($v['VariableType'] === 0) {
+            return [
+                ['caption'=>$labels[1] ?? 'Ein', 'value'=>'Ein'],
+                ['caption'=>$labels[0] ?? 'Aus', 'value'=>'Aus']
+            ];
+        }
+        $options = [];
+        foreach ($labels as $value => $caption) {
+            $options[] = ['caption'=>$caption . ' (' . $value . ')', 'value'=>'Status ' . $value];
+        }
+        $ops = ['='=>'Gleich', '!='=>'Ungleich'];
+        if ($v['VariableType'] !== 3) {
+            $ops += ['<'=>'Kleiner als', '<='=>'Kleiner oder gleich', '>'=>'Grösser als', '>='=>'Grösser oder gleich'];
+        }
+        foreach ($ops as $key => $caption) {
+            $options[] = ['caption'=>$caption, 'value'=>$key];
+        }
+        return $options;
+    }
+
+    private function needsLimit(string $op): bool
+    {
+        return in_array($op, ['=', '!=', '<', '<=', '>', '>='], true);
+    }
+
+    public function RuleForm(int $Source, string $Op, string $Mode, string $Limit): string
+    {
+        $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true)['elements'][2]['form'];
+        $options = $this->choices($Source);
+        $automatic = $Mode !== 'Manuell' && $Mode !== '';
+        if ($automatic) {
+            $options = array_values(array_filter($options, static fn($item) => $item['value'] !== $Op));
+            $summary = match (true) {
+                $Mode === 'Batteriestufen' => 'Status bis ' . $Limit,
+                str_starts_with($Mode, 'Volt') => 'Spannung (V)',
+                default => 'Ladestand (%)'
+            };
+            array_unshift($options, ['caption'=>$summary . ' – automatisch', 'value'=>$Op]);
+        } elseif (!in_array($Op, array_column($options, 'value'), true)) {
+            $options[] = ['caption'=>$Op . ' (bisher)', 'value'=>$Op];
+        }
+        foreach ($form as &$field) {
+            if ($field['name'] === 'Op') {
+                $field['options'] = $options;
+            }
+            if ($field['name'] === 'Limit') {
+                $field['visible'] = !$automatic && $this->needsLimit($Op);
+            }
+        }
+        return json_encode($form);
+    }
+
+    public function SourceChanged(int $Source): void
+    {
+        $options = $this->choices($Source);
+        $op = $options[0]['value'];
+        $this->UpdateFormField('Op', 'options', json_encode($options));
+        $this->UpdateFormField('Op', 'value', $op);
+        $this->UpdateFormField('Limit', 'value', '');
+        $this->ConditionChanged($op);
+    }
+
+    public function ConditionChanged(string $Op): void
+    {
+        $this->UpdateFormField('BatteryMode', 'value', 'Manuell');
+        $this->UpdateFormField('Limit', 'visible', $this->needsLimit($Op));
+    }
+
     public function TestRule(string $Targets, string $Row): string
     {
         $rule = json_decode($Row, true, 512, JSON_THROW_ON_ERROR) + $this->ruleDefaults();
@@ -351,7 +458,12 @@ class PushZentrale extends IPSModuleStrict
         }
         $targets = array_unique($targets ?: [0]);
         foreach (json_decode($this->ReadPropertyString('Rules'), true) ?? [] as $i => $row) {
-            $row += $defaults;
+            $row = array_intersect_key($row, $defaults) + $defaults;
+            if (str_starts_with($row['Op'], 'Status ')) {
+                $row['Limit'] = substr($row['Op'], 7);
+                $row['Op'] = '=';
+                $row['BatteryMode'] = 'Manuell';
+            }
             if ($row['Enabled']) {
                 // Only the global list controls delivery, including for legacy rules.
                 foreach ($targets as $id) {
@@ -381,15 +493,6 @@ class PushZentrale extends IPSModuleStrict
         }
         if (!trim($r['Body'])) {
             return 'Nachricht fehlt';
-        }
-        if ($r['Presence'] && (!IPS_VariableExists((int) $r['Presence']) ||
-            IPS_GetVariable((int) $r['Presence'])['VariableType'] !== 0)) {
-            return 'Anwesenheit muss eine Ja/Nein-Variable sein';
-        }
-        foreach (['From', 'Until'] as $key) {
-            if (!preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/D', $r[$key])) {
-                return 'Zeit im Format HH:MM eingeben';
-            }
         }
         $type = IPS_GetVariable((int) $r['Source'])['VariableType'];
         if ($r['BatteryMode'] !== 'Manuell') {
@@ -442,18 +545,17 @@ class PushZentrale extends IPSModuleStrict
         $valid = true;
         $history = json_decode($this->ReadAttributeString('History'), true);
         $keep = [];
-        foreach ($this->rules() as $r) {
+        $oldRows = json_decode($this->ReadPropertyString('Rules'), true) ?? [];
+        foreach ($this->rules() as $index => $r) {
             if ($this->errorFor($r)) {
                 $valid = false;
                 continue;
             }
             $key = $this->keyFor($r);
-            $keep[$key] = $history[$key] ?? [];
+            $legacy = array_intersect_key($oldRows[$index], array_flip(['Delay','Cooldown','Repeat','From','Until','Presence','Away']));
+            $keep[$key] = $history[$key] ?? $history[$this->keyFor($r + $legacy)] ?? [];
             $refs[$r['Target']] = true;
             $watch[$r['Source']] = true;
-            if ($r['Presence']) {
-                $watch[$r['Presence']] = true;
-            }
         }
         foreach ($watch + $refs as $id => $_) {
             $this->RegisterReference((int) $id);
@@ -501,7 +603,7 @@ class PushZentrale extends IPSModuleStrict
             $history = json_decode($old, true);
             foreach ($this->rules() as $i => $r) {
                 $id = (int) $r['Source'];
-                if ($sender && $sender !== $id && $sender !== (int) $r['Presence']) {
+                if ($sender && $sender !== $id) {
                     continue;
                 }
                 $key = $this->keyFor($r);
@@ -540,13 +642,6 @@ class PushZentrale extends IPSModuleStrict
 
     private function step(array $r, array &$s, mixed $value, int $now): void
     {
-        $t = date('H:i', $now);
-        $a = $r['From'];
-        $b = $r['Until'];
-        $allowed = $a < $b ? ($a <= $t && $t < $b) : ($t >= $a || $t < $b);
-        if ($r['Presence']) {
-            $allowed = $allowed && (bool) GetValue((int) $r['Presence']) !== (bool) $r['Away'];
-        }
         $empty = false;
         if ($r['BatteryMode'] === 'Batteriestufen') {
             $empty = $value == $r['StageEmpty'];
@@ -563,8 +658,7 @@ class PushZentrale extends IPSModuleStrict
             $active = $this->matches($r, $value);
         }
         if (!$active) {
-            unset($s['since']);
-            if (!empty($s['sent']) && $allowed && trim($r['Clear'])) {
+            if (!empty($s['sent']) && trim($r['Clear'])) {
                 if ($now < ($s['retry'] ?? 0)) {
                     return;
                 }
@@ -573,12 +667,8 @@ class PushZentrale extends IPSModuleStrict
             unset($s['sent'], $s['retry'], $s['empty']);
             return;
         }
-        $s['since'] ??= $now;
-        $elapsed = $now - ($s['last'] ?? 0);
         $escalate = $empty && empty($s['empty']);
-        if (!$allowed || $now < ($s['retry'] ?? 0) || $now - $s['since'] < 60 * $r['Delay']
-            || $elapsed < 60 * $r['Cooldown']
-            || (!$escalate && !empty($s['sent']) && (!$r['Repeat'] || $elapsed < 60 * $r['Repeat']))) {
+        if ($now < ($s['retry'] ?? 0) || (!$escalate && !empty($s['sent']))) {
             return;
         }
         if ($empty) {
@@ -587,7 +677,6 @@ class PushZentrale extends IPSModuleStrict
         }
         $this->notify($r, $r['Body'], $value, false);
         $s['empty'] = $empty;
-        $s['last'] = $now;
         $s['sent'] = true;
         unset($s['retry']);
     }
@@ -595,10 +684,12 @@ class PushZentrale extends IPSModuleStrict
     private function notify(array $r, string $body, mixed $value, bool $clear): void
     {
         $id = (int) $r['Source'];
+        $raw = is_bool($value) ? (string) (int) $value : (string) $value;
+        $labels = $this->labelsFor(IPS_GetVariable($id));
         if (str_starts_with($r['BatteryMode'], 'Matter')) {
             $value /= 2;
         }
-        $vars = ['{name}' => IPS_GetName($id), '{wert}' => is_bool($value) ? ($value ? 'Ein' : 'Aus') : (string) $value,
+        $vars = ['{name}' => IPS_GetName($id), '{roh}' => $raw, '{wert}' => $labels[$raw] ?? (is_bool($value) ? ($value ? 'Ein' : 'Aus') : (string) $value),
                  '{zeit}' => date('H:i')];
         $prefix = $clear ? 'Entwarnung – ' : $r['Priority'] . ' – ';
         $title = $this->shorten($prefix . strtr($r['Title'], $vars), 32);

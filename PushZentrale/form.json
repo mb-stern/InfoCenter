@@ -26,7 +26,7 @@
         },
         {
             "type": "Label",
-            "caption": "Alle aktiven Regeln senden an die oben ausgewählten Visus. Platzhalter: {name}, {wert}, {zeit}."
+            "caption": "Eine Regel pro Meldung. {wert} zeigt den benannten Zustand, {roh} den Rohwert."
         },
         {
             "type": "List",
@@ -172,44 +172,10 @@
                     "name": "Op",
                     "caption": "Bedingung",
                     "add": "Ein",
-                    "width": "110px",
+                    "width": "175px",
                     "visible": true,
                     "edit": {
-                        "type": "Select",
-                        "options": [
-                            {
-                                "caption": "Ein",
-                                "value": "Ein"
-                            },
-                            {
-                                "caption": "Aus",
-                                "value": "Aus"
-                            },
-                            {
-                                "caption": "=",
-                                "value": "="
-                            },
-                            {
-                                "caption": "!=",
-                                "value": "!="
-                            },
-                            {
-                                "caption": ">",
-                                "value": ">"
-                            },
-                            {
-                                "caption": ">=",
-                                "value": ">="
-                            },
-                            {
-                                "caption": "<",
-                                "value": "<"
-                            },
-                            {
-                                "caption": "<=",
-                                "value": "<="
-                            }
-                        ]
+                        "type": "ValidationTextBox"
                     }
                 },
                 {
@@ -250,79 +216,6 @@
                     "visible": false,
                     "edit": {
                         "type": "ValidationTextBox"
-                    }
-                },
-                {
-                    "name": "Delay",
-                    "caption": "Verzögerung (Min.)",
-                    "add": 0,
-                    "width": "135px",
-                    "visible": true,
-                    "edit": {
-                        "type": "NumberSpinner",
-                        "minimum": 0
-                    }
-                },
-                {
-                    "name": "Cooldown",
-                    "caption": "Sperrzeit (Min.)",
-                    "add": 0,
-                    "width": "135px",
-                    "visible": true,
-                    "edit": {
-                        "type": "NumberSpinner",
-                        "minimum": 0
-                    }
-                },
-                {
-                    "name": "Repeat",
-                    "caption": "Wiederholung (Min.)",
-                    "add": 0,
-                    "width": "100px",
-                    "visible": false,
-                    "edit": {
-                        "type": "NumberSpinner",
-                        "minimum": 0
-                    }
-                },
-                {
-                    "name": "From",
-                    "caption": "Von (HH:MM)",
-                    "add": "00:00",
-                    "width": "100px",
-                    "visible": false,
-                    "edit": {
-                        "type": "ValidationTextBox"
-                    }
-                },
-                {
-                    "name": "Until",
-                    "caption": "Bis (HH:MM)",
-                    "add": "00:00",
-                    "width": "100px",
-                    "visible": false,
-                    "edit": {
-                        "type": "ValidationTextBox"
-                    }
-                },
-                {
-                    "name": "Presence",
-                    "caption": "Anwesenheitsvariable (optional)",
-                    "add": 0,
-                    "width": "100px",
-                    "visible": false,
-                    "edit": {
-                        "type": "SelectVariable"
-                    }
-                },
-                {
-                    "name": "Away",
-                    "caption": "Nur bei Abwesenheit",
-                    "add": false,
-                    "width": "100px",
-                    "visible": false,
-                    "edit": {
-                        "type": "CheckBox"
                     }
                 },
                 {
@@ -433,7 +326,53 @@
                 {
                     "type": "SelectVariable",
                     "name": "Source",
-                    "caption": "Variable"
+                    "caption": "Variable",
+                    "onChange": "PZST_SourceChanged($id, (int) $Source);"
+                },
+                {
+                    "type": "Select",
+                    "options": [
+                        {
+                            "caption": "Ein",
+                            "value": "Ein"
+                        },
+                        {
+                            "caption": "Aus",
+                            "value": "Aus"
+                        },
+                        {
+                            "caption": "=",
+                            "value": "="
+                        },
+                        {
+                            "caption": "!=",
+                            "value": "!="
+                        },
+                        {
+                            "caption": ">",
+                            "value": ">"
+                        },
+                        {
+                            "caption": ">=",
+                            "value": ">="
+                        },
+                        {
+                            "caption": "<",
+                            "value": "<"
+                        },
+                        {
+                            "caption": "<=",
+                            "value": "<="
+                        }
+                    ],
+                    "name": "Op",
+                    "caption": "Melden bei",
+                    "onChange": "PZST_ConditionChanged($id, (string) $Op);"
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "Limit",
+                    "caption": "Wert"
                 },
                 {
                     "type": "Select",
@@ -538,50 +477,6 @@
                     "caption": "Ton"
                 },
                 {
-                    "type": "Select",
-                    "options": [
-                        {
-                            "caption": "Ein",
-                            "value": "Ein"
-                        },
-                        {
-                            "caption": "Aus",
-                            "value": "Aus"
-                        },
-                        {
-                            "caption": "=",
-                            "value": "="
-                        },
-                        {
-                            "caption": "!=",
-                            "value": "!="
-                        },
-                        {
-                            "caption": ">",
-                            "value": ">"
-                        },
-                        {
-                            "caption": ">=",
-                            "value": ">="
-                        },
-                        {
-                            "caption": "<",
-                            "value": "<"
-                        },
-                        {
-                            "caption": "<=",
-                            "value": "<="
-                        }
-                    ],
-                    "name": "Op",
-                    "caption": "Bedingung"
-                },
-                {
-                    "type": "ValidationTextBox",
-                    "name": "Limit",
-                    "caption": "Vergleichswert"
-                },
-                {
                     "type": "ValidationTextBox",
                     "name": "Title",
                     "caption": "Titel"
@@ -595,50 +490,6 @@
                     "type": "ValidationTextBox",
                     "name": "Clear",
                     "caption": "Entwarnung (optional)"
-                },
-                {
-                    "type": "ExpansionPanel",
-                    "caption": "Zeiten und Anwesenheit",
-                    "items": [
-                        {
-                            "type": "NumberSpinner",
-                            "minimum": 0,
-                            "name": "Delay",
-                            "caption": "Verzögerung (Min.)"
-                        },
-                        {
-                            "type": "NumberSpinner",
-                            "minimum": 0,
-                            "name": "Cooldown",
-                            "caption": "Sperrzeit (Min.)"
-                        },
-                        {
-                            "type": "NumberSpinner",
-                            "minimum": 0,
-                            "name": "Repeat",
-                            "caption": "Wiederholung (Min.)"
-                        },
-                        {
-                            "type": "ValidationTextBox",
-                            "name": "From",
-                            "caption": "Von (HH:MM)"
-                        },
-                        {
-                            "type": "ValidationTextBox",
-                            "name": "Until",
-                            "caption": "Bis (HH:MM)"
-                        },
-                        {
-                            "type": "SelectVariable",
-                            "name": "Presence",
-                            "caption": "Anwesenheitsvariable (optional)"
-                        },
-                        {
-                            "type": "CheckBox",
-                            "name": "Away",
-                            "caption": "Nur bei Abwesenheit"
-                        }
-                    ]
                 },
                 {
                     "name": "BatteryMode",
@@ -665,12 +516,14 @@
                             "caption": "Volt",
                             "value": "Volt"
                         }
-                    ]
+                    ],
+                    "visible": false
                 },
                 {
                     "name": "StageEmpty",
                     "caption": "Leere Stufe (nur Batteriestufen)",
-                    "type": "ValidationTextBox"
+                    "type": "ValidationTextBox",
+                    "visible": false
                 },
                 {
                     "name": "CellType",
@@ -721,11 +574,8 @@
                             "value": "AAli",
                             "caption": "1,5 V Lithium"
                         }
-                    ]
-                },
-                {
-                    "type": "Label",
-                    "caption": "Bei Volt, Prozent und Matter ersetzt die Batterieauswertung den manuellen Vergleich. Bei Volt zählt die gemessene Gesamtspannung."
+                    ],
+                    "visible": false
                 }
             ]
         },

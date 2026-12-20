@@ -73,32 +73,19 @@ $m->targets=[['VisuID'=>3]];
 $m->rules=[['Enabled'=>true,'Source'=>4,'Op'=>'>','Limit'=>'-15,0','Priority'=>'Warnung','Target'=>2,'Presence'=>5]];
 $m->ApplyChanges();
 $m->Tick();
-check(count($out)===2 && !isset($m->watch[1]),'Anwesenheitsfilter und Abmeldung');
-$values[5]=true;
-$m->Tick();
+check(count($out)===3 && !isset($m->watch[1]) && !isset($m->watch[5]),'Alte Anwesenheitsfilter entfallen');
 check($out[2]===[3,'Warnung – Symcon','Tür meldet -14.5','bell',0],'WebFront und Grenzwert');
 $m->targets=[['VisuID'=>2]];
 $m->rules=[['Source'=>1,'Enabled'=>true,'Delay'=>1,'Repeat'=>2,'Cooldown'=>3]];
 $m->ApplyChanges();
 $values[1]=true;
 $m->Tick();
-check(count($out)===3,'Verzögerung');
-function ageState($field,$age) {
-    global $m;
-    $h=json_decode($m->history,true);
-    $h[array_key_first($h)][$field]=time()-$age;
-    $m->history=json_encode($h);
-    $m->Tick();
-}
-ageState('since',65);
-check(count($out)===4 && $out[3][1]==='Info – Symcon','Info nach Wartezeit');
-ageState('last',130);
-check(count($out)===4,'Sperrzeit');
-ageState('last',185);
-check(count($out)===5,'Wiederholung');
-$m->rules=[['From'=>'26:00']+$row];
+check(count($out)===4,'Sofortige Meldung');
+$m->Tick();
+check(count($out)===4,'Keine Wiederholung');
+$m->rules=[['Source'=>999]+$row];
 $m->ApplyChanges();
-check($m->status===201 && str_contains($m->CheckRules(),'HH:MM'),'Fehlerprüfung');
+check($m->status===201,'Ungültige Variable');
 
 $out=[];
 $values[1]=true;
@@ -137,7 +124,8 @@ check(array_column($out,0)===[2,3,2,3],'Alle Regeln nutzen dieselben globalen Zi
 function IPS_GetVariableList() {return array_keys($GLOBALS['samples']);}
 function IPS_GetLocation($id) {return $GLOBALS["fixture"][$id]["ObjectName"] ?? "Raum / $id";}
 function IPS_GetObject($id) {return $GLOBALS['fixture'][$id] ?? ['ObjectName'=>$id===106?'Akku':'Gerät','ObjectIdent'=>$id===107?'LOWBAT':''];}
-function IPS_VariableProfileExists($key) {return false;}
+function IPS_VariableProfileExists($key) {return $key==='Program';}
+function IPS_GetVariableProfile($key) {return ['Associations'=>[['Value'=>0,'Name'=>'Bereit'],['Value'=>2,'Name'=>'Läuft'],['Value'=>3,'Name'=>'Fertig']]];}
 $samples=[
     101=>['VariableType'=>0,'VariablePresentation'=>['PRESENTATION'=>'{60AE6B26-B3E2-BDB1-A3A1-BE232940664B}']],
     102=>['VariableType'=>2,'VariableCustomPresentation'=>['ICON'=>'battery-half','SUFFIX'=>'%'],'VariableProfile'=>'~Switch'],
@@ -270,3 +258,32 @@ check(!in_array(118,array_column($m->fields['Suggestions'],'ID')),'Akku nicht al
 $limits=$form['elements'][5]['items'];
 check($limits[1]['items'][1]['name']==='LowPercent' && $limits[3]['items'][1]['name']==='VoltV1p5Low' && !in_array('ExpansionPanel',array_column($limits,'type')),'Prozent und Volt direkt untereinander');
 check(!preg_match('/kritisch|Critical|wichtige Geräte/i',json_encode($form, JSON_UNESCAPED_UNICODE)),'Keine Sondergrenzen im Formular');
+
+$samples[201]=['VariableType'=>1,'VariableCustomProfile'=>'Program'];
+$samples[202]=['VariableType'=>0,'VariableCustomPresentation'=>['OPTIONS'=>[['Value'=>false,'Caption'=>'Geschlossen'],['Value'=>true,'Caption'=>'Offen']]]];
+$samples[203]=['VariableType'=>3];
+$m=new PushZentrale();
+function editor($id,$op) {
+    global $m;
+    return array_column(json_decode($m->RuleForm($id,$op,'Manuell',''),true),null,'name');
+}
+$dialog=editor(201,'Status 3');
+check($dialog['Op']['options'][0]['caption']==='Bereit (0)' && !$dialog['Limit']['visible'],'Status 0 im klassischen Profil');
+check(editor(103,'Status 4')['Op']['options'][0]['caption']==='Ein (4)','Neue Aufzählung');
+check(editor(202,'Aus')['Op']['options'][1]['caption']==='Geschlossen' && !editor(202,'Aus')['Limit']['visible'],'Boolesche Beschriftung');
+check(count(editor(203,'=')['Op']['options'])===2 && editor(4,'<')['Limit']['visible'],'Freie Text- und Zahlenvergleiche');
+$m->rules=[['Enabled'=>true,'Source'=>201,'Op'=>'Status 3','Body'=>'{wert} ({roh})','Clear'=>'{wert}']];
+$m->ApplyChanges();
+$out=[];
+foreach ([0,2,3,3,0] as $values[201]) $m->Tick();
+check(array_column($out,2)===['Fertig (3)','Bereit'],'Statusregel und Entwarnung mit Beschriftung');
+$values[202]=false;
+$m->TestRule('[2]',json_encode(['Source'=>202,'Body'=>'{wert}']));
+check($out[2][2]==='Geschlossen','Beschriftung beim Test');
+$m->SourceChanged(201);
+check($m->fields['Op']==='Status 0' && !$m->fields['Limit'],'Variablenwechsel');
+$m->ConditionChanged('>');
+check($m->fields['Limit']===true,'Wert nur bei freiem Vergleich');
+$dynamic=json_decode($m->GetConfigurationForm(),true);
+token_get_all('<?php '.$dynamic['elements'][2]['form'],TOKEN_PARSE);
+check(!preg_match('/Presence|Delay|Repeat|Cooldown|Until|Away/',json_encode($dynamic)),'Keine Zeit- und Anwesenheitsfelder');

@@ -10,6 +10,17 @@ Mit einer Instanz verwaltest du alle Push-Regeln in IP-Symcon. Jede Zeile verbin
 4. Stelle die Bedingung ein und gib Titel und Nachricht ein. Lass die Regel zunächst deaktiviert, falls du noch keinen Versand möchtest. **Aktiv** einschalten und übernehmen startet die Überwachung. Bereits erfüllte Bedingungen können sofort eine Nachricht auslösen.
 5. **Gespeicherte Regeln prüfen** prüft aktive Zeilen ohne eigenen Versand. Bei Fehlern bleiben die übrigen gültigen Regeln aktiv.
 
+## Regel bearbeiten
+
+Wähle eine beliebige Variable im Objektbaum. Unter **Melden bei** erscheinen die passenden Bedingungen.
+
+- Schalter zeigen die beiden beschrifteten Zustände, beispielsweise **Offen** oder **Geschlossen**.
+- Bei einem Integer mit Assoziationen wählst du beispielsweise **Fertig (3)**. Die Regel vergleicht den hinterlegten Wert. Die Beschriftung kann sich ändern.
+- Bei Zahlen sind auch freie Vergleiche möglich. Für Text stehen Gleich und Ungleich zur Auswahl. Erst beim freien Vergleich erscheint das Feld **Wert**.
+- Übernommene Batterievorschläge nutzen zunächst die automatische Auswertung. Ein anderer Auslöser wechselt zum manuellen Vergleich.
+
+**Hinweis zum Update:** Zeitfenster, Anwesenheit, Verzögerung, Sperrzeit und Wiederholungen entfallen auch bei vorhandenen Regeln. Prüfe vor dem Update, welche aktiven Regeln dadurch sofort auslösen könnten.
+
 ## Vorschläge für Batterien und Schalter
 
 Öffne den Bereich **Vorschläge für Batterien und Schalter** und klicke auf **Variablen analysieren**. Filtere die Tabelle nach Raum, Name, ID oder Art. Markiere eine Zeile und wähle **Markierte Zeile übernehmen**. Der Entwurf erscheint deaktiviert in den Push-Regeln. Prüfe Richtung, Vergleichswert und Text, aktiviere die gewünschte Regel und speichere die Änderungen.
@@ -24,17 +35,7 @@ Die lokale Analyse berücksichtigt Namen, Ident, Symbole, Schaltaktionen und Dar
 
 Die Suche läuft unabhängig von Zusatzmodulen auf der eigenen Symcon-Installation. Sie wertet unter anderem LOWBAT, BATTERY_OK, Batteriestand, Batteriesymbole und Einheiten aus. Umgekehrte Statusmeldungen werden berücksichtigt. Bei Spannungswerten schlägt die Analyse eine Wechselgrenze vor. Für benannte, aufsteigende Stufen schlägt die Suche die niedrigste als leer und ab vier Stufen die zweite als schwach vor. Kontrolliere die Reihenfolge vor dem Aktivieren.
 
-Unter **Batteriegrenzen** siehst du zwei Stufen. Bei 20 % erfolgt noch keine Meldung, bei 19 % die Wechselwarnung und bei 5 % der Alarm. Direkt darunter stehen die Voltgrenzen für jede Batteriegruppe. Speichere die Werte vor einer neuen Analyse. Die Regeloption **Batterieauswertung** bestimmt das Verhalten.
-
-| Modus | Verhalten |
-|---|---|
-| Manuell | Die eingetragene Bedingung gilt. Bestehende Regeln behalten diesen Modus. |
-| Prozent | Warnung unter 20 % |
-| Matter 0–200 | Halbe Prozentpunkte |
-| Volt | Spannung mit den Grenzen des ausgewählten Zelltyps vergleichen |
-| Batteriestufen | Vergleichswert als höchste schwache Stufe, leere Stufe separat |
-
-Bei den Prozent- und Matter-Modi gelten die globalen Grenzen auch für schon gespeicherte Regeln. Der Vergleichswert im Editor ist dann nur der ursprüngliche Vorschlag. Bei höchstens 5 % folgt ein Alarm, auch nach einer Warnung. Zeitfenster, Anwesenheit, Verzögerung und Sperrzeit gelten weiterhin. Bei direktem Sprung auf leer kommt nur der Alarm. Im Modus Manuell erfolgt keine automatische Eskalation.
+Unter **Batteriegrenzen** siehst du zwei Stufen. Bei 20 % erfolgt noch keine Meldung, bei 19 % die Wechselwarnung und bei 5 % der Alarm. Direkt darunter stehen die Voltgrenzen für jede Batteriegruppe. Speichere die Werte vor einer neuen Analyse. Automatische Regeln verwenden die globalen Grenzen. Bei einem direkten Sprung auf leer kommt nur der Alarm. Matter-Werte in halben Prozentpunkten werden umgerechnet.
 
 ### Automatische Wechselvorschläge in Volt
 
@@ -61,7 +62,7 @@ Die Startwerte sind aus den [DG65-Spannungskurven](https://github.com/DG65/Batte
 
 Markiere eine Regel und klicke unter der Tabelle auf **Markierte Regel testen**. Nach Bestätigung sendet die PushZentrale an alle ausgewählten Visus eine echte Nachricht mit dem Titel, Text und Ton der Regel. Sie setzt den aktuellen Variablenwert ein und stellt dem Titel TEST voran.
 
-Der Test funktioniert auch bei deaktivierten Regeln. Er überspringt Bedingungen und Zeitfilter und verändert den Versandstatus nicht. Die Rückmeldung zeigt für jede Visu, ob Symcon die Nachricht angenommen hat. Sie bestätigt keine Zustellung am Telefon.
+Der Test funktioniert auch bei deaktivierten Regeln. Er überspringt die Auslösebedingung und verändert den Versandstatus nicht. Die Rückmeldung zeigt für jede Visu, ob Symcon die Nachricht angenommen hat. Sie bestätigt keine Zustellung am Telefon.
 
 ## Mehrere Empfänger
 
@@ -71,27 +72,26 @@ Wähle beispielsweise oben die Telefon- und die Tablet-Visu aus. Alle aktiven Re
 
 Pro Regel wird jede Visu nur einmal angesprochen. Ist dasselbe Gerät bei mehreren ausgewählten Visus registriert, kann es dennoch mehrere Nachrichten erhalten.
 
-Versandstatus, Sperrzeit und Wiederholung gelten je Ziel. Ein fehlerhaftes Ziel blockiert die anderen nicht. Bei einer bereits erfüllten Bedingung kann eine neu hinzugefügte Visu eine erste Meldung erhalten.
+Der Versandstatus gilt je Ziel. Ein fehlerhaftes Ziel blockiert die anderen nicht. Bei einer bereits erfüllten Bedingung kann eine neu hinzugefügte Visu eine erste Meldung erhalten.
 
 ## Beispiele
 
-| Variable | Bedingung | Art | Ton | Nachricht | Verzögerung |
-|---|---|---|---|---|---|
-| Waschmaschine fertig | Ein | Info | bell | Die Wäsche ist fertig. | 0 Min. |
-| Fenster Bad offen | Ein | Warnung | digital | Bitte schliesse das Fenster. | 15 Min. |
-| Gefrierschrank | > −15 | Alarm | siren | Temperatur bei {wert} °C | 5 Min. |
+| Variable | Bedingung | Art | Ton | Nachricht |
+|---|---|---|---|---|
+| Waschmaschine fertig | Ein | Info | bell | Die Wäsche ist fertig. |
+| Fenster Bad offen | Ein | Warnung | digital | Bitte schliesse das Fenster. |
+| Gefrierschrank | > −15 | Alarm | siren | Temperatur bei {wert} °C |
 
 Für negative Werte das normale Minuszeichen eingeben, etwa `-15`. **Ein/Aus** gilt für boolesche Variablen. Zahlen lassen sich mit =, !=, <, <=, > und >= vergleichen. Für Text gelten = und != mit exakter Schreibweise.
 
 ## Verhalten
 
 - **Info, Warnung und Alarm** stehen am Anfang des Titels. Die Stufe ändert keine Systemeinstellungen am Telefon. Der ausgewählte Ton wird an [Kachel](https://www.symcon.de/en/service/documentation/module-reference/visualizations/tile-visualization/visu-postnotificationex/) oder [WebFront](https://www.symcon.de/de/service/dokumentation/modulreferenz/visualisierungen/webfront-visualisierung/wfc-pushnotification/) übergeben. Die Wiedergabe hängt von App und Gerät ab.
-- **Platzhalter** in Titel und Nachricht sind `{name}` (Variablenname), `{wert}` (Rohwert bzw. Ein/Aus) und `{zeit}` (Uhrzeit). Der Titel einschliesslich Meldungsart wird auf 32 Zeichen und der Text auf 256 Zeichen begrenzt.
-- **Verzögerung** verlangt eine durchgehend erfüllte Bedingung. **Sperrzeit** legt den Mindestabstand zwischen zwei Meldungen fest. **Wiederholung** erinnert bei anhaltender Bedingung. Alle Zeiten in Minuten, 0 deaktiviert die jeweilige Funktion. Bei gleichzeitiger Sperrzeit und Wiederholung gilt der längere Abstand.
-- **Zeitfenster** in Serverzeit, Beginn inklusive, Ende exklusiv. Gleiche Zeiten erlauben den ganzen Tag. 22:00 bis 06:00 funktioniert über Mitternacht. Optional eine boolesche Anwesenheitsvariable auswählen. Mit „Nur bei Abwesenheit“ gilt deren Wert Aus.
-- **Entwarnung** wird nur nach erfolgreichem Versand und innerhalb der Freigaben gesendet. Feld leer lassen, um sie abzuschalten. Bei erneuter Freigabe wird eine noch bestehende Meldung nachgeholt, eine vergangene Entwarnung entfällt.
+- **Platzhalter** in Titel und Nachricht sind `{name}` (Variablenname), `{wert}` (Zustandsname, sonst Wert oder Ein/Aus), `{roh}` (Rohwert) und `{zeit}` (Uhrzeit). Der Titel einschliesslich Meldungsart wird auf 32 Zeichen und der Text auf 256 Zeichen begrenzt.
+- Jede Meldung wird einmal beim Eintreten der Bedingung versendet. Erst nach dem Ende des Zustands kann sie erneut auslösen. Eine automatische Batterie-Leermeldung kann auf eine Warnung folgen.
+- **Entwarnung** wird beim Ende der Bedingung nach erfolgreichem Versand gesendet. Ein leeres Feld deaktiviert sie.
 - Änderungen werden direkt verarbeitet. Ein zusätzlicher 15-Sekunden-Timer prüft fällige Meldungen. Identische Regeln teilen sich einen Versandstatus. Bearbeitete Regeln starten neu. Versandfehler erscheinen im Symcon-Log.
-- Für einen ersten Praxistest eine ausgeschaltete Testvariable wählen, Bedingung Ein und Wiederholung 0 setzen. Die Regel aktivieren und speichern. Beim Einschalten sollte genau eine Meldung eintreffen. Beim Ausschalten folgt die optionale Entwarnung.
+- Für einen ersten Praxistest eine ausgeschaltete Testvariable wählen, Bedingung Ein setzen. Die Regel aktivieren und speichern. Beim Einschalten sollte genau eine Meldung eintreffen. Beim Ausschalten folgt die optionale Entwarnung.
 
 ## Entwicklung
 
