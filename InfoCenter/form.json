@@ -1205,7 +1205,7 @@
             "items": [
                 {
                     "type": "Label",
-                    "caption": "Zuerst Zugangsdaten übernehmen. Prüfung und Test verwenden die gespeicherten Einstellungen."
+                    "caption": "Prüfung und Test verwenden die aktuellen Eingaben. Übernehmen speichert die Einstellungen."
                 },
                 {
                     "type": "Label",
@@ -1227,13 +1227,13 @@
                         {
                             "type": "Button",
                             "caption": "Schlüssel prüfen",
-                            "onClick": "echo PZST_CheckOutput($id, false);"
+                            "onClick": "echo PZST_CheckOutput($id, false, json_encode(['url'=>$LaMetricURL, 'key'=>$LaMetricKey], JSON_THROW_ON_ERROR));"
                         },
                         {
                             "type": "Button",
                             "caption": "Testnachricht senden",
-                            "confirm": "Testnachricht auf dem gespeicherten LaMetric anzeigen?",
-                            "onClick": "echo PZST_TestOutput($id, false);"
+                            "confirm": "Testnachricht auf dem angegebenen LaMetric anzeigen?",
+                            "onClick": "echo PZST_TestOutput($id, false, json_encode(['url'=>$LaMetricURL, 'key'=>$LaMetricKey], JSON_THROW_ON_ERROR));"
                         }
                     ]
                 },
@@ -1266,7 +1266,7 @@
                 {
                     "type": "Button",
                     "caption": "Token prüfen und Lautsprecher laden",
-                    "onClick": "echo PZST_CheckOutput($id, true);"
+                    "onClick": "$rows = []; foreach (($VoiceSpeakers ?? []) as $entry) { $rows[] = ['Selected'=>(bool) ($entry['Selected'] ?? false), 'DeviceID'=>(string) ($entry['DeviceID'] ?? '')]; } echo PZST_CheckOutput($id, true, json_encode(['url'=>$VoiceURL, 'key'=>$VoiceToken, 'rows'=>$rows], JSON_THROW_ON_ERROR));"
                 },
                 {
                     "type": "List",
@@ -1287,12 +1287,14 @@
                         },
                         {
                             "name": "Speaker",
+                            "save": true,
                             "caption": "Lautsprecher",
                             "width": "auto",
                             "add": ""
                         },
                         {
                             "name": "DeviceID",
+                            "save": true,
                             "caption": "Geräte-ID",
                             "width": "230px",
                             "add": ""
@@ -1301,13 +1303,13 @@
                 },
                 {
                     "type": "Label",
-                    "caption": "Auswahl vor dem Test übernehmen. Pro Lautsprecher zählt eine Anfrage."
+                    "caption": "Direkt nach der Auswahl testen. Pro Lautsprecher zählt eine Anfrage."
                 },
                 {
                     "type": "Button",
                     "caption": "Testansage senden",
-                    "confirm": "Testansage auf allen gespeicherten Lautsprechern abspielen?",
-                    "onClick": "echo PZST_TestOutput($id, true);"
+                    "confirm": "Testansage auf allen aktuell ausgewählten Lautsprechern abspielen?",
+                    "onClick": "$rows = []; foreach (($VoiceSpeakers ?? []) as $entry) { $rows[] = ['Selected'=>(bool) ($entry['Selected'] ?? false), 'DeviceID'=>(string) ($entry['DeviceID'] ?? '')]; } echo PZST_TestOutput($id, true, json_encode(['url'=>$VoiceURL, 'key'=>$VoiceToken, 'rows'=>$rows], JSON_THROW_ON_ERROR));"
                 },
                 {
                     "type": "RowLayout",

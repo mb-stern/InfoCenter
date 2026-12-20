@@ -1017,10 +1017,10 @@ class InfoCenter extends IPSModuleStrict
         };
     }
 
-    private function speakerIDs(): array
+    private function speakerIDs(?array $current = null): array
     {
-        $rows = json_decode($this->ReadPropertyString('VoiceSpeakers'), true) ?: [];
-        if (!$rows) {
+        $rows = $current ?? (json_decode($this->ReadPropertyString('VoiceSpeakers'), true) ?: []);
+        if (!$rows && $current === null) {
             // Older installations used a single device field.
             return array_values(array_unique(array_filter(array_map('trim', explode(',', $this->ReadPropertyString('VoiceDevice'))), 'strlen')));
         }
@@ -1033,10 +1033,13 @@ class InfoCenter extends IPSModuleStrict
         return array_values(array_unique($ids));
     }
 
-    private function externalRequest(int $id, string $message, bool $check = false): array
+    private function externalRequest(int $id, string $message, bool $check = false, array $draft = []): array
     {
         $voice = $id === self::SPEECH;
-        $url = trim($this->ReadPropertyString($voice ? 'VoiceURL' : 'LaMetricURL'));
+        if ($draft && (!isset($draft['url'], $draft['key']) || ($voice && !is_array($draft['rows'] ?? null)))) {
+            throw new RuntimeException('Unvollständige Formulareingaben. Bitte Formular neu öffnen.');
+        }
+        $url = trim($draft['url'] ?? $this->ReadPropertyString($voice ? 'VoiceURL' : 'LaMetricURL'));
         $parts = parse_url($url);
         if (!filter_var($url, FILTER_VALIDATE_URL) || empty($parts['host']) ||
             !in_array($parts['scheme'], $voice ? ['https'] : ['http','https'], true) ||
@@ -1045,7 +1048,7 @@ class InfoCenter extends IPSModuleStrict
         }
         $headers = ['Content-Type: application/json', 'Accept: application/json'];
         if ($voice) {
-            $token = trim($this->ReadPropertyString('VoiceToken'));
+            $token = trim($draft['key'] ?? $this->ReadPropertyString('VoiceToken'));
             if ($token === '' || preg_match('/[\r\n]/', $token)) {
                 throw new RuntimeException('Voice Monkey Token fehlt oder ist ungültig.');
             }
@@ -1055,14 +1058,19 @@ class InfoCenter extends IPSModuleStrict
                 }
                 return [substr(rtrim($url, '/'), 0, -8) . 'devices', ['Accept: application/json', 'Authorization: Bearer ' . $token], []];
             }
-            $ids = $this->speakerIDs();
+            $ids = $this->speakerIDs($draft['rows'] ?? null);
+            foreach ($draft['rows'] ?? [] as $row) {
+                if (!empty($row['Selected']) && empty($row['DeviceID'])) {
+                    throw new RuntimeException('Geräte-ID fehlt. Bitte Lautsprecher neu laden und erneut auswählen.');
+                }
+            }
             if (!$ids || count($ids) > 10) {
-                throw new RuntimeException('Bitte 1 bis 10 Lautsprecher auswählen und übernehmen.');
+                throw new RuntimeException('Bitte 1 bis 10 Lautsprecher auswählen.');
             }
             $device = count($ids) === 1 ? $ids[0] : $ids;
             $payload = ['token'=>$token, 'device'=>$device, 'speech'=>$message];
         } else {
-            $key = trim($this->ReadPropertyString('LaMetricKey'));
+            $key = trim($draft['key'] ?? $this->ReadPropertyString('LaMetricKey'));
             if ($key === '') {
                 throw new RuntimeException('LaMetric API-Schlüssel fehlt.');
             }
@@ -1111,10 +1119,11 @@ class InfoCenter extends IPSModuleStrict
         return is_array($result) ? $result : [];
     }
 
-    public function CheckOutput(bool $Voice): string
+    public function CheckOutput(bool $Voice, string $Draft = '{}'): string
     {
         try {
-            $result = $this->sendJSON(...$this->externalRequest($Voice ? self::SPEECH : self::DISPLAY, '', true));
+            $draft = json_decode($Draft, true, 512, JSON_THROW_ON_ERROR);
+            $result = $this->sendJSON(...$this->externalRequest($Voice ? self::SPEECH : self::DISPLAY, '', true, $draft));
             if (!$Voice) {
                 return !empty($result['serial_number']) || !empty($result['model'])
                     ? 'LaMetric – Schlüssel OK. Gerät erreichbar.' : 'LaMetric – Gerät konnte nicht bestätigt werden.';
@@ -1122,7 +1131,7 @@ class InfoCenter extends IPSModuleStrict
             if (($result['success'] ?? false) !== true || !is_array($result['data'] ?? null)) {
                 return 'Voice Monkey – Token oder Gerätezugriff nicht bestätigt.';
             }
-            $selected = $this->speakerIDs();
+            $selected = $this->speakerIDs(!empty($draft['rows']) ? $draft['rows'] : null);
             $rows = [];
             foreach ($result['data'] as $device) {
                 $id = trim((string) ($device['id'] ?? ''));
@@ -1143,12 +1152,12 @@ class InfoCenter extends IPSModuleStrict
         }
     }
 
-    private function deliverExternal(int $id, string $message): string
+    private function deliverExternal(int $id, string $message, array $draft = []): string
     {
-        $result = $this->sendJSON(...$this->externalRequest($id, $message));
+        $result = $this->sendJSON(...$this->externalRequest($id, $message, false, $draft));
         if ($id === self::SPEECH && ($result['data'] ?? '') === 'PARTIAL') {
             $ok = count(array_filter($result['devices'] ?? [], static fn($d) => ($d['ok'] ?? false) === true));
-            return 'Voice Monkey – nur ' . $ok . ' von ' . count($this->speakerIDs()) . ' Lautsprechern bestätigt.';
+            return 'Voice Monkey – nur ' . $ok . ' von ' . count($this->speakerIDs($draft['rows'] ?? null)) . ' Lautsprechern bestätigt.';
         }
         $ok = $id === self::SPEECH ? ($result['success'] ?? false) === true : isset($result['success']['id']);
         if (!$ok) {
@@ -1157,11 +1166,11 @@ class InfoCenter extends IPSModuleStrict
         return '';
     }
 
-    public function TestOutput(bool $Voice): string
+    public function TestOutput(bool $Voice, string $Draft = '{}'): string
     {
         $id = $Voice ? self::SPEECH : self::DISPLAY;
         try {
-            $partial = $this->deliverExternal($id, 'Hallo, dies ist eine Testnachricht vom InfoCenter.');
+            $partial = $this->deliverExternal($id, 'Hallo, dies ist eine Testnachricht vom InfoCenter.', json_decode($Draft, true, 512, JSON_THROW_ON_ERROR));
             return $partial ?: $this->destinationName($id) . ' – Testnachricht angenommen.';
         } catch (Throwable $e) {
             return 'Test fehlgeschlagen – ' . $e->getMessage();
