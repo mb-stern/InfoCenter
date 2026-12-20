@@ -38,10 +38,9 @@ Bei den Prozent- und Matter-Modi gelten die globalen Grenzen auch für schon ges
 
 ## Testversand
 
-Unter der Regeltabelle stehen zwei Schaltflächen. Beide senden nach Bestätigung echte Nachrichten an alle im Formular ausgewählten Visus. Die Rückmeldung zeigt die Annahme durch Symcon je Ziel. Sie bestätigt keine Zustellung am Telefon.
+Markiere eine Regel und klicke unter der Tabelle auf **Markierte Regel testen**. Nach Bestätigung sendet die PushZentrale an alle ausgewählten Visus eine echte Nachricht mit dem Titel, Text und Ton der Regel. Sie setzt den aktuellen Variablenwert ein und stellt dem Titel TEST voran.
 
-- **Testnachricht senden** prüft die Ziele ohne Regel mit dem Ton bell.
-- **Markierte Regel testen** verwendet Titel, Text, Ton und aktuellen Variablenwert der ausgewählten Zeile. Der Titel beginnt mit TEST. Der Test ist auch bei deaktivierter Regel möglich, ignoriert Bedingungen und Zeitfilter und verändert keinen Versandstatus.
+Der Test funktioniert auch bei deaktivierten Regeln. Er überspringt Bedingungen und Zeitfilter und verändert den Versandstatus nicht. Die Rückmeldung zeigt für jede Visu, ob Symcon die Nachricht angenommen hat. Sie bestätigt keine Zustellung am Telefon.
 
 ## Mehrere Empfänger
 

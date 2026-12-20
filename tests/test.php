@@ -212,13 +212,12 @@ $m->Tick();
 check(count($out)===4 && str_contains($out[3][2],'34.5'),'Angepasster Grenzwert und Matter-Skalierung');
 $before=$m->history;
 $out=[];
-$m->TestPush('[2,3,2]');
-check(array_column($out,0)===[2,3],'Allgemeiner Test an beide Visus');
-$m->TestRule('[2,3]',json_encode(['Source'=>102,'Enabled'=>false,'Body'=>'Stand {wert}','Sound'=>'duck']));
-check(count($out)===4 && $out[2][2]==='Stand 69' && $out[3][3]==='duck' && str_starts_with($out[2][1],'TEST') && $before===$m->history,'Regeltest ohne Statusänderung');
-check(str_contains($m->TestPush('[]'),'auswählen') && count($out)===4,'Kein Test ohne Ziel');
-
-foreach ($form['elements'][3]['items'] as $btn) {
-    token_get_all('<?php '.$btn['onClick'], TOKEN_PARSE);
-    check(!empty($btn['confirm']) && str_contains($btn['onClick'],'$Targets'),'Formular – '.$btn['caption']);
-}
+$row=json_encode(['Source'=>102,'Enabled'=>false,'Body'=>'Stand {wert}','Sound'=>'duck']);
+$m->TestRule('[2,3,2]',$row);
+check(array_column($out,0)===[2,3],'Regeltest einmal je Visu');
+check($out[0][2]==='Stand 69' && $out[1][3]==='duck' && $out[0][1]==='TEST Info – Symcon' && $out[0][1]===$out[1][1] && $before===$m->history,'Identischer Testtitel und unveränderter Versandstatus');
+check(str_contains($m->TestRule('[]',$row),'auswählen') && count($out)===2,'Kein Test ohne Ziel');
+check(str_contains($m->TestRule('[2]','{}'),'Regel') && count($out)===2,'Kein Versand ohne Regel');
+$btn=$form['elements'][3];
+token_get_all('<?php '.$btn['onClick'], TOKEN_PARSE);
+check($btn['caption']==='Markierte Regel testen' && !empty($btn['confirm']) && str_contains($btn['onClick'],'PZST_TestRule(') && substr_count(json_encode($form),'PZST_Test')===1,'Genau ein Testbutton unter der Regeltabelle');

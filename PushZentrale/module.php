@@ -17,22 +17,14 @@ class PushZentrale extends IPSModuleStrict
 
 
 
-    public function TestPush(string $Targets): string
-    {
-        return $this->testTargets($Targets, null);
-    }
-
     public function TestRule(string $Targets, string $Row): string
     {
         $rule = json_decode($Row, true, 512, JSON_THROW_ON_ERROR) + $this->ruleDefaults();
         if (!$rule['Source'] || !IPS_VariableExists((int) $rule['Source']) || !trim($rule['Body'])) {
             return 'Bitte eine Regel mit gültiger Variable und Nachricht auswählen.';
         }
-        return $this->testTargets($Targets, $rule);
-    }
-
-    private function testTargets(string $Targets, ?array $rule): string
-    {
+        $rule['Priority'] = 'TEST ' . $rule['Priority'];
+        $value = GetValue((int) $rule['Source']);
         $results = [];
         $targets = array_unique(array_map('intval', json_decode($Targets, true, 512, JSON_THROW_ON_ERROR)));
         foreach ($targets as $target) {
@@ -40,13 +32,8 @@ class PushZentrale extends IPSModuleStrict
                 if (!in_array($this->channel($target), ['VISU', 'WFC'], true)) {
                     throw new RuntimeException('Keine gültige Visu');
                 }
-                if ($rule === null) {
-                    $this->dispatch($target, 'PushZentrale – Test', 'Testnachricht um ' . date('H:i:s'), 'bell');
-                } else {
-                    $rule['Target'] = $target;
-                    $rule['Priority'] = 'TEST ' . $rule['Priority'];
-                    $this->notify($rule, $rule['Body'], GetValue((int) $rule['Source']), false);
-                }
+                $rule['Target'] = $target;
+                $this->notify($rule, $rule['Body'], $value, false);
                 $results[] = IPS_GetName($target) . ' – angenommen';
             } catch (Throwable $e) {
                 $results[] = $target . ' – ' . $e->getMessage();
