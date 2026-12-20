@@ -1,0 +1,574 @@
+{
+    "elements": [
+        {
+            "type": "SelectInstance",
+            "name": "DefaultTarget",
+            "caption": "Standardziel (Kachel oder WebFront)",
+            "validModules": [
+                "{B5B875BB-9B76-45FD-4E67-2607E45B3AC4}",
+                "{3565B1F2-8F7B-4311-A4B6-1BF1D868F39E}"
+            ]
+        },
+        {
+            "type": "Label",
+            "caption": "Pro Meldung eine Zeile. Platzhalter: {name}, {wert}, {zeit}. Gleiche Uhrzeiten erlauben den ganzen Tag."
+        },
+        {
+            "type": "List",
+            "name": "Rules",
+            "caption": "Push-Regeln",
+            "add": true,
+            "delete": true,
+            "rowCount": 9,
+            "columns": [
+                {
+                    "name": "Enabled",
+                    "caption": "Aktiv",
+                    "add": false,
+                    "width": "65px",
+                    "visible": true,
+                    "edit": {
+                        "type": "CheckBox"
+                    }
+                },
+                {
+                    "name": "Source",
+                    "caption": "Variable",
+                    "add": 0,
+                    "width": "170px",
+                    "visible": true,
+                    "edit": {
+                        "type": "SelectVariable"
+                    }
+                },
+                {
+                    "name": "Priority",
+                    "caption": "Meldungsart",
+                    "add": "Info",
+                    "width": "120px",
+                    "visible": true,
+                    "edit": {
+                        "type": "Select",
+                        "options": [
+                            {
+                                "value": "Info",
+                                "caption": "Info"
+                            },
+                            {
+                                "value": "Warnung",
+                                "caption": "Warnung"
+                            },
+                            {
+                                "value": "Alarm",
+                                "caption": "Alarm"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "name": "Target",
+                    "caption": "Ziel-Visu (leer = Standard)",
+                    "add": 0,
+                    "width": "185px",
+                    "visible": true,
+                    "edit": {
+                        "type": "SelectInstance",
+                        "validModules": [
+                            "{B5B875BB-9B76-45FD-4E67-2607E45B3AC4}",
+                            "{3565B1F2-8F7B-4311-A4B6-1BF1D868F39E}"
+                        ]
+                    }
+                },
+                {
+                    "name": "Sound",
+                    "caption": "Ton",
+                    "add": "bell",
+                    "width": "120px",
+                    "visible": true,
+                    "edit": {
+                        "type": "Select",
+                        "options": [
+                            {
+                                "value": "alarm",
+                                "caption": "alarm"
+                            },
+                            {
+                                "value": "bell",
+                                "caption": "bell"
+                            },
+                            {
+                                "value": "boom",
+                                "caption": "boom"
+                            },
+                            {
+                                "value": "buzzer",
+                                "caption": "buzzer"
+                            },
+                            {
+                                "value": "connected",
+                                "caption": "connected"
+                            },
+                            {
+                                "value": "dark",
+                                "caption": "dark"
+                            },
+                            {
+                                "value": "digital",
+                                "caption": "digital"
+                            },
+                            {
+                                "value": "drums",
+                                "caption": "drums"
+                            },
+                            {
+                                "value": "duck",
+                                "caption": "duck"
+                            },
+                            {
+                                "value": "full",
+                                "caption": "full"
+                            },
+                            {
+                                "value": "happy",
+                                "caption": "happy"
+                            },
+                            {
+                                "value": "horn",
+                                "caption": "horn"
+                            },
+                            {
+                                "value": "inception",
+                                "caption": "inception"
+                            },
+                            {
+                                "value": "kazoo",
+                                "caption": "kazoo"
+                            },
+                            {
+                                "value": "roll",
+                                "caption": "roll"
+                            },
+                            {
+                                "value": "siren",
+                                "caption": "siren"
+                            },
+                            {
+                                "value": "space",
+                                "caption": "space"
+                            },
+                            {
+                                "value": "trickling",
+                                "caption": "trickling"
+                            },
+                            {
+                                "value": "turn",
+                                "caption": "turn"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "name": "Op",
+                    "caption": "Bedingung",
+                    "add": "Ein",
+                    "width": "110px",
+                    "visible": true,
+                    "edit": {
+                        "type": "Select",
+                        "options": [
+                            {
+                                "caption": "Ein",
+                                "value": "Ein"
+                            },
+                            {
+                                "caption": "Aus",
+                                "value": "Aus"
+                            },
+                            {
+                                "caption": "=",
+                                "value": "="
+                            },
+                            {
+                                "caption": "!=",
+                                "value": "!="
+                            },
+                            {
+                                "caption": ">",
+                                "value": ">"
+                            },
+                            {
+                                "caption": ">=",
+                                "value": ">="
+                            },
+                            {
+                                "caption": "<",
+                                "value": "<"
+                            },
+                            {
+                                "caption": "<=",
+                                "value": "<="
+                            }
+                        ]
+                    }
+                },
+                {
+                    "name": "Limit",
+                    "caption": "Vergleichswert",
+                    "add": "",
+                    "width": "105px",
+                    "visible": true,
+                    "edit": {
+                        "type": "ValidationTextBox"
+                    }
+                },
+                {
+                    "name": "Title",
+                    "caption": "Titel",
+                    "add": "Symcon",
+                    "width": "130px",
+                    "visible": true,
+                    "edit": {
+                        "type": "ValidationTextBox"
+                    }
+                },
+                {
+                    "name": "Body",
+                    "caption": "Nachricht",
+                    "add": "{name} meldet {wert}",
+                    "width": "240px",
+                    "visible": true,
+                    "edit": {
+                        "type": "ValidationTextBox"
+                    }
+                },
+                {
+                    "name": "Clear",
+                    "caption": "Entwarnung (optional)",
+                    "add": "",
+                    "width": "100px",
+                    "visible": false,
+                    "edit": {
+                        "type": "ValidationTextBox"
+                    }
+                },
+                {
+                    "name": "Delay",
+                    "caption": "Verzögerung (Min.)",
+                    "add": 0,
+                    "width": "135px",
+                    "visible": true,
+                    "edit": {
+                        "type": "NumberSpinner",
+                        "minimum": 0
+                    }
+                },
+                {
+                    "name": "Cooldown",
+                    "caption": "Sperrzeit (Min.)",
+                    "add": 0,
+                    "width": "135px",
+                    "visible": true,
+                    "edit": {
+                        "type": "NumberSpinner",
+                        "minimum": 0
+                    }
+                },
+                {
+                    "name": "Repeat",
+                    "caption": "Wiederholung (Min.)",
+                    "add": 0,
+                    "width": "100px",
+                    "visible": false,
+                    "edit": {
+                        "type": "NumberSpinner",
+                        "minimum": 0
+                    }
+                },
+                {
+                    "name": "From",
+                    "caption": "Von (HH:MM)",
+                    "add": "00:00",
+                    "width": "100px",
+                    "visible": false,
+                    "edit": {
+                        "type": "ValidationTextBox"
+                    }
+                },
+                {
+                    "name": "Until",
+                    "caption": "Bis (HH:MM)",
+                    "add": "00:00",
+                    "width": "100px",
+                    "visible": false,
+                    "edit": {
+                        "type": "ValidationTextBox"
+                    }
+                },
+                {
+                    "name": "Presence",
+                    "caption": "Anwesenheitsvariable (optional)",
+                    "add": 0,
+                    "width": "100px",
+                    "visible": false,
+                    "edit": {
+                        "type": "SelectVariable"
+                    }
+                },
+                {
+                    "name": "Away",
+                    "caption": "Nur bei Abwesenheit",
+                    "add": false,
+                    "width": "100px",
+                    "visible": false,
+                    "edit": {
+                        "type": "CheckBox"
+                    }
+                }
+            ],
+            "form": [
+                {
+                    "type": "CheckBox",
+                    "name": "Enabled",
+                    "caption": "Aktiv"
+                },
+                {
+                    "type": "SelectVariable",
+                    "name": "Source",
+                    "caption": "Variable"
+                },
+                {
+                    "type": "Select",
+                    "options": [
+                        {
+                            "value": "Info",
+                            "caption": "Info"
+                        },
+                        {
+                            "value": "Warnung",
+                            "caption": "Warnung"
+                        },
+                        {
+                            "value": "Alarm",
+                            "caption": "Alarm"
+                        }
+                    ],
+                    "name": "Priority",
+                    "caption": "Meldungsart"
+                },
+                {
+                    "type": "SelectInstance",
+                    "name": "Target",
+                    "caption": "Ziel-Visu (leer = Standard)",
+                    "validModules": [
+                        "{B5B875BB-9B76-45FD-4E67-2607E45B3AC4}",
+                        "{3565B1F2-8F7B-4311-A4B6-1BF1D868F39E}"
+                    ]
+                },
+                {
+                    "type": "Select",
+                    "options": [
+                        {
+                            "value": "alarm",
+                            "caption": "alarm"
+                        },
+                        {
+                            "value": "bell",
+                            "caption": "bell"
+                        },
+                        {
+                            "value": "boom",
+                            "caption": "boom"
+                        },
+                        {
+                            "value": "buzzer",
+                            "caption": "buzzer"
+                        },
+                        {
+                            "value": "connected",
+                            "caption": "connected"
+                        },
+                        {
+                            "value": "dark",
+                            "caption": "dark"
+                        },
+                        {
+                            "value": "digital",
+                            "caption": "digital"
+                        },
+                        {
+                            "value": "drums",
+                            "caption": "drums"
+                        },
+                        {
+                            "value": "duck",
+                            "caption": "duck"
+                        },
+                        {
+                            "value": "full",
+                            "caption": "full"
+                        },
+                        {
+                            "value": "happy",
+                            "caption": "happy"
+                        },
+                        {
+                            "value": "horn",
+                            "caption": "horn"
+                        },
+                        {
+                            "value": "inception",
+                            "caption": "inception"
+                        },
+                        {
+                            "value": "kazoo",
+                            "caption": "kazoo"
+                        },
+                        {
+                            "value": "roll",
+                            "caption": "roll"
+                        },
+                        {
+                            "value": "siren",
+                            "caption": "siren"
+                        },
+                        {
+                            "value": "space",
+                            "caption": "space"
+                        },
+                        {
+                            "value": "trickling",
+                            "caption": "trickling"
+                        },
+                        {
+                            "value": "turn",
+                            "caption": "turn"
+                        }
+                    ],
+                    "name": "Sound",
+                    "caption": "Ton"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Die Meldungsart steht im Titel. Ohne eigene Ziel-Visu gilt das Standardziel."
+                },
+                {
+                    "type": "Select",
+                    "options": [
+                        {
+                            "caption": "Ein",
+                            "value": "Ein"
+                        },
+                        {
+                            "caption": "Aus",
+                            "value": "Aus"
+                        },
+                        {
+                            "caption": "=",
+                            "value": "="
+                        },
+                        {
+                            "caption": "!=",
+                            "value": "!="
+                        },
+                        {
+                            "caption": ">",
+                            "value": ">"
+                        },
+                        {
+                            "caption": ">=",
+                            "value": ">="
+                        },
+                        {
+                            "caption": "<",
+                            "value": "<"
+                        },
+                        {
+                            "caption": "<=",
+                            "value": "<="
+                        }
+                    ],
+                    "name": "Op",
+                    "caption": "Bedingung"
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "Limit",
+                    "caption": "Vergleichswert"
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "Title",
+                    "caption": "Titel"
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "Body",
+                    "caption": "Nachricht"
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "Clear",
+                    "caption": "Entwarnung (optional)"
+                },
+                {
+                    "type": "ExpansionPanel",
+                    "caption": "Zeiten und Anwesenheit",
+                    "items": [
+                        {
+                            "type": "NumberSpinner",
+                            "minimum": 0,
+                            "name": "Delay",
+                            "caption": "Verzögerung (Min.)"
+                        },
+                        {
+                            "type": "NumberSpinner",
+                            "minimum": 0,
+                            "name": "Cooldown",
+                            "caption": "Sperrzeit (Min.)"
+                        },
+                        {
+                            "type": "NumberSpinner",
+                            "minimum": 0,
+                            "name": "Repeat",
+                            "caption": "Wiederholung (Min.)"
+                        },
+                        {
+                            "type": "ValidationTextBox",
+                            "name": "From",
+                            "caption": "Von (HH:MM)"
+                        },
+                        {
+                            "type": "ValidationTextBox",
+                            "name": "Until",
+                            "caption": "Bis (HH:MM)"
+                        },
+                        {
+                            "type": "SelectVariable",
+                            "name": "Presence",
+                            "caption": "Anwesenheitsvariable (optional)"
+                        },
+                        {
+                            "type": "CheckBox",
+                            "name": "Away",
+                            "caption": "Nur bei Abwesenheit"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "actions": [
+        {
+            "type": "Button",
+            "caption": "Gespeicherte Regeln prüfen (ohne Versand)",
+            "onClick": "echo PZST_CheckRules($id);"
+        }
+    ],
+    "status": [
+        {
+            "code": 201,
+            "icon": "error",
+            "caption": "Ungültige Regeln – bitte Regeln prüfen"
+        }
+    ]
+}

@@ -1,1 +1,41 @@
 # PushZentrale
+
+Mit einer Instanz verwaltest du alle Push-Regeln in IP-Symcon. Jede Zeile verbindet eine Variable mit einer Bedingung, einer Meldungsart, einem Ton und einer Ziel-Visualisierung. Das Modul registriert die Änderungen selbst. Eigene Ereignisse oder Ablaufpläne entfallen.
+
+## Installation
+
+1. Öffne in der Symcon-Verwaltungskonsole **Module Control** und füge die Bibliothek über `https://github.com/mb-stern/PushZentrale.git` hinzu. Bei einem privaten Repository benötigt der Symcon-Server Lesezugriff. Alternativ den entpackten Quellordner mit library.json als lokale Bibliothek verwenden.
+2. Lege eine Instanz **PushZentrale** an. Wähle eine Kachel- oder WebFront-Visualisierung als Standardziel. Für Push müssen die Endgeräte registriert und die Symcon-Subskription gültig sein.
+3. Füge unter **Push-Regeln** eine Zeile hinzu. Wähle Variable, Meldungsart, Ziel-Visu und Ton. Ohne eigenes Ziel gilt das Standardziel. Eine Visu erreicht alle ihr zugeordneten Geräte.
+4. Stelle die Bedingung ein und gib Titel und Nachricht ein. Lass die Regel zunächst deaktiviert, falls du noch keinen Versand möchtest. **Aktiv** einschalten und übernehmen startet die Überwachung. Bereits erfüllte Bedingungen können sofort eine Nachricht auslösen.
+5. **Gespeicherte Regeln prüfen** prüft aktive Zeilen ohne eigenen Versand. Bei Fehlern bleiben die übrigen gültigen Regeln aktiv.
+
+## Beispiele
+
+| Variable | Bedingung | Art | Ton | Nachricht | Verzögerung |
+|---|---|---|---|---|---|
+| Waschmaschine fertig | Ein | Info | bell | Die Wäsche ist fertig. | 0 Min. |
+| Fenster Bad offen | Ein | Warnung | digital | Bitte schliesse das Fenster. | 15 Min. |
+| Gefrierschrank | > −15 | Alarm | siren | Temperatur bei {wert} °C | 5 Min. |
+
+Für negative Werte das normale Minuszeichen eingeben, etwa `-15`. **Ein/Aus** gilt für boolesche Variablen. Zahlen lassen sich mit =, !=, <, <=, > und >= vergleichen. Für Text gelten = und != mit exakter Schreibweise.
+
+## Verhalten
+
+- **Info, Warnung und Alarm** stehen am Anfang des Titels. Die Stufe ändert keine Systemeinstellungen am Telefon. Der ausgewählte Ton wird an [Kachel](https://www.symcon.de/en/service/documentation/module-reference/visualizations/tile-visualization/visu-postnotificationex/) oder [WebFront](https://www.symcon.de/de/service/dokumentation/modulreferenz/visualisierungen/webfront-visualisierung/wfc-pushnotification/) übergeben. Die Wiedergabe hängt von App und Gerät ab.
+- **Platzhalter** in Titel und Nachricht sind `{name}` (Variablenname), `{wert}` (Rohwert bzw. Ein/Aus) und `{zeit}` (Uhrzeit). Der Titel einschliesslich Meldungsart wird auf 32 Zeichen und der Text auf 256 Zeichen begrenzt.
+- **Verzögerung** verlangt eine durchgehend erfüllte Bedingung. **Sperrzeit** legt den Mindestabstand zwischen zwei Meldungen fest. **Wiederholung** erinnert bei anhaltender Bedingung. Alle Zeiten in Minuten, 0 deaktiviert die jeweilige Funktion. Bei gleichzeitiger Sperrzeit und Wiederholung gilt der längere Abstand.
+- **Zeitfenster** in Serverzeit, Beginn inklusive, Ende exklusiv. Gleiche Zeiten erlauben den ganzen Tag. 22:00 bis 06:00 funktioniert über Mitternacht. Optional eine boolesche Anwesenheitsvariable auswählen. Mit „Nur bei Abwesenheit“ gilt deren Wert Aus.
+- **Entwarnung** wird nur nach erfolgreichem Versand und innerhalb der Freigaben gesendet. Feld leer lassen, um sie abzuschalten. Bei erneuter Freigabe wird eine noch bestehende Meldung nachgeholt, eine vergangene Entwarnung entfällt.
+- Änderungen werden direkt verarbeitet. Ein zusätzlicher 15-Sekunden-Timer prüft fällige Meldungen. Identische Regeln teilen sich einen Versandstatus. Bearbeitete Regeln starten neu. Versandfehler erscheinen im Symcon-Log.
+- Für einen ersten Praxistest eine ausgeschaltete Testvariable wählen, Bedingung Ein und Wiederholung 0 setzen. Die Regel aktivieren und speichern. Beim Einschalten sollte genau eine Meldung eintreffen. Beim Ausschalten folgt die optionale Entwarnung.
+
+## Entwicklung
+
+`php -n tests/test.php` prüft die Regellogik mit simulierten Symcon-Funktionen ohne Nachrichtenversand. Die Tests ersetzen keinen Praxistest in der Konsole und auf dem Endgerät.
+
+Während der Inbetriebnahme erhalten `main`, `beta` und `development` denselben Stand. Nach erfolgreichem Praxistest erfolgen weitere Änderungen nur auf `development`.
+
+## Lizenz
+
+[MIT](LICENSE) · Copyright (c) 2026 mb-stern

@@ -1,0 +1,13 @@
+{
+    "id": "{732321DB-EEB8-4D05-A50A-8EAC9881E595}",
+    "name": "PushZentrale",
+    "type": 3,
+    "vendor": "",
+    "aliases": [
+        "Push-Zentrale"
+    ],
+    "parentRequirements": [],
+    "childRequirements": [],
+    "implemented": [],
+    "prefix": "PZST"
+}

@@ -1,0 +1,12 @@
+{
+    "id": "{E29E5291-A733-459F-904B-44F34F193091}",
+    "name": "PushZentrale",
+    "author": "Stefan Künzli",
+    "url": "https://github.com/mb-stern/PushZentrale",
+    "compatibility": {
+        "version": "8.1"
+    },
+    "version": "1.0",
+    "build": 1,
+    "date": 0
+}
