@@ -157,3 +157,15 @@ $draft=$m->fields['Rules'];
 check(count($draft)===2 && $draft[0]['Body']==='Entwurf' && !$draft[1]['Enabled'] && $draft[1]['Limit']==='20','Deaktivierter Entwurf und Erhalt offener Änderungen');
 $m->Suggest(json_encode($draft),102);
 check(count($m->fields['Rules'])===2 && count($m->fields['Suggestions'])===7,'Keine doppelten Vorschläge');
+
+$form=json_decode(file_get_contents(__DIR__.'/../PushZentrale/form.json'),true,512,JSON_THROW_ON_ERROR);
+$names=array_column($form['elements'],'name');
+$panel=$form['elements'][3]['items'];
+check(in_array('Rules',$names,true) && $panel[2]['name']==='Suggestions','Regeln und Vorschläge im selben Formularbereich');
+$buttons=[$panel[1],...$panel[3]['items']];
+foreach ($buttons as $button) {
+    $code=$button['onClick'];
+    token_get_all('<?php '.$code,TOKEN_PARSE);
+    check(str_starts_with($code,'if (!isset($Rules)') && str_contains($code,'return;') &&
+        str_contains($code,'foreach ($Rules as $row)'),'Geschützter Zugriff – '.$button['caption']);
+}
