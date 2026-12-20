@@ -31,6 +31,7 @@ class InfoCenter extends IPSModuleStrict
         $this->RegisterPropertyString('VoiceURL', 'https://api-v3.voicemonkey.io/announce');
         $this->RegisterPropertyString('VoiceToken', '');
         $this->RegisterPropertyString('VoiceDevice', '');
+        $this->RegisterPropertyString('VoiceSpeakers', '[]');
         $this->RegisterPropertyString('Targets', '[]');
         $this->RegisterPropertyString('Rules', '[]');
         $this->RegisterAttributeString('SourceNames', '{}');
@@ -444,7 +445,7 @@ class InfoCenter extends IPSModuleStrict
                 $field['visible'] = $Display || $this->ReadPropertyString('LaMetricURL') !== '';
             }
             if ($field['name'] === 'ToVoiceMonkey') {
-                $field['visible'] = $Speech || $this->ReadPropertyString('VoiceDevice') !== '';
+                $field['visible'] = $Speech || $this->speakerIDs() !== [];
             }
             if ($field['name'] === 'CustomGroup') {
                 $field['visible'] = $Group === 'Eigene Gruppe';
@@ -1016,7 +1017,23 @@ class InfoCenter extends IPSModuleStrict
         };
     }
 
-    private function externalRequest(int $id, string $message): array
+    private function speakerIDs(): array
+    {
+        $rows = json_decode($this->ReadPropertyString('VoiceSpeakers'), true) ?: [];
+        if (!$rows) {
+            // Older installations used a single device field.
+            return array_values(array_unique(array_filter(array_map('trim', explode(',', $this->ReadPropertyString('VoiceDevice'))), 'strlen')));
+        }
+        $ids = [];
+        foreach ($rows as $row) {
+            if (!empty($row['Selected']) && trim($row['DeviceID'] ?? '') !== '') {
+                $ids[] = trim($row['DeviceID']);
+            }
+        }
+        return array_values(array_unique($ids));
+    }
+
+    private function externalRequest(int $id, string $message, bool $check = false): array
     {
         $voice = $id === self::SPEECH;
         $url = trim($this->ReadPropertyString($voice ? 'VoiceURL' : 'LaMetricURL'));
@@ -1029,10 +1046,20 @@ class InfoCenter extends IPSModuleStrict
         $headers = ['Content-Type: application/json', 'Accept: application/json'];
         if ($voice) {
             $token = trim($this->ReadPropertyString('VoiceToken'));
-            $device = trim($this->ReadPropertyString('VoiceDevice'));
-            if ($token === '' || $device === '') {
-                throw new RuntimeException('Voice Monkey benötigt Token und Lautsprecher-ID.');
+            if ($token === '' || preg_match('/[\r\n]/', $token)) {
+                throw new RuntimeException('Voice Monkey Token fehlt oder ist ungültig.');
             }
+            if ($check) {
+                if (!str_ends_with(rtrim($url, '/'), '/announce')) {
+                    throw new RuntimeException('Für die Prüfung muss die URL auf /announce enden.');
+                }
+                return [substr(rtrim($url, '/'), 0, -8) . 'devices', ['Accept: application/json', 'Authorization: Bearer ' . $token], []];
+            }
+            $ids = $this->speakerIDs();
+            if (!$ids || count($ids) > 10) {
+                throw new RuntimeException('Bitte 1 bis 10 Lautsprecher auswählen und übernehmen.');
+            }
+            $device = count($ids) === 1 ? $ids[0] : $ids;
             $payload = ['token'=>$token, 'device'=>$device, 'speech'=>$message];
         } else {
             $key = trim($this->ReadPropertyString('LaMetricKey'));
@@ -1044,6 +1071,9 @@ class InfoCenter extends IPSModuleStrict
                 $url .= '/api/v2/device/notifications';
             }
             $headers[] = 'Authorization: Basic ' . base64_encode('dev:' . $key);
+            if ($check) {
+                return [substr($url, 0, -strlen('/notifications')), $headers, []];
+            }
             $payload = ['model'=>['frames'=>[['text'=>$message]]]];
         }
         return [$url, $headers, $payload];
@@ -1055,10 +1085,14 @@ class InfoCenter extends IPSModuleStrict
             throw new RuntimeException('PHP cURL fehlt.');
         }
         $handle = curl_init($url);
+        if ($payload) {
+            curl_setopt_array($handle, [
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => json_encode($payload, JSON_THROW_ON_ERROR)
+            ]);
+        }
         curl_setopt_array($handle, [
             CURLOPT_HTTPHEADER => $headers,
-            CURLOPT_POST => true,
-            CURLOPT_POSTFIELDS => json_encode($payload, JSON_THROW_ON_ERROR),
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_CONNECTTIMEOUT_MS => 1500,
@@ -1067,11 +1101,71 @@ class InfoCenter extends IPSModuleStrict
         $response = curl_exec($handle);
         $status = curl_getinfo($handle, CURLINFO_HTTP_CODE);
         curl_close($handle);
+        if (in_array($status, [401,403], true)) {
+            throw new RuntimeException('Zugriff abgelehnt. Token, Schlüssel oder Berechtigung prüfen.');
+        }
         if ($response === false || $status < 200 || $status >= 300) {
             throw new RuntimeException($status ? 'HTTP-Fehler ' . $status : 'Verbindung fehlgeschlagen.');
         }
         $result = json_decode($response, true);
         return is_array($result) ? $result : [];
+    }
+
+    public function CheckOutput(bool $Voice): string
+    {
+        try {
+            $result = $this->sendJSON(...$this->externalRequest($Voice ? self::SPEECH : self::DISPLAY, '', true));
+            if (!$Voice) {
+                return !empty($result['serial_number']) || !empty($result['model'])
+                    ? 'LaMetric – Schlüssel OK. Gerät erreichbar.' : 'LaMetric – Gerät konnte nicht bestätigt werden.';
+            }
+            if (($result['success'] ?? false) !== true || !is_array($result['data'] ?? null)) {
+                return 'Voice Monkey – Token oder Gerätezugriff nicht bestätigt.';
+            }
+            $selected = $this->speakerIDs();
+            $rows = [];
+            foreach ($result['data'] as $device) {
+                $id = trim((string) ($device['id'] ?? ''));
+                if (($device['capability'] ?? '') !== 'speakers' || $id === '' || str_contains($id, ',')) {
+                    continue;
+                }
+                $rows[$id] = ['DeviceID'=>$id, 'Speaker'=>(string) ($device['name'] ?? $id),
+                    'Selected'=>in_array($id, $selected, true)];
+            }
+            $missing = count(array_diff($selected, array_column($rows, 'DeviceID')));
+            $this->UpdateFormField('VoiceSpeakers', 'values', json_encode(array_values($rows), JSON_THROW_ON_ERROR));
+            // Retire the legacy selection together with the newly loaded list on Apply.
+            $this->UpdateFormField('VoiceDevice', 'value', '');
+            return 'Voice Monkey – Token OK. ' . count($rows) . ' Lautsprecher gefunden.' .
+                ($missing ? ' Nicht mehr gefunden: ' . $missing . '. Auswahl prüfen und übernehmen.' : '');
+        } catch (Throwable $e) {
+            return 'Prüfung fehlgeschlagen – ' . $e->getMessage();
+        }
+    }
+
+    private function deliverExternal(int $id, string $message): string
+    {
+        $result = $this->sendJSON(...$this->externalRequest($id, $message));
+        if ($id === self::SPEECH && ($result['data'] ?? '') === 'PARTIAL') {
+            $ok = count(array_filter($result['devices'] ?? [], static fn($d) => ($d['ok'] ?? false) === true));
+            return 'Voice Monkey – nur ' . $ok . ' von ' . count($this->speakerIDs()) . ' Lautsprechern bestätigt.';
+        }
+        $ok = $id === self::SPEECH ? ($result['success'] ?? false) === true : isset($result['success']['id']);
+        if (!$ok) {
+            throw new RuntimeException('Ausgabe nicht bestätigt.');
+        }
+        return '';
+    }
+
+    public function TestOutput(bool $Voice): string
+    {
+        $id = $Voice ? self::SPEECH : self::DISPLAY;
+        try {
+            $partial = $this->deliverExternal($id, 'Hallo, dies ist eine Testnachricht vom InfoCenter.');
+            return $partial ?: $this->destinationName($id) . ' – Testnachricht angenommen.';
+        } catch (Throwable $e) {
+            return 'Test fehlgeschlagen – ' . $e->getMessage();
+        }
     }
 
     private function channel(int $id): string
@@ -1529,11 +1623,13 @@ class InfoCenter extends IPSModuleStrict
         $text = $this->shorten($text, 256);
         if ($r['Target'] < 0) {
             $message = preg_replace('/\s+/u', ' ', $prefix . ' – ' . $title . '. ' . $text);
-            $result = $this->sendJSON(...$this->externalRequest($r['Target'], $message));
-            $ok = $r['Target'] === self::SPEECH
-                ? ($result['success'] ?? false) === true : isset($result['success']['id']);
-            if (!$ok) {
-                throw new RuntimeException('Ausgabe nicht bestätigt.');
+            $partial = $this->deliverExternal($r['Target'], $message);
+            if ($partial !== '') {
+                if (!empty($r['Test'])) {
+                    throw new RuntimeException($partial);
+                }
+                // Retrying the whole group would repeat successful announcements.
+                $this->LogMessage($partial, KL_WARNING);
             }
         } else {
             $this->dispatch($r['Target'], $this->shorten($prefix . ' – ' . $title, 32), $text, $r['Sound']);

@@ -225,7 +225,7 @@ check(str_contains($m->TestRule('[]',$row),'auswählen') && count($out)===2,'Kei
 check(str_contains($m->TestRule('[2]','{}'),'Regel') && count($out)===2,'Kein Versand ohne Regel');
 $btn=$form['elements'][3];
 token_get_all('<?php '.$btn['onClick'], TOKEN_PARSE);
-check($btn['caption']==='Markierte Regel testen' && !empty($btn['confirm']) && str_contains($btn['onClick'],'PZST_TestRule(') && substr_count(json_encode($form),'PZST_Test')===1,'Genau ein Testbutton unter der Regeltabelle');
+check($btn['caption']==='Markierte Regel testen' && !empty($btn['confirm']) && str_contains($btn['onClick'],'PZST_TestRule(') && substr_count(json_encode($form),'PZST_TestRule')===1,'Genau ein Testbutton unter der Regeltabelle');
 
 $m=new InfoCenter();
 $m->Suggest('[]',118);
@@ -595,5 +595,40 @@ $result=$m->TestRule('[]',json_encode($row));
 check(!$m->requests && str_contains($result,'HTTPS') && str_contains($result,'Schlüssel'),'Fehlender Schlüssel und unsichere Sprach-URL blockiert');
 
 $links=[];
-array_walk_recursive($form['elements'][6],function($v,$k) use (&$links){if($k==='onClick') $links[]=$v;});
+array_walk_recursive($form['elements'][6],function($v,$k) use (&$links){if($k==='onClick' && str_starts_with($v,"echo 'https://")) $links[]=$v;});
 check($links===["echo 'https://developer.lametric.com/';","echo 'https://app.voicemonkey.io/';","echo 'https://voicemonkey.io/pricing';"],'Herstellerlinks ohne Zugangsdaten');
+
+class SpeakerTest extends OutputTest {
+    public array $reply=[];
+    protected function sendJSON(string $url,array $headers,array $payload): array {
+        $this->requests[]=[$url,$headers,$payload];
+        return $this->reply;
+    }
+}
+$m=new SpeakerTest();
+$m->settings=$settings;
+$m->reply=['success'=>true,'data'=>[
+    ['capability'=>'speakers','id'=>'kitchen','name'=>'Küche'],
+    ['capability'=>'routines','id'=>'routine','name'=>'Abend'],
+    ['capability'=>'speakers','id'=>'office','name'=>'Büro']]];
+check(str_contains($m->CheckOutput(true),'Token OK') && count($m->fields['VoiceSpeakers'])===2,'Lautsprecher laden ohne Routinen');
+check($m->requests[0][0]==='https://api-v3.voicemonkey.io/devices' && !$m->requests[0][2] && in_array('Authorization: Bearer test-secret',$m->requests[0][1]),'Stille Tokenprüfung über Geräteabfrage');
+$rows=$rowsOriginal=$m->fields['VoiceSpeakers'];
+check($rows[0]['Selected'] && !$rows[1]['Selected'],'Bisherigen Lautsprecher beibehalten');
+$rows[1]['Selected']=true;
+$m->settings['VoiceSpeakers']=json_encode([...$rows,$rows[0]]);
+$m->reply=['success'=>true,'data'=>'OK'];
+check(str_contains($m->TestOutput(true),'angenommen') && $m->requests[1][2]['device']===['kitchen','office'],'Eine Testansage für zwei eindeutige Geräte');
+$m->reply=['success'=>true,'data'=>'PARTIAL','devices'=>[['ok'=>true],['ok'=>false]]];
+check(str_contains($m->TestOutput(true),'1 von 2'),'Unvollständige Ansage melden');
+$m->reply=['success'=>false];
+check(!str_contains($m->CheckOutput(true),'Token OK') && $m->fields['VoiceSpeakers']===$rowsOriginal,'Ungültiger Token überschreibt keine Auswahl');
+$m->reply=['model'=>'LM 37X8'];
+check(str_contains($m->CheckOutput(false),'Schlüssel OK') && $m->requests[4][0]==='http://clock.local:8080/api/v2/device' && !$m->requests[4][2],'Stille LaMetric-Prüfung');
+$m->reply=['success'=>['id'=>'42']];
+check(str_contains($m->TestOutput(false),'angenommen') && isset($m->requests[5][2]['model']['frames']),'LaMetric Testanzeige');
+$rows[0]['Selected']=$rows[1]['Selected']=false;
+$m->settings['VoiceSpeakers']=json_encode($rows);
+check(str_contains($m->TestOutput(true),'auswählen') && count($m->requests)===6,'Abwahl aller Lautsprecher respektieren');
+$m->settings['VoiceSpeakers']=json_encode(array_map(fn($i)=>['DeviceID'=>'speaker'.$i,'Selected'=>true],range(1,11)));
+check(str_contains($m->TestOutput(true),'1 bis 10') && count($m->requests)===6,'Höchstens zehn Lautsprecher');

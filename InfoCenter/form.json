@@ -1205,6 +1205,10 @@
             "items": [
                 {
                     "type": "Label",
+                    "caption": "Zuerst Zugangsdaten übernehmen. Prüfung und Test verwenden die gespeicherten Einstellungen."
+                },
+                {
+                    "type": "Label",
                     "caption": "LaMetric TIME · Lokales Gerät, z. B. http://192.168.1.50:8080"
                 },
                 {
@@ -1216,6 +1220,22 @@
                     "type": "PasswordTextBox",
                     "name": "LaMetricKey",
                     "caption": "LaMetric API-Schlüssel"
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "Button",
+                            "caption": "Schlüssel prüfen",
+                            "onClick": "echo PZST_CheckOutput($id, false);"
+                        },
+                        {
+                            "type": "Button",
+                            "caption": "Testnachricht senden",
+                            "confirm": "Testnachricht auf dem gespeicherten LaMetric anzeigen?",
+                            "onClick": "echo PZST_TestOutput($id, false);"
+                        }
+                    ]
                 },
                 {
                     "type": "Button",
@@ -1240,7 +1260,54 @@
                 {
                     "type": "ValidationTextBox",
                     "name": "VoiceDevice",
-                    "caption": "Lautsprecher-ID (Device ID)"
+                    "visible": false,
+                    "caption": "Bisherige Geräte-ID"
+                },
+                {
+                    "type": "Button",
+                    "caption": "Token prüfen und Lautsprecher laden",
+                    "onClick": "echo PZST_CheckOutput($id, true);"
+                },
+                {
+                    "type": "List",
+                    "name": "VoiceSpeakers",
+                    "caption": "Lautsprecher auswählen · maximal 10",
+                    "rowCount": 5,
+                    "add": false,
+                    "delete": false,
+                    "columns": [
+                        {
+                            "name": "Selected",
+                            "caption": "Aktiv",
+                            "width": "85px",
+                            "add": false,
+                            "edit": {
+                                "type": "CheckBox"
+                            }
+                        },
+                        {
+                            "name": "Speaker",
+                            "caption": "Lautsprecher",
+                            "width": "auto",
+                            "add": ""
+                        },
+                        {
+                            "name": "DeviceID",
+                            "caption": "Geräte-ID",
+                            "width": "230px",
+                            "add": ""
+                        }
+                    ]
+                },
+                {
+                    "type": "Label",
+                    "caption": "Auswahl vor dem Test übernehmen. Pro Lautsprecher zählt eine Anfrage."
+                },
+                {
+                    "type": "Button",
+                    "caption": "Testansage senden",
+                    "confirm": "Testansage auf allen gespeicherten Lautsprechern abspielen?",
+                    "onClick": "echo PZST_TestOutput($id, true);"
                 },
                 {
                     "type": "RowLayout",
