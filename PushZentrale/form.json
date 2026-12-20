@@ -820,11 +820,12 @@
         },
         {
             "type": "ExpansionPanel",
-            "caption": "Batteriegrenzen",
+            "caption": "Batteriegrenzen (optional)",
+            "expanded": false,
             "items": [
                 {
                     "type": "Label",
-                    "caption": "Ladestand in Prozent (%)"
+                    "caption": "Warnung unter der Wechselgrenze, Alarm ab der Leergrenze."
                 },
                 {
                     "type": "RowLayout",
@@ -854,14 +855,14 @@
                 },
                 {
                     "type": "Label",
-                    "caption": "Spannung in Volt (V) – die passende Gruppe wird bei der Suche vorgeschlagen."
+                    "caption": "Spannung des gesamten Batteriesatzes"
                 },
                 {
                     "type": "RowLayout",
                     "items": [
                         {
                             "type": "Label",
-                            "caption": "1,5 V Alkali",
+                            "caption": "1 × 1,5 V Alkali",
                             "width": "225px"
                         },
                         {
@@ -875,58 +876,6 @@
                         {
                             "type": "NumberSpinner",
                             "name": "VoltV1p5Empty",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Leer bis einschliesslich",
-                            "width": "200px"
-                        }
-                    ]
-                },
-                {
-                    "type": "RowLayout",
-                    "items": [
-                        {
-                            "type": "Label",
-                            "caption": "1,5 V Lithium",
-                            "width": "225px"
-                        },
-                        {
-                            "type": "NumberSpinner",
-                            "name": "VoltAAliLow",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Wechsel unter",
-                            "width": "165px"
-                        },
-                        {
-                            "type": "NumberSpinner",
-                            "name": "VoltAAliEmpty",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Leer bis einschliesslich",
-                            "width": "200px"
-                        }
-                    ]
-                },
-                {
-                    "type": "RowLayout",
-                    "items": [
-                        {
-                            "type": "Label",
-                            "caption": "1,55 V",
-                            "width": "225px"
-                        },
-                        {
-                            "type": "NumberSpinner",
-                            "name": "VoltV1p55Low",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Wechsel unter",
-                            "width": "165px"
-                        },
-                        {
-                            "type": "NumberSpinner",
-                            "name": "VoltV1p55Empty",
                             "digits": 3,
                             "minimum": 0,
                             "caption": "Leer bis einschliesslich",
@@ -961,158 +910,217 @@
                     ]
                 },
                 {
-                    "type": "RowLayout",
+                    "type": "ExpansionPanel",
+                    "caption": "Weitere Batterietypen",
+                    "expanded": false,
                     "items": [
                         {
-                            "type": "Label",
-                            "caption": "3 V (geschätzt)",
-                            "width": "225px"
+                            "type": "RowLayout",
+                            "items": [
+                                {
+                                    "type": "Label",
+                                    "caption": "3 V (geschätzt)",
+                                    "width": "225px"
+                                },
+                                {
+                                    "type": "NumberSpinner",
+                                    "name": "VoltV3Low",
+                                    "digits": 3,
+                                    "minimum": 0,
+                                    "caption": "Wechsel unter",
+                                    "width": "165px"
+                                },
+                                {
+                                    "type": "NumberSpinner",
+                                    "name": "VoltV3Empty",
+                                    "digits": 3,
+                                    "minimum": 0,
+                                    "caption": "Leer bis einschliesslich",
+                                    "width": "200px"
+                                }
+                            ]
                         },
                         {
-                            "type": "NumberSpinner",
-                            "name": "VoltV3Low",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Wechsel unter",
-                            "width": "165px"
+                            "type": "RowLayout",
+                            "items": [
+                                {
+                                    "type": "Label",
+                                    "caption": "3 V Lithium (CR)",
+                                    "width": "225px"
+                                },
+                                {
+                                    "type": "NumberSpinner",
+                                    "name": "VoltCoinLow",
+                                    "digits": 3,
+                                    "minimum": 0,
+                                    "caption": "Wechsel unter",
+                                    "width": "165px"
+                                },
+                                {
+                                    "type": "NumberSpinner",
+                                    "name": "VoltCoinEmpty",
+                                    "digits": 3,
+                                    "minimum": 0,
+                                    "caption": "Leer bis einschliesslich",
+                                    "width": "200px"
+                                }
+                            ]
                         },
                         {
-                            "type": "NumberSpinner",
-                            "name": "VoltV3Empty",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Leer bis einschliesslich",
-                            "width": "200px"
-                        }
-                    ]
-                },
-                {
-                    "type": "RowLayout",
-                    "items": [
-                        {
-                            "type": "Label",
-                            "caption": "3 V Lithium (CR)",
-                            "width": "225px"
+                            "type": "RowLayout",
+                            "items": [
+                                {
+                                    "type": "Label",
+                                    "caption": "1,5 V Lithium",
+                                    "width": "225px"
+                                },
+                                {
+                                    "type": "NumberSpinner",
+                                    "name": "VoltAAliLow",
+                                    "digits": 3,
+                                    "minimum": 0,
+                                    "caption": "Wechsel unter",
+                                    "width": "165px"
+                                },
+                                {
+                                    "type": "NumberSpinner",
+                                    "name": "VoltAAliEmpty",
+                                    "digits": 3,
+                                    "minimum": 0,
+                                    "caption": "Leer bis einschliesslich",
+                                    "width": "200px"
+                                }
+                            ]
                         },
                         {
-                            "type": "NumberSpinner",
-                            "name": "VoltCoinLow",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Wechsel unter",
-                            "width": "165px"
+                            "type": "RowLayout",
+                            "items": [
+                                {
+                                    "type": "Label",
+                                    "caption": "1,55 V",
+                                    "width": "225px"
+                                },
+                                {
+                                    "type": "NumberSpinner",
+                                    "name": "VoltV1p55Low",
+                                    "digits": 3,
+                                    "minimum": 0,
+                                    "caption": "Wechsel unter",
+                                    "width": "165px"
+                                },
+                                {
+                                    "type": "NumberSpinner",
+                                    "name": "VoltV1p55Empty",
+                                    "digits": 3,
+                                    "minimum": 0,
+                                    "caption": "Leer bis einschliesslich",
+                                    "width": "200px"
+                                }
+                            ]
                         },
                         {
-                            "type": "NumberSpinner",
-                            "name": "VoltCoinEmpty",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Leer bis einschliesslich",
-                            "width": "200px"
-                        }
-                    ]
-                },
-                {
-                    "type": "RowLayout",
-                    "items": [
-                        {
-                            "type": "Label",
-                            "caption": "4,5 V",
-                            "width": "225px"
+                            "type": "RowLayout",
+                            "items": [
+                                {
+                                    "type": "Label",
+                                    "caption": "4,5 V",
+                                    "width": "225px"
+                                },
+                                {
+                                    "type": "NumberSpinner",
+                                    "name": "VoltV4p5Low",
+                                    "digits": 3,
+                                    "minimum": 0,
+                                    "caption": "Wechsel unter",
+                                    "width": "165px"
+                                },
+                                {
+                                    "type": "NumberSpinner",
+                                    "name": "VoltV4p5Empty",
+                                    "digits": 3,
+                                    "minimum": 0,
+                                    "caption": "Leer bis einschliesslich",
+                                    "width": "200px"
+                                }
+                            ]
                         },
                         {
-                            "type": "NumberSpinner",
-                            "name": "VoltV4p5Low",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Wechsel unter",
-                            "width": "165px"
+                            "type": "RowLayout",
+                            "items": [
+                                {
+                                    "type": "Label",
+                                    "caption": "6 V",
+                                    "width": "225px"
+                                },
+                                {
+                                    "type": "NumberSpinner",
+                                    "name": "VoltV6Low",
+                                    "digits": 3,
+                                    "minimum": 0,
+                                    "caption": "Wechsel unter",
+                                    "width": "165px"
+                                },
+                                {
+                                    "type": "NumberSpinner",
+                                    "name": "VoltV6Empty",
+                                    "digits": 3,
+                                    "minimum": 0,
+                                    "caption": "Leer bis einschliesslich",
+                                    "width": "200px"
+                                }
+                            ]
                         },
                         {
-                            "type": "NumberSpinner",
-                            "name": "VoltV4p5Empty",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Leer bis einschliesslich",
-                            "width": "200px"
-                        }
-                    ]
-                },
-                {
-                    "type": "RowLayout",
-                    "items": [
-                        {
-                            "type": "Label",
-                            "caption": "6 V",
-                            "width": "225px"
+                            "type": "RowLayout",
+                            "items": [
+                                {
+                                    "type": "Label",
+                                    "caption": "9 V",
+                                    "width": "225px"
+                                },
+                                {
+                                    "type": "NumberSpinner",
+                                    "name": "VoltV9Low",
+                                    "digits": 3,
+                                    "minimum": 0,
+                                    "caption": "Wechsel unter",
+                                    "width": "165px"
+                                },
+                                {
+                                    "type": "NumberSpinner",
+                                    "name": "VoltV9Empty",
+                                    "digits": 3,
+                                    "minimum": 0,
+                                    "caption": "Leer bis einschliesslich",
+                                    "width": "200px"
+                                }
+                            ]
                         },
                         {
-                            "type": "NumberSpinner",
-                            "name": "VoltV6Low",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Wechsel unter",
-                            "width": "165px"
-                        },
-                        {
-                            "type": "NumberSpinner",
-                            "name": "VoltV6Empty",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Leer bis einschliesslich",
-                            "width": "200px"
-                        }
-                    ]
-                },
-                {
-                    "type": "RowLayout",
-                    "items": [
-                        {
-                            "type": "Label",
-                            "caption": "9 V",
-                            "width": "225px"
-                        },
-                        {
-                            "type": "NumberSpinner",
-                            "name": "VoltV9Low",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Wechsel unter",
-                            "width": "165px"
-                        },
-                        {
-                            "type": "NumberSpinner",
-                            "name": "VoltV9Empty",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Leer bis einschliesslich",
-                            "width": "200px"
-                        }
-                    ]
-                },
-                {
-                    "type": "RowLayout",
-                    "items": [
-                        {
-                            "type": "Label",
-                            "caption": "12 V",
-                            "width": "225px"
-                        },
-                        {
-                            "type": "NumberSpinner",
-                            "name": "VoltV12Low",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Wechsel unter",
-                            "width": "165px"
-                        },
-                        {
-                            "type": "NumberSpinner",
-                            "name": "VoltV12Empty",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Leer bis einschliesslich",
-                            "width": "200px"
+                            "type": "RowLayout",
+                            "items": [
+                                {
+                                    "type": "Label",
+                                    "caption": "12 V",
+                                    "width": "225px"
+                                },
+                                {
+                                    "type": "NumberSpinner",
+                                    "name": "VoltV12Low",
+                                    "digits": 3,
+                                    "minimum": 0,
+                                    "caption": "Wechsel unter",
+                                    "width": "165px"
+                                },
+                                {
+                                    "type": "NumberSpinner",
+                                    "name": "VoltV12Empty",
+                                    "digits": 3,
+                                    "minimum": 0,
+                                    "caption": "Leer bis einschliesslich",
+                                    "width": "200px"
+                                }
+                            ]
                         }
                     ]
                 }

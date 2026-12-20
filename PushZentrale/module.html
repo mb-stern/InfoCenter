@@ -7,56 +7,36 @@
 *{box-sizing:border-box}
 body{margin:0;padding:0;background:transparent;color:var(--content-color,inherit);font-size:var(--font-size,1em);line-height:1.4}
 main{height:100vh;display:flex;flex-direction:column;padding:var(--margin-top,.75em) var(--margin-side,.85em) var(--margin-bottom,.75em);container-type:inline-size}
-header,.meta,.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-header{justify-content:space-between;padding-bottom:10px}
-h1{font-size:1.1em;margin:0;font-weight:700}
-button{cursor:pointer;color:inherit;font:inherit;font-size:.87em;border:1px solid color-mix(in srgb,currentColor 26%,transparent);background:transparent;border-radius:9px;min-height:36px;padding:6px 11px}
-button:hover,button:focus-visible{background:color-mix(in srgb,currentColor 10%,transparent)}
-button:disabled{opacity:.5;cursor:default}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:6px;min-height:40px}
+button:focus-visible{outline:2px solid var(--accent-color,currentColor);outline-offset:-2px}
 #list{overflow:auto;min-height:0;flex:1;scrollbar-width:thin}
-article{display:flex;align-items:center;gap:8px;border-top:1px solid color-mix(in srgb,currentColor 17%,transparent);padding:12px 0}
+article,.group,.actions,footer,.meta{display:flex;align-items:center;gap:.55em}
+.group,article,footer{border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent);padding:.65em 0}
+.group{width:100%;text-align:left;min-height:44px}
+.group:after{content:"›";opacity:.65;font-size:1.3em}
+.group[aria-expanded=true]:after{transform:rotate(90deg)}
 .content{flex:1;min-width:0;overflow-wrap:anywhere}
-.meta{font-size:.79em;opacity:.92;gap:6px}
-.kind{font-weight:700;display:inline-flex;align-items:center;gap:5px}
-.kind:before{content:"";width:9px;height:9px;background:var(--accent-color,currentColor);border-radius:50%}
-.Warnung:before{background:currentColor;border-radius:1px;transform:rotate(45deg)}
-.Alarm:before{background:var(--error-color,currentColor)}
-#yes{background:var(--accent-color,transparent);color:var(--on-accent-color,inherit)}
-.done:before{color:var(--accent-color,currentColor)}
-time{opacity:.78}
-h2{font-size:1em;margin:4px 0 2px}p{margin:0}
-.done{display:flex;align-items:center;gap:5px;min-height:42px}
-.done:before{content:"✓";font-weight:bold;font-size:1.25em}
-#empty{height:100%;display:grid;place-content:center;text-align:center;opacity:.8}
-#empty:before{content:"✓";color:var(--accent-color,currentColor);font-size:2em}
-#confirm{border-top:1px solid currentColor;padding:8px 0}
-.actions{margin-top:6px}
-[hidden]{display:none!important}
-@container(max-width:340px){.done span{display:none}.done{min-width:42px;justify-content:center}article{gap:4px}header{gap:6px}}
-select{min-width:0;max-width:100%;flex:1;color:inherit;background:transparent;font:inherit;font-weight:700;border:0;padding:.45em .15em;cursor:pointer;text-overflow:ellipsis}
-option{color:var(--content-color,CanvasText);background:var(--card-color,Canvas)}
-#summary{font-size:.85em;opacity:.8;padding-bottom:.45em}
-article p{white-space:pre-line}
-.reading{white-space:normal}
-@container(max-width:310px){select{flex-basis:100%}header{gap:2px}header button{margin-left:auto}}
-#alarm{color:var(--error-color,currentColor)}
-.reading{font-weight:700;max-width:40%;overflow-wrap:anywhere}
-.overview{display:grid;gap:.25em;padding:.45em 0}
-.overview button{display:flex;align-items:center;gap:.6em;text-align:left;border:none;min-height:2.75em;padding:.45em .3em}
-.overview button::before{content:'›';color:var(--accent-color,currentColor);font-weight:700}
-.overview .clear::before{content:'✓'}
-.overview .attention::before{content:'!';color:var(--error-color,currentColor)}
-.overview button::after{content:'›';margin-left:auto;opacity:.6}
-.overview .neutral::before{content:'–'}
-.issue{color:var(--error-color,currentColor);overflow-wrap:anywhere}
-.overview button{overflow-wrap:anywhere}
-</style>
-</head>
+.meta,time,footer,.actions,#status{font-size:.92em}
+.meta{flex-wrap:wrap}
+time,footer span{opacity:.72}
+.kind,.heading,h2,p{font:inherit;margin:0}
+.kind:before{content:"●";margin-right:.45em;color:var(--accent-color,currentColor)}
+.Warnung:before{color:var(--warning-color,#e0a12e)}
+.Alarm:before,.issue{color:var(--error-color,currentColor)}
+.clear{color:var(--accent-color,currentColor)}
+p{white-space:pre-line;overflow-wrap:anywhere}
+h2{margin:.15em 0}
+.done{border:1px solid color-mix(in srgb,currentColor 25%,transparent);border-radius:50%;width:38px;min-height:38px;font-size:1.2em}
+footer,.actions{justify-content:space-between;border:0;flex-wrap:wrap}
+[hidden],#status:empty{display:none}
+#confirm{padding:.5em 0}
+.details{padding-left:.8em}
+</style></head>
 <body>
 <main>
-<header><select id="tabs" aria-label="Aufgaben und Gruppen" hidden></select><h1 aria-live="polite" id="count">Aufgaben</h1><button id="all">Alle erledigen</button><button id="alarm" hidden>Alarm senden</button></header><div id="summary" role="status" hidden></div>
-<section id="confirm" hidden><strong id="question"></strong><div class="actions"><button id="cancel">Abbrechen</button><button id="yes">Erledigen</button></div></section>
-<section id="list" aria-label="Offene Aufgaben"></section>
+<section id="confirm" hidden><div id="question"></div><div class="actions"><button id="cancel">Abbrechen</button><button id="yes">Erledigen</button></div></section>
+<section id="list" aria-label="Gruppen und Meldungen"></section>
+<footer id="footer" hidden><span id="count"></span><button id="all">Alle erledigen</button></footer>
 <p id="status" role="status"></p>
 </main>
 <script>
@@ -69,117 +49,62 @@ function node(tag,text,cls){
     if(cls)n.className=cls;
     return n;
 }
-function sensorLabel(item,group){
-    if(item.device)return item.device;
-    const path=item.source.split(/\\+/);
-    const title=path.pop()||'';
-    const parent=path.pop()||'';
-    const generic=/^(state|status|zustand|kontakt|wasser|alarm|waterlevel_detected|moisture_detected)$/i.test(title);
-    let name=generic&&parent?parent:title;
-    if(/^(Fenster|Tür|Kontakt|Sensor)$/i.test(name) && parent && parent!==name)name+=' '+parent;
-    if(group==='Fenster'){
-        name=name.replace(/^Fensterschalter\s*/i,'Fenster ');
-        if(!/fenster/i.test(name))name='Fenster '+name;
-    }else if(group==='Türen' && !/tür|tuer/i.test(name))name='Tür '+name;
-    const value=/^(offen|geöffnet|open|opened)$/i.test(item.value)?'offen':item.value;
-    return name+(value==='offen'?' offen':' · '+value);
+function taskRow(task){
+    const row=node('article'), content=node('div',undefined,'content'), meta=node('div',undefined,'meta');
+    const date=new Date(task.time*1000);
+    const stamp=node('time',date.toLocaleString('de-CH',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}));
+    meta.append(node('span',task.priority,'kind '+task.priority),stamp);
+    if(task.resolved)meta.append(node('span','Entwarnt'));
+    content.append(meta,node('h2',task.title),node('p',task.text));
+    const btn=node('button','✓','done');
+    btn.title='Erledigt';
+    btn.setAttribute('aria-label',task.text+' – erledigen');
+    btn.onclick=()=>submitTasks([task.id]);
+    row.append(content,btn);
+    return row;
 }
 function render(){
-    const current=groups.find(g=>g.name===active);
-    if(!current)active='';
-    const tabs=byId('tabs');
-    tabs.hidden=!groups.length;
-    tabs.replaceChildren();
-    byId('count').hidden=groups.length>0;
-    byId('summary').hidden=!current || !current.items.length || !current.invalid;
-    byId('summary').textContent=current?.summary||'';
-    if(groups.length){
-        for(const group of [{name:'',items},...groups]){
-            const option=node('option',(group.name||'Aufgaben')+' ('+group.items.length+')'+(group.invalid?' !':''));
-            option.value=group.name;
-            option.selected=active===group.name;
-            tabs.append(option);
-        }
-    }
-    tabs.onchange=()=>{
-        active=tabs.value;
-        byId('confirm').hidden=true;
-        byId('status').textContent='';
-        byId('list').scrollTop=0;
-        render();
-    };
-    byId('alarm').hidden=!current || !current.items.length || !byId('confirm').hidden;
-    if(current){
-        byId('all').hidden=true;
-        byId('count').textContent=current.items.length+' aktiv'+(current.invalid?' · '+current.invalid+' nicht verfügbar':'');
-        const area=byId('list');
-        area.replaceChildren();
-        for(const issue of current.issues||[]){
-            area.append(node('article',issue,'issue'));
-        }
-        if(!current.items.length && !current.issues?.length){
-            const empty=node('div',current.summary||'Keine aktiven Melder');
-            if(!current.invalid && /^(Alle |Keine Feuchtigkeit)/.test(current.summary))empty.id='empty';
-            area.append(empty);
-        }
-        for(const item of current.items){
-            const row=node('article'), info=node('div',undefined,'content');
-            const parts=item.source.split(/\\+/);
-            const title=parts.pop();
-            const parent=parts.pop()||'';
-            const generic=/^(state|status|zustand|kontakt|wasser|alarm)$/i.test(title);
-            const label=generic&&parent?parent:title;
-            const room=parts.pop()||(!generic?parent:'');
-            info.append(node('h2',item.device||label));
-            if(!item.device && room && room!==label)info.append(node('div',room,'meta'));
-            row.title=item.source;
-            row.append(info,node('span',item.value,'reading kind '+item.priority));
-            area.append(row);
-        }
-        return;
-    }
-    byId('count').textContent=items.length===1?'1 offene Aufgabe':items.length+' offene Aufgaben';
-    byId('all').hidden=!items.length || !byId('confirm').hidden;
-    const list=byId('list');
-    const pos=list.scrollTop;
+    const list=byId('list'), pos=list.scrollTop, shown=new Set();
     list.replaceChildren();
-    if(groups.length){
-        const overview=node('div',undefined,'overview');
-        for(const group of groups){
-            const labels=group.items.map(item=>[sensorLabel(item,group.name),item.priority==='Alarm'?'attention':'active']);
-            for(const issue of group.issues||[])labels.push([issue,'attention']);
-            if(!labels.length || group.invalid>(group.issues||[]).length){
-                const label=group.summary||group.name;
-                labels.push([label,group.invalid?'attention':/^(Alle |Keine Feuchtigkeit)/.test(label)?'clear':'neutral']);
-            }
-            for(const [label,state] of labels){
-                const button=node('button',label,state);
-                button.onclick=()=>{tabs.value=group.name;tabs.onchange();};
-                overview.append(button);
+    for(const group of groups){
+        const open=active===group.name;
+        const btn=node('button',undefined,'group');
+        btn.setAttribute('aria-expanded',String(open));
+        const ok=!group.invalid && /^(Alle |Keine Feuchtigkeit)/.test(group.summary);
+        const mark=group.invalid?'!':ok?'✓':group.items.length?'●':'–';
+        btn.append(node('span',mark,group.invalid?'issue':ok?'clear':''),node('span',group.summary||group.name,'content'));
+        btn.onclick=()=>{active=open?'':group.name;byId('confirm').hidden=true;render();};
+        list.append(btn);
+        if(!open)continue;
+        const details=node('div',undefined,'details');
+        for(const issue of group.issues||[])details.append(node('article',issue,'issue'));
+        if(!group.items.length&&!group.issues?.length)details.append(node('article',group.total+' überwacht · Keine aktiven Meldungen'));
+        for(const item of group.items){
+            const task=items.find(t=>t.id===item.taskId);
+            if(task){
+                shown.add(task.id);
+                const view=taskRow(task);
+                const live=node('div','Aktuell · '+item.value,'meta');
+                if(!task.text.includes(item.value))view.firstChild.append(live);
+                details.append(view);
+            }else{
+                const row=node('article');
+                row.append(node('span',item.device||item.source,'content'),node('span',item.value));
+                details.append(row);
             }
         }
-        list.append(overview);
+        if(group.items.length){
+            const alarm=node('button','Gruppenalarm senden');
+            alarm.onclick=askAlarm;
+            details.append(alarm);
+        }
+        list.append(details);
     }
-    if(!items.length && !groups.length){
-        const empty=node('div','Alles erledigt');
-        empty.id='empty';
-        list.append(empty);
-    }
-    for(const task of items){
-        const row=node('article'), content=node('div',undefined,'content'), meta=node('div',undefined,'meta');
-        const date=new Date(task.time*1000);
-        const stamp=node('time',date.toLocaleString('de-CH',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}));
-        stamp.dateTime=date.toISOString();
-        meta.append(node('span',task.priority,'kind '+task.priority),stamp);
-        if(task.resolved)meta.append(node('span','· Entwarnt'));
-        content.append(meta,node('h2',task.title===task.source?task.title:[task.title,task.source].filter(Boolean).join(' · ')),node('p',task.text));
-        const btn=node('button',undefined,'done');
-        btn.append(node('span','Erledigt'));
-        btn.setAttribute('aria-label',task.text+' – erledigen');
-        btn.onclick=()=>submitTasks([task.id]);
-        row.append(content,btn);
-        list.append(row);
-    }
+    for(const task of items)if(!shown.has(task.id))list.append(taskRow(task));
+    if(!items.length&&!groups.length)list.append(node('div','Keine offenen Meldungen'));
+    byId('footer').hidden=!items.length||!byId('confirm').hidden;
+    byId('all').hidden=items.length<2;
+    byId('count').textContent=items.length===1?'1 offene Meldung':items.length+' offene Meldungen';
     list.scrollTop=pos;
 }
 function submitTasks(ids){
@@ -189,20 +114,20 @@ function submitTasks(ids){
     timer=setTimeout(()=>{byId('status').textContent='Keine Bestätigung. Bitte erneut versuchen.';},8000);
     requestAction('CompleteTasks',JSON.stringify(ids));
 }
-byId('alarm').onclick=()=>{
+function askAlarm(){
     alarmGroup=active;
     byId('question').textContent='Alarm für die aktuell aktiven Melder in „'+active+'“ an alle Ziel-Visus senden?';
     byId('yes').textContent='Alarm senden';
     byId('confirm').hidden=false;
-    byId('alarm').hidden=true;
+    byId('footer').hidden=true;
 };
 byId('all').onclick=()=>{
     alarmGroup='';
     byId('yes').textContent='Erledigen';
     selected=items.map(t=>t.id);
-    byId('question').textContent=selected.length===1?'Diese Aufgabe erledigen?':'Alle '+selected.length+' Aufgaben erledigen?';
+    byId('question').textContent=selected.length===1?'Diese Aufgabe erledigen?':'Alle '+selected.length+' Meldungen erledigen?';
     byId('confirm').hidden=false;
-    byId('all').hidden=true;
+    byId('footer').hidden=true;
 };
 byId('cancel').onclick=()=>{byId('confirm').hidden=true;render();};
 byId('yes').onclick=()=>{
@@ -221,7 +146,7 @@ function handleMessage(data){
     byId('status').textContent='';
     items=Array.isArray(next)?next:next.tasks;
     if(next.feedback)byId('status').textContent=next.feedback;
-    if(active?!groups.some(g=>g.name===active&&g.items.length):!items.length)byId('confirm').hidden=true;
+    if(alarmGroup?!groups.some(g=>g.name===alarmGroup&&g.items.length):!items.length)byId('confirm').hidden=true;
     render();
 }
 handleMessage(initial);

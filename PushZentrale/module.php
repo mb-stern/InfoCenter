@@ -175,7 +175,10 @@ class PushZentrale extends IPSModuleStrict
                     continue;
                 }
                 [, , $device, $reading] = $this->message($rule, $value, $rule['Body']);
+                $identity = $rule;
+                unset($identity['Target']);
                 $groups[$name]['items'][$id] = [
+                    'key'=>$this->keyFor($identity),
                     'source'=>IPS_GetLocation($id), 'device'=>$device, 'value'=>$reading,
                     'priority'=>$condition[1] ? 'Alarm' : $rule['Priority']
                 ];
@@ -220,6 +223,17 @@ class PushZentrale extends IPSModuleStrict
 
     private function tileData(array $tasks, array $groups): array
     {
+        foreach ($groups as &$group) {
+            foreach ($group['items'] as &$item) {
+                $task = $tasks[$item['key']] ?? [];
+                if (!empty($task['active']) && isset($task['item'])) {
+                    $item['taskId'] = $task['item']['id'];
+                }
+                unset($item['key']);
+            }
+            unset($item);
+        }
+        unset($group);
         $list = $this->taskList($tasks);
         return $groups ? ['tasks'=>$list, 'groups'=>$groups] : $list;
     }
@@ -322,6 +336,15 @@ class PushZentrale extends IPSModuleStrict
     {
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true);
         $form['elements'][2]['form'] = 'return json_decode(PZST_RuleForm($id, (int) ($Rules["Source"] ?? 0), (string) ($Rules["Op"] ?? "Ein"), (string) ($Rules["BatteryMode"] ?? "Manuell"), (string) ($Rules["Limit"] ?? ""), (string) ($Rules["GroupName"] ?? ""), (bool) ($Rules["AutoPush"] ?? true)), true);';
+        $estimated = [];
+        foreach (json_decode($this->ReadPropertyString('Rules'), true) ?: [] as $row) {
+            if (($row['BatteryMode'] ?? '') === 'Volt' && ($row['CellType'] ?? '') === 'V3') {
+                $estimated[(int) $row['Source']] = true;
+            }
+        }
+        if ($estimated) {
+            $form['elements'][5]['items'][5]['caption'] .= ' · 3 V (geschätzt) bei ' . count($estimated) . (count($estimated) === 1 ? ' Variable' : ' Variablen');
+        }
         return json_encode($form);
     }
 
@@ -1231,6 +1254,9 @@ class PushZentrale extends IPSModuleStrict
             $parts[] = $parent;
         }
         $device = preg_replace('/^Fensterschalter\s+/iu', 'Fenster ', $device);
+        if (preg_match('/:\d+$/', $device) && preg_match('/homematic/i', implode(' ', $parts))) {
+            return preg_replace('/:\d+$/', '', $device);
+        }
         $place = array_reverse(array_slice($parts, -2));
         foreach ($place as $part) {
             if (!str_contains($device, $part)) {

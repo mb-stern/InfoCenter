@@ -265,7 +265,7 @@ $m->Suggest('[]',0);
 check(!in_array(118,array_column($m->fields['Suggestions'],'ID')),'Akku nicht als Voltregel vorschlagen');
 
 $limits=$form['elements'][5]['items'];
-check($limits[1]['items'][1]['name']==='LowPercent' && $limits[3]['items'][1]['name']==='VoltV1p5Low' && !in_array('ExpansionPanel',array_column($limits,'type')),'Prozent und Volt direkt untereinander');
+check($limits[1]['items'][1]['name']==='LowPercent' && $limits[3]['items'][1]['name']==='VoltV1p5Low' && $limits[4]['items'][1]['name']==='VoltPairLow' && !$limits[5]['expanded'] && count($limits[5]['items'])===8,'Prozent und Volt direkt untereinander');
 check(!preg_match('/kritisch|Critical|wichtige Geräte/i',json_encode($form, JSON_UNESCAPED_UNICODE)),'Keine Sondergrenzen im Formular');
 
 $samples[201]=['VariableType'=>1,'VariableCustomProfile'=>'Program'];
@@ -471,6 +471,7 @@ $values[600]=10;
 $m->Tick();
 $task=array_values(array_filter($m->tile['tasks'],fn($t)=>$t['title']==='Batterie wechseln'))[0];
 check($out[1][1]==='Warnung – Batterie wechseln' && $out[1][2]===$task['text'] && str_contains($task['text'],'10 %'),'Push und Aufgabe mit identischem Batterietext');
+check($m->tile['groups'][0]['items'][0]['taskId']===$task['id'],'Gruppeneintrag verweist auf dieselbe Meldung');
 check($m->tile['groups'][0]['items'][0]['device']==='Fenster Bett · Schlafzimmer · Obergeschoss','Gerät und Standort in der Live-Gruppe');
 $values[600]=0;
 $m->Tick();
@@ -488,3 +489,8 @@ check($out[5][1]==='TEST – Keine Feuchtigkeit','Test bei trockenem Sensor');
 $samples[600]['VariableUpdated']=0;
 $m->TestRule('[2]',json_encode($bat));
 check($out[6][1]==='TEST – Noch kein Messwert','Kein falsches OK bei fehlendem Messwert');
+
+$m->rules=[['BatteryMode'=>'Volt']+$volt];
+$m->rules[0]['CellType']='V3';
+$optional=json_decode($m->GetConfigurationForm(),true)['elements'][5];
+check(!$optional['expanded'] && str_contains($optional['items'][5]['caption'],'3 V (geschätzt)'),'Optionale Batteriegrenzen und Hinweis auf Schätzung');
