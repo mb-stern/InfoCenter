@@ -7,7 +7,8 @@ class IPSModuleStrict {
     public string $history = '{}';
     public int $status;
     public function ApplyChanges(): void {}
-    function ReadPropertyString($k) {return json_encode($this->rules);}
+    public array $targets = [['VisuID'=>2]];
+    function ReadPropertyString($k) {return json_encode($k==='Targets' ? $this->targets : $this->rules);}
     function ReadPropertyInteger($k) {return 2;}
     function ReadAttributeString($k) {return $this->history;}
     function WriteAttributeString($k,$v) {$this->history=$v;}
@@ -56,13 +57,15 @@ check($out===[[2,'Alarm – Symcon','Tür meldet Ein','','siren',0]],'Kachel, To
 $values[1]=false;
 $m->Tick();
 check(count($out)===2 && $out[1][2]==='Zu','Entwarnung');
-$m->rules=[['Enabled'=>true,'Source'=>4,'Op'=>'>','Limit'=>'-15,0','Priority'=>'Warnung','Target'=>3,'Presence'=>5]];
+$m->targets=[['VisuID'=>3]];
+$m->rules=[['Enabled'=>true,'Source'=>4,'Op'=>'>','Limit'=>'-15,0','Priority'=>'Warnung','Target'=>2,'Presence'=>5]];
 $m->ApplyChanges();
 $m->Tick();
 check(count($out)===2 && !isset($m->watch[1]),'Anwesenheitsfilter und Abmeldung');
 $values[5]=true;
 $m->Tick();
 check($out[2]===[3,'Warnung – Symcon','Tür meldet -14.5','bell',0],'WebFront und Grenzwert');
+$m->targets=[['VisuID'=>2]];
 $m->rules=[['Source'=>1,'Enabled'=>true,'Delay'=>1,'Repeat'=>2,'Cooldown'=>3]];
 $m->ApplyChanges();
 $values[1]=true;
@@ -84,3 +87,37 @@ check(count($out)===5,'Wiederholung');
 $m->rules=[['From'=>'26:00']+$row];
 $m->ApplyChanges();
 check($m->status===201 && str_contains($m->CheckRules(),'HH:MM'),'Fehlerprüfung');
+
+$out=[];
+$values[1]=true;
+$m->rules=[$row + ['Target'=>2]];
+$m->ApplyChanges();
+$m->Tick();
+$m->targets=[['VisuID'=>2],['VisuID'=>3],['VisuID'=>3]];
+$m->ApplyChanges();
+$m->Tick();
+check(array_column($out,0)===[2,3],'Einzelziel bleibt erhalten, neue Visu nur einmal');
+$values[1]=false;
+$m->Tick();
+check(array_column($out,0)===[2,3,2,3],'Entwarnung an beide Ziele');
+$values[1]=true;
+$m->Tick();
+check(array_column($out,0)===[2,3,2,3,2,3],'Alarm an beide Ziele');
+$m->targets=[['VisuID'=>3],['VisuID'=>99]];
+$m->rules=[array_replace($row,['Title'=>'Neu'])];
+$m->ApplyChanges();
+$out=[];
+$m->Tick();
+check(array_column($out,0)===[3] && str_contains($m->CheckRules(),'Visu 99'),'Ungültiges globales Ziel isoliert');
+
+$m->targets=[];
+$m->rules=[$row+['Target'=>2]];
+$m->ApplyChanges();
+$out=[];
+$m->Tick();
+check(!$out && $m->status===201,'Keine Zustellung an alte Einzelziele');
+$m->targets=[['VisuID'=>2],['VisuID'=>3]];
+$m->rules=[$row,array_replace($row,['Title'=>'Zweite Regel'])];
+$m->ApplyChanges();
+$m->Tick();
+check(array_column($out,0)===[2,3,2,3],'Alle Regeln nutzen dieselben globalen Ziele');

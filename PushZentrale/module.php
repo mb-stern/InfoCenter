@@ -5,25 +5,31 @@ class PushZentrale extends IPSModuleStrict
     public function Create(): void
     {
         parent::Create();
-        $this->RegisterPropertyInteger('DefaultTarget', 0);
+        $this->RegisterPropertyString('Targets', '[]');
         $this->RegisterPropertyString('Rules', '[]');
         $this->RegisterAttributeString('History', '{}');
         $this->RegisterTimer('Check', 0, 'PZST_Tick($_IPS["TARGET"]);');
     }
 
-    private function rules(): array
+    private function rules(): Generator
     {
         $columns = json_decode(file_get_contents(__DIR__ . '/form.json'), true)['elements'][2]['columns'];
         $defaults = array_column($columns, 'add', 'name');
-        $rules = [];
+        $targets = [];
+        foreach (json_decode($this->ReadPropertyString('Targets'), true) ?? [] as $entry) {
+            $targets[] = (int) ($entry['VisuID'] ?? 0);
+        }
+        $targets = array_unique($targets ?: [0]);
         foreach (json_decode($this->ReadPropertyString('Rules'), true) ?? [] as $i => $row) {
             $row += $defaults;
             if ($row['Enabled']) {
-                $row['Target'] = (int) $row['Target'] ?: $this->ReadPropertyInteger('DefaultTarget');
-                $rules[$i] = $row;
+                // Only the global list controls delivery, including for legacy rules.
+                foreach ($targets as $id) {
+                    $row['Target'] = $id;
+                    yield $i => $row;
+                }
             }
         }
-        return $rules;
     }
 
     private function channel(int $id): string
@@ -41,7 +47,7 @@ class PushZentrale extends IPSModuleStrict
             return 'Variable fehlt';
         }
         if (!in_array($this->channel($r['Target']), ['VISU', 'WFC'], true)) {
-            return 'Kachel- oder WebFront-Visualisierung auswählen';
+            return 'Globale Ziel-Visu auswählen (Kachel oder WebFront)';
         }
         if (!trim($r['Body'])) {
             return 'Nachricht fehlt';
@@ -68,13 +74,14 @@ class PushZentrale extends IPSModuleStrict
     public function CheckRules(): string
     {
         $errors = [];
-        $rules = $this->rules();
-        foreach ($rules as $i => $r) {
+        $rows = [];
+        foreach ($this->rules() as $i => $r) {
+            $rows[$i] = true;
             if ($error = $this->errorFor($r)) {
-                $errors[] = 'Zeile ' . ($i + 1) . ' – ' . $error;
+                $errors[] = 'Zeile ' . ($i + 1) . ' / Visu ' . $r['Target'] . ' – ' . $error;
             }
         }
-        return $errors ? implode(PHP_EOL, $errors) : count($rules) . ' aktive Regeln geprüft. Keine Fehler.';
+        return $errors ? implode(PHP_EOL, $errors) : count($rows) . ' aktive Regeln geprüft. Keine Fehler.';
     }
 
     public function ApplyChanges(): void
@@ -155,7 +162,7 @@ class PushZentrale extends IPSModuleStrict
                     $this->step($r, $history[$key], $current, time());
                 } catch (Throwable $e) {
                     $history[$key]['retry'] = time() + 300;
-                    $this->LogMessage('Zeile ' . ($i + 1) . ' – ' . $e->getMessage(), KL_ERROR);
+                    $this->LogMessage('Zeile ' . ($i + 1) . ' / Visu ' . $r['Target'] . ' – ' . $e->getMessage(), KL_ERROR);
                 }
             }
             $new = json_encode($history);

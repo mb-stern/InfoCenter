@@ -1,17 +1,32 @@
 {
     "elements": [
         {
-            "type": "SelectInstance",
-            "name": "DefaultTarget",
-            "caption": "Standardziel (Kachel oder WebFront)",
-            "validModules": [
-                "{B5B875BB-9B76-45FD-4E67-2607E45B3AC4}",
-                "{3565B1F2-8F7B-4311-A4B6-1BF1D868F39E}"
-            ]
+            "type": "List",
+            "add": true,
+            "delete": true,
+            "rowCount": 3,
+            "columns": [
+                {
+                    "name": "VisuID",
+                    "caption": "Visualisierung",
+                    "width": "auto",
+                    "add": 0,
+                    "edit": {
+                        "type": "SelectInstance",
+                        "validModules": [
+                            "{B5B875BB-9B76-45FD-4E67-2607E45B3AC4}",
+                            "{3565B1F2-8F7B-4311-A4B6-1BF1D868F39E}"
+                        ]
+                    }
+                }
+            ],
+            "name": "Targets",
+            "caption": "Globale Ziel-Visus für alle Regeln",
+            "multiAdd": true
         },
         {
             "type": "Label",
-            "caption": "Pro Meldung eine Zeile. Platzhalter: {name}, {wert}, {zeit}. Gleiche Uhrzeiten erlauben den ganzen Tag."
+            "caption": "Alle aktiven Regeln senden an die oben ausgewählten Visus. Platzhalter: {name}, {wert}, {zeit}."
         },
         {
             "type": "List",
@@ -62,20 +77,6 @@
                                 "value": "Alarm",
                                 "caption": "Alarm"
                             }
-                        ]
-                    }
-                },
-                {
-                    "name": "Target",
-                    "caption": "Ziel-Visu (leer = Standard)",
-                    "add": 0,
-                    "width": "185px",
-                    "visible": true,
-                    "edit": {
-                        "type": "SelectInstance",
-                        "validModules": [
-                            "{B5B875BB-9B76-45FD-4E67-2607E45B3AC4}",
-                            "{3565B1F2-8F7B-4311-A4B6-1BF1D868F39E}"
                         ]
                     }
                 },
@@ -356,15 +357,6 @@
                     "caption": "Meldungsart"
                 },
                 {
-                    "type": "SelectInstance",
-                    "name": "Target",
-                    "caption": "Ziel-Visu (leer = Standard)",
-                    "validModules": [
-                        "{B5B875BB-9B76-45FD-4E67-2607E45B3AC4}",
-                        "{3565B1F2-8F7B-4311-A4B6-1BF1D868F39E}"
-                    ]
-                },
-                {
                     "type": "Select",
                     "options": [
                         {
@@ -446,10 +438,6 @@
                     ],
                     "name": "Sound",
                     "caption": "Ton"
-                },
-                {
-                    "type": "Label",
-                    "caption": "Die Meldungsart steht im Titel. Ohne eigene Ziel-Visu gilt das Standardziel."
                 },
                 {
                     "type": "Select",

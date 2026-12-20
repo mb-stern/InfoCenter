@@ -1,14 +1,24 @@
 # PushZentrale
 
-Mit einer Instanz verwaltest du alle Push-Regeln in IP-Symcon. Jede Zeile verbindet eine Variable mit einer Bedingung, einer Meldungsart, einem Ton und einer Ziel-Visualisierung. Das Modul registriert die Änderungen selbst. Eigene Ereignisse oder Ablaufpläne entfallen.
+Mit einer Instanz verwaltest du alle Push-Regeln in IP-Symcon. Jede Zeile verbindet eine Variable mit einer Bedingung, einer Meldungsart, einem Ton und einem Nachrichtentext. Das Modul registriert die Änderungen selbst. Eigene Ereignisse oder Ablaufpläne entfallen.
 
 ## Installation
 
 1. Öffne in der Symcon-Verwaltungskonsole **Module Control** und füge die Bibliothek über `https://github.com/mb-stern/PushZentrale.git` hinzu. Bei einem privaten Repository benötigt der Symcon-Server Lesezugriff. Alternativ den entpackten Quellordner mit library.json als lokale Bibliothek verwenden.
-2. Lege eine Instanz **PushZentrale** an. Wähle eine Kachel- oder WebFront-Visualisierung als Standardziel. Für Push müssen die Endgeräte registriert und die Symcon-Subskription gültig sein.
-3. Füge unter **Push-Regeln** eine Zeile hinzu. Wähle Variable, Meldungsart, Ziel-Visu und Ton. Ohne eigenes Ziel gilt das Standardziel. Eine Visu erreicht alle ihr zugeordneten Geräte.
+2. Lege eine Instanz **PushZentrale** an. Füge unter **Globale Ziel-Visus für alle Regeln** über **+** eine oder mehrere Kachel- oder WebFront-Visualisierungen hinzu. Für Push müssen die Endgeräte registriert und die Symcon-Subskription gültig sein.
+3. Füge unter **Push-Regeln** eine Zeile hinzu. Wähle Variable, Meldungsart und Ton. Jede globale Visu erreicht alle ihr zugeordneten Geräte.
 4. Stelle die Bedingung ein und gib Titel und Nachricht ein. Lass die Regel zunächst deaktiviert, falls du noch keinen Versand möchtest. **Aktiv** einschalten und übernehmen startet die Überwachung. Bereits erfüllte Bedingungen können sofort eine Nachricht auslösen.
 5. **Gespeicherte Regeln prüfen** prüft aktive Zeilen ohne eigenen Versand. Bei Fehlern bleiben die übrigen gültigen Regeln aktiv.
+
+## Mehrere Empfänger
+
+Wähle beispielsweise oben die Telefon- und die Tablet-Visu aus. Alle aktiven Regeln senden an beide. Um ein Ziel für alle Regeln zu entfernen, lösche seine Zeile in der globalen Liste.
+
+**Update von 1.0 auf 1.1** – Die Liste startet leer. Das bisherige Standardziel und Ziele aus einzelnen Regeln werden ignoriert. Prüfe die aktiven Regeln und wähle die gemeinsamen Empfänger einmal neu aus. Ohne gültige Ziele erfolgt kein Versand.
+
+Pro Regel wird jede Visu nur einmal angesprochen. Ist dasselbe Gerät bei mehreren ausgewählten Visus registriert, kann es dennoch mehrere Nachrichten erhalten.
+
+Versandstatus, Sperrzeit und Wiederholung gelten je Ziel. Ein fehlerhaftes Ziel blockiert die anderen nicht. Bei einer bereits erfüllten Bedingung kann eine neu hinzugefügte Visu eine erste Meldung erhalten.
 
 ## Beispiele
 
