@@ -502,7 +502,7 @@ check($out[6][1]==='TEST – Noch kein Messwert','Kein falsches OK bei fehlendem
 $m->rules=[['BatteryMode'=>'Volt']+$volt];
 $m->rules[0]['CellType']='V3';
 $optional=json_decode($m->GetConfigurationForm(),true)['elements'][4];
-check(!$optional['expanded'] && str_contains($optional['items'][5]['caption'],'3 V (geschätzt)'),'Optionale Batteriegrenzen und Hinweis auf Schätzung');
+check(!$optional['expanded'] && $optional['items'][5]['visible']===false && count($optional['items'][5]['items'])===8,'Weitere Batteriegrenzen unsichtbar erhalten');
 
 $m=new InfoCenter();
 $out=[];
@@ -871,3 +871,29 @@ $editor=$preview(['DeviceLabel'=>'Mein Fenster','Body'=>'{gerät} {raum} {etage}
 check(str_contains($editor['PreviewPush']['caption'],'Mein Fenster Büro Obergeschoss') && str_contains($editor['PreviewSpeech']['caption'],'Stimme geöffnet') && str_contains($editor['PreviewDisplay']['caption'],'Uhr Offen'),'Drei frei editierte Vorlagen und eigener Gerätename');
 $editor=$preview(['DeviceLabel'=>'Wassersensor Keller','GroupName'=>'Wassersensoren']+$row);
 check(str_contains($editor['PreviewPush']['caption'],'Wassersensor Keller hat Wasser erkannt'),'Wassermeldung');
+
+function PZST_UpdatePreview(int $id, string $row): void {
+    $GLOBALS['editorModule']->UpdatePreview($row);
+}
+function PZST_ShowPreview(int $id, string $channel, string $row): string {
+    return $GLOBALS['editorModule']->ShowPreview($channel,$row);
+}
+$runEditor=static function ($script,$edits) {
+    $id=32997;
+    extract($edits,EXTR_SKIP);
+    ob_start();
+    eval($script);
+    return ob_get_clean();
+};
+$dialog=$open($row+['Title'=>'Eigener Titel','AutoPush'=>true]);
+foreach (['Body'=>'Push','DisplayText'=>'Display','SpeechText'=>'Speech'] as $key=>$channel) {
+    $edited=[$key=>"Heute ist's {wert}"];
+    $runEditor($dialog[$key]['onChange'],$edited);
+    check(str_contains($editorModule->fields['Preview'.$channel],"Heute ist's Offen"),'Dialog mit Teiländerung '.$channel);
+    $shown=$runEditor($dialog['Refresh'.$channel]['onClick'],$edited);
+    check(str_contains($shown,"Heute ist's Offen"),'Vorschau aus ungespeichertem Dialog '.$channel);
+}
+check(!$editorModule->requests && !$editorModule->tile && $editorModule->history==='{}','Dialogvorschau ohne Versand oder Zustandsänderung');
+$config=$editorModule->GetConfigurationForm();
+preg_match_all('/PZST_Suggest\([^;]+;/',$config,$calls);
+check(count($calls[0])===10 && !array_filter($calls[0],fn($call)=>substr_count($call,',')!==4),'Alle Vorschlagsaktionen mit fünf Symcon-Argumenten');

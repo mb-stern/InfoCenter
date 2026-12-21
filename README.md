@@ -96,7 +96,7 @@ Die lokale Analyse berücksichtigt Namen, Ident, Symbole, Schaltaktionen und Dar
 
 Die Suche läuft unabhängig von Zusatzmodulen auf der eigenen Symcon-Installation. Sie wertet unter anderem LOWBAT, BATTERY_OK, Batteriestand, Batteriesymbole und Einheiten aus. Umgekehrte Statusmeldungen werden berücksichtigt. Bei Spannungswerten schlägt die Analyse eine Wechselgrenze vor. Für benannte, aufsteigende Stufen schlägt die Suche die niedrigste als leer und ab vier Stufen die zweite als schwach vor. Kontrolliere die Reihenfolge vor dem Aktivieren.
 
-Unter **Batteriegrenzen (optional)** siehst du zwei Stufen. Bei 20 % erfolgt noch keine Meldung, bei 19 % die Wechselwarnung und bei 5 % der Alarm. Direkt darunter stehen 1 × und 2 × 1,5 V Alkali. **Weitere Batterietypen** enthält auch die geschätzte 3-V-Gruppe. Die gemessene Gesamtspannung allein belegt weder die Zellzahl noch den Batterietyp. Ein geräteeigener Batteriestatus wie LOW_BAT kann als eigene Regel verwendet werden. Speichere die Werte vor einer neuen Analyse. Automatische Regeln verwenden die globalen Grenzen. Bei einem direkten Sprung auf leer kommt nur der Alarm. Matter-Werte in halben Prozentpunkten werden umgerechnet.
+Unter **Batteriegrenzen (optional)** siehst du zwei Stufen. Bei 20 % erfolgt noch keine Meldung, bei 19 % die Wechselwarnung und bei 5 % der Alarm. Direkt darunter stehen 1 × und 2 × 1,5 V Alkali. Die Grenzen weiterer Batterietypen bleiben im Hintergrund erhalten. Die gemessene Gesamtspannung allein belegt weder die Zellzahl noch den Batterietyp. Ein geräteeigener Batteriestatus wie LOW_BAT kann als eigene Regel verwendet werden. Speichere die Werte vor einer neuen Analyse. Automatische Regeln verwenden die globalen Grenzen. Bei einem direkten Sprung auf leer kommt nur der Alarm. Matter-Werte in halben Prozentpunkten werden umgerechnet.
 
 ### Automatische Wechselvorschläge in Volt
 
@@ -155,7 +155,7 @@ Unter **Gerätebezeichnung** kannst du den automatisch aus dem Objektpfad ermitt
 | `{datum}`, `{zeit}` | Aktuelles Datum und Uhrzeit |
 | `{startzeit}`, `{endzeit}`, `{laufzeit}` | Zeiten bei Fertigmeldern |
 
-Unter jeder aktivierten Ausgabe erscheint beim Öffnen und Bearbeiten der Regel die Vorschau mit dem aktuellen Variablenwert. **Verfügbare Platzhalter** zeigt die Ersetzungen für diesen Kanal. Für LaMetric und Voice Monkey stehen zusätzlich der aufgelöste Push-Titel `{titel}` und der Push-Text `{nachricht}` zur Verfügung. Die Vorschau berücksichtigt die automatische Textbildung, die Zustandsbezeichnungen und die Längenbegrenzung für Push.
+Unter jeder aktivierten Ausgabe erscheint beim Öffnen und Bearbeiten der Regel die Vorschau mit dem aktuellen Variablenwert. Mit **Vorschau aktualisieren** kannst du den aktuellen Entwurf auch vor dem Speichern im Dialog prüfen. Dabei wird nichts verschickt. **Verfügbare Platzhalter** zeigt die Ersetzungen für diesen Kanal. Für LaMetric und Voice Monkey stehen zusätzlich der aufgelöste Push-Titel `{titel}` und der Push-Text `{nachricht}` zur Verfügung. Die Vorschau berücksichtigt die automatische Textbildung, die Zustandsbezeichnungen und die Längenbegrenzung für Push.
 
 Auch die optionale Entwarnung verwendet zur Vorschau den aktuellen Wert. Der spätere Zustand wird nicht simuliert. Die Vorschau sendet nichts und erzeugt keine Aufgabe. Bei einer Änderung am Sensor den Dialog erneut öffnen oder ein Textfeld bearbeiten, um den Wert neu einzulesen.
 

@@ -390,15 +390,6 @@ class InfoCenter extends IPSModuleStrict
             $initial[] = var_export($key, true) . ' => $Rules["' . $key . '"] ?? ' . var_export($default, true);
         }
         $form['elements'][1]['form'] = 'return json_decode(PZST_RuleEditor($id, json_encode([' . implode(', ', $initial) . '], JSON_THROW_ON_ERROR)), true, 512, JSON_THROW_ON_ERROR);';
-        $estimated = [];
-        foreach (json_decode($this->ReadPropertyString('Rules'), true) ?: [] as $row) {
-            if (($row['BatteryMode'] ?? '') === 'Volt' && ($row['CellType'] ?? '') === 'V3') {
-                $estimated[(int) $row['Source']] = true;
-            }
-        }
-        if ($estimated) {
-            $form['elements'][4]['items'][5]['caption'] .= ' · 3 V (geschätzt) bei ' . count($estimated) . (count($estimated) === 1 ? ' Variable' : ' Variablen');
-        }
         return json_encode($form);
     }
 
@@ -552,7 +543,17 @@ class InfoCenter extends IPSModuleStrict
         $initial += ['Source'=>$Source, 'Op'=>$Op, 'BatteryMode'=>$Mode, 'Limit'=>$Limit, 'GroupName'=>$Group,
             'Finish'=>$Finish,'AutoPush'=>$Push,'ToLaMetric'=>$Display,'ToVoiceMonkey'=>$Speech];
         $preview = $this->previewData($initial);
-        $change = ' PZST_UpdatePreview($id, json_encode([' . implode(', ', $values) . '], JSON_THROW_ON_ERROR));';
+        // A dialog event can omit hidden or unchanged inputs. Keep the open row
+        // as fallback, including its source, while respecting empty edits.
+        $inputs = [];
+        foreach ($this->ruleDefaults() as $name => $default) {
+            if (str_starts_with($name, 'VoiceTarget') || in_array($name, ['Enabled','Sound'], true)) {
+                continue;
+            }
+            $inputs[] = "'" . $name . "'=>\$" . $name . '??' . var_export($initial[$name] ?? $default, true);
+        }
+        $draftJSON = 'json_encode([' . implode(',', $inputs) . '], JSON_THROW_ON_ERROR)';
+        $change = ' PZST_UpdatePreview($id, ' . $draftJSON . ');';
         $result = [];
         foreach ($form as $field) {
             if (in_array($field['name'], ['Source','DeviceLabel','Op','Limit','GroupName','CustomGroup','Priority','Title','Body','Clear',
@@ -567,6 +568,8 @@ class InfoCenter extends IPSModuleStrict
                 }
                 $result[] = ['type'=>'Label', 'name'=>'Preview'.$channel, 'visible'=>(bool) $initial[$enabled],
                     'caption'=>$preview['Preview'.$channel]];
+                $result[] = ['type'=>'Button', 'name'=>'Refresh'.$channel, 'caption'=>'Vorschau aktualisieren',
+                    'visible'=>(bool) $initial[$enabled], 'onClick'=>'echo PZST_ShowPreview($id, "' . $channel . '", ' . $draftJSON . ');'];
                 $result[] = ['type'=>'ExpansionPanel','name'=>'Placeholders'.$channel,
                     'caption'=>'Verfügbare Platzhalter','expanded'=>false,'visible'=>(bool) $initial[$enabled],
                     'items'=>[['type'=>'Label','name'=>'Examples'.$channel,'caption'=>$preview['Examples'.$channel]]]];
@@ -640,7 +643,18 @@ class InfoCenter extends IPSModuleStrict
         return $data;
     }
 
+    public function ShowPreview(string $Channel, string $Row): string
+    {
+        $data = $this->refreshPreviewFields($Row);
+        return trim(($data['Preview'.$Channel] ?? '') . PHP_EOL . ($data['ClearPreview'.$Channel] ?? ''));
+    }
+
     public function UpdatePreview(string $Row): void
+    {
+        $this->refreshPreviewFields($Row);
+    }
+
+    private function refreshPreviewFields(string $Row): array
     {
         $row = json_decode($Row, true, 512, JSON_THROW_ON_ERROR) + $this->ruleDefaults();
         $data = $this->previewData($row);
@@ -651,6 +665,7 @@ class InfoCenter extends IPSModuleStrict
             }
             $this->UpdateFormField('ClearPreview'.$channel, 'visible', $row[$enabled] && isset($data['ClearPreview'.$channel]));
         }
+        return $data;
     }
 
     private function speakerOptions(): array
@@ -1244,7 +1259,7 @@ class InfoCenter extends IPSModuleStrict
     public function PushChanged(bool $Push, bool $Display = false, bool $Speech = false): void
     {
         foreach (['Push'=>$Push, 'Display'=>$Display, 'Speech'=>$Speech] as $channel => $visible) {
-            foreach (['Test','Preview','Placeholders'] as $prefix) {
+            foreach (['Test','Refresh','Preview','Placeholders'] as $prefix) {
                 $this->UpdateFormField($prefix.$channel, 'visible', $visible);
             }
             if (!$visible) {
