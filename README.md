@@ -252,6 +252,10 @@ Für negative Werte das normale Minuszeichen eingeben, etwa `-15`. **Ein/Aus** g
 
 Bis zur Veröffentlichung bleibt die Version auf 1.0 ohne laufende Revision. Während der Inbetriebnahme erhalten `main`, `beta` und `development` denselben Stand. Nach erfolgreichem Praxistest erfolgen weitere Änderungen nur auf `development`.
 
+## Unterstützung
+
+[Die Weiterentwicklung des InfoCenters über PayPal unterstützen](https://paypal.me/mbstern)
+
 ## Lizenz
 
 [MIT](LICENSE) · Copyright (c) 2026 mb-stern
