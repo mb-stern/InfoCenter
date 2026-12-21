@@ -1173,7 +1173,7 @@ class InfoCenter extends IPSModuleStrict
         try {
             $partial = $this->deliverExternal($id, 'Hallo, dies ist eine Testnachricht vom InfoCenter.', json_decode($Draft, true, 512, JSON_THROW_ON_ERROR));
             if ($Voice) {
-                return $partial ?: 'Voice Monkey V3 – Auftrag angenommen. Wiedergabe nicht bestätigt. Bleibt es still, bitte Alexa-Routine und Ausgabegerät prüfen.';
+                return $partial ?: '✅ Voice Monkey – Testansage erfolgreich übermittelt.';
             }
             return $this->destinationName($id) . ' – Testnachricht angenommen.';
         } catch (Throwable $e) {

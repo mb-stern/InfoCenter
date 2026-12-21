@@ -618,7 +618,7 @@ check($rows[0]['Selected'] && !$rows[1]['Selected'],'Bisherigen Lautsprecher bei
 $rows[1]['Selected']=true;
 $m->settings['VoiceSpeakers']=json_encode([...$rows,$rows[0]]);
 $m->reply=['success'=>true,'data'=>'OK'];
-check(str_contains($m->TestOutput(true),'angenommen') && $m->requests[1][2]['device']===['kitchen','office'],'Eine Testansage für zwei eindeutige Geräte');
+check($m->TestOutput(true)==='✅ Voice Monkey – Testansage erfolgreich übermittelt.' && $m->requests[1][2]['device']===['kitchen','office'],'Eine Testansage für zwei eindeutige Geräte');
 $m->reply=['success'=>true,'data'=>'PARTIAL','devices'=>[['ok'=>true],['ok'=>false]]];
 check(str_contains($m->TestOutput(true),'1 von 2'),'Unvollständige Ansage melden');
 $m->reply=['success'=>false];
