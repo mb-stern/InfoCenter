@@ -770,3 +770,31 @@ $m->TestChannel('Speech',$draft);
 check(count($out)===1 && count($m->requests)===2 && $m->requests[1][2]['speech']==='Ansage' && !$m->tile,'Sprachtest isoliert ohne Aufgabe');
 $m->PushChanged(false,true,false);
 check(!$m->fields['TestPushVisible'] && $m->fields['TestDisplayVisible'] && !$m->fields['TestSpeechVisible'],'Testbuttons folgen Schaltern');
+
+$m=new OutputTest();
+$m->settings=$settings;
+$out=[];
+$values[202]=true;
+$previewRow=['Source'=>202,'Op'=>'Ein','AutoPush'=>true,'ToLaMetric'=>true,'ToVoiceMonkey'=>true,
+    'Title'=>'Kontakt','Body'=>'{name} ist {wert}','Priority'=>'Warnung','DisplayText'=>'Anzeige {roh}',
+    'SpeechText'=>'{titel}. {nachricht}','SpeechClear'=>'Wieder geschlossen'];
+$draft=json_encode($previewRow);
+$editor=array_column(json_decode($m->RuleForm(202,'Ein','Manuell','','',true,false,true,true,'[]',$draft),true),null,'name');
+foreach (['Push','Display','Speech'] as $ch) {
+    $panel=$editor['Placeholders'.$ch];
+    $example=$panel['items'][0]['caption'];
+    check($editor['Preview'.$ch]['visible'] && !$panel['expanded'] && str_contains($example,'{name} → Tür') && str_contains($example,'{wert} → Offen'),'Aufklappbare Platzhalter '.$ch);
+}
+foreach (['Source','Title','Body','Clear','DisplayText','SpeechText','SpeechClear','ToVoiceMonkey'] as $field) {
+    token_get_all('<?php '.$editor[$field]['onChange'],TOKEN_PARSE);
+    if (!str_contains($editor[$field]['onChange'],'PZST_UpdatePreview')) throw new Exception($field);
+}
+check(str_contains($editor['PreviewPush']['caption'],'Warnung – Kontakt') && str_contains($editor['PreviewDisplay']['caption'],'Anzeige 1') && str_contains($editor['PreviewSpeech']['caption'],'Kontakt. Tür ist Offen'),'Vorschauen mit aktuellen Kanaltexten');
+check(str_contains($example,'{titel} → Kontakt') && str_contains($example,'{nachricht} → Tür ist Offen'),'Ansage zeigt aufgelöste Push-Platzhalter');
+$previewRow['SpeechText']='Aktuell {anzeige}';
+$values[202]=false;
+$m->UpdatePreview(json_encode($previewRow));
+check(str_contains($m->fields['PreviewSpeech'],'Aktuell Geschlossen') && $m->fields['ClearPreviewSpeechVisible'],'Aktualisierung nach Bearbeitung');
+check(!$out && !$m->requests && !$m->tile && $m->history==='{}','Vorschau ohne Versand und Statusänderung');
+$m->UpdatePreview('{}');
+check(str_contains($m->fields['PreviewPush'],'Variable auswählen'),'Leere Vorschau ohne gültige Variable');

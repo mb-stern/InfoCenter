@@ -127,6 +127,12 @@ Bei Unterschreiten der Wechselgrenze lautet der automatische Titel „Batterie w
 
 Auch bereits gespeicherte Standardvorlagen werden automatisch ausgewertet. Eigene Texte können `{gerät}` für Gerät und Standort und `{anzeige}` für den formatierten Wert mit Einheit oder Zustandsbezeichnung verwenden. Bereits gespeicherte Aufgaben behalten ihren ursprünglichen Text.
 
+## Live-Vorschau und Platzhalter
+
+Unter jeder aktivierten Ausgabe erscheint beim Öffnen und Bearbeiten der Regel die Vorschau mit dem aktuellen Variablenwert. **Verfügbare Platzhalter** zeigt die Ersetzungen für diesen Kanal. Für LaMetric und Voice Monkey stehen zusätzlich `{titel}`, `{nachricht}` und `{meldung}` zur Verfügung. Die Vorschau berücksichtigt die automatische Textbildung, die Zustandsbezeichnungen und die Längenbegrenzung für Push.
+
+Auch die optionale Entwarnung verwendet zur Vorschau den aktuellen Wert. Der spätere Zustand wird nicht simuliert. Die Vorschau sendet nichts und erzeugt keine Aufgabe. Bei einer Änderung am Sensor den Dialog erneut öffnen oder ein Textfeld bearbeiten, um den Wert neu einzulesen.
+
 ## Testversand
 
 Im Regeldialog steht direkt unter jeder Entwarnung ein eigener Testbutton. **Push testen**, **LaMetric testen** und **Testansage senden** verwenden den aktuellen Variablenwert und die noch nicht gespeicherten Texte der Regel. Jeder Test sendet nur über diesen Kanal und erzeugt keine Aufgabe. Die globalen Verbindungsdaten und Ziel-Visus müssen bereits gespeichert sein.

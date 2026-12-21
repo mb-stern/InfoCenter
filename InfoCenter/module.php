@@ -380,7 +380,11 @@ class InfoCenter extends IPSModuleStrict
     public function GetConfigurationForm(): string
     {
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true);
-        $form['elements'][1]['form'] = 'return json_decode(PZST_RuleForm($id, (int) ($Rules["Source"] ?? 0), (string) ($Rules["Op"] ?? "Ein"), (string) ($Rules["BatteryMode"] ?? "Manuell"), (string) ($Rules["Limit"] ?? ""), (string) ($Rules["GroupName"] ?? ""), (bool) ($Rules["AutoPush"] ?? true), (bool) ($Rules["Finish"] ?? false), (bool) ($Rules["ToLaMetric"] ?? false), (bool) ($Rules["ToVoiceMonkey"] ?? false), json_encode([$Rules["VoiceTarget1"] ?? "",$Rules["VoiceTarget2"] ?? "",$Rules["VoiceTarget3"] ?? "",$Rules["VoiceTarget4"] ?? "",$Rules["VoiceTarget5"] ?? "",$Rules["VoiceTarget6"] ?? "",$Rules["VoiceTarget7"] ?? "",$Rules["VoiceTarget8"] ?? "",$Rules["VoiceTarget9"] ?? "",$Rules["VoiceTarget10"] ?? ""])), true);';
+        $initial = [];
+        foreach ($this->ruleDefaults() as $key => $default) {
+            $initial[] = var_export($key, true) . ' => $Rules["' . $key . '"] ?? ' . var_export($default, true);
+        }
+        $form['elements'][1]['form'] = 'return json_decode(PZST_RuleForm($id, (int) ($Rules["Source"] ?? 0), (string) ($Rules["Op"] ?? "Ein"), (string) ($Rules["BatteryMode"] ?? "Manuell"), (string) ($Rules["Limit"] ?? ""), (string) ($Rules["GroupName"] ?? ""), (bool) ($Rules["AutoPush"] ?? true), (bool) ($Rules["Finish"] ?? false), (bool) ($Rules["ToLaMetric"] ?? false), (bool) ($Rules["ToVoiceMonkey"] ?? false), json_encode([$Rules["VoiceTarget1"] ?? "",$Rules["VoiceTarget2"] ?? "",$Rules["VoiceTarget3"] ?? "",$Rules["VoiceTarget4"] ?? "",$Rules["VoiceTarget5"] ?? "",$Rules["VoiceTarget6"] ?? "",$Rules["VoiceTarget7"] ?? "",$Rules["VoiceTarget8"] ?? "",$Rules["VoiceTarget9"] ?? "",$Rules["VoiceTarget10"] ?? ""]), json_encode([' . implode(', ', $initial) . '])), true);';
         $estimated = [];
         foreach (json_decode($this->ReadPropertyString('Rules'), true) ?: [] as $row) {
             if (($row['BatteryMode'] ?? '') === 'Volt' && ($row['CellType'] ?? '') === 'V3') {
@@ -450,7 +454,7 @@ class InfoCenter extends IPSModuleStrict
         return in_array($op, ['=', '!=', '<', '<=', '>', '>='], true);
     }
 
-    public function RuleForm(int $Source, string $Op, string $Mode, string $Limit, string $Group = '', bool $Push = true, bool $Finish = false, bool $Display = false, bool $Speech = false, string $Targets = '[]'): string
+    public function RuleForm(int $Source, string $Op, string $Mode, string $Limit, string $Group = '', bool $Push = true, bool $Finish = false, bool $Display = false, bool $Speech = false, string $Targets = '[]', string $Draft = '{}'): string
     {
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true)['elements'][1]['form'];
         $options = $this->choices($Source);
@@ -521,18 +525,109 @@ class InfoCenter extends IPSModuleStrict
             'DisplayClear'=>['Display', 'LaMetric testen', $Display, 'Testnachricht auf LaMetric anzeigen?'],
             'SpeechClear'=>['Speech', 'Testansage senden', $Speech, 'Ansage auf den ausgewählten Lautsprechern abspielen? Ohne Häkchen gilt die globale Auswahl.']
         ];
+        $initial = json_decode($Draft, true) ?: [];
+        $initial += ['Source'=>$Source, 'Op'=>$Op, 'BatteryMode'=>$Mode, 'Limit'=>$Limit, 'GroupName'=>$Group,
+            'Finish'=>$Finish,'AutoPush'=>$Push,'ToLaMetric'=>$Display,'ToVoiceMonkey'=>$Speech];
+        $preview = $this->previewData($initial);
+        $change = ' PZST_UpdatePreview($id, json_encode([' . implode(', ', $values) . '], JSON_THROW_ON_ERROR));';
         $result = [];
         foreach ($form as $field) {
+            if (in_array($field['name'], ['Source','Op','Limit','GroupName','CustomGroup','Priority','Title','Body','Clear',
+                'DisplayText','DisplayClear','SpeechText','SpeechClear','BatteryMode','StageEmpty','CellType',
+                'AutoPush','ToLaMetric','ToVoiceMonkey'], true)) {
+                $field['onChange'] = ($field['onChange'] ?? '') . $change;
+            }
             $result[] = $field;
+            foreach (self::PREVIEW_CHANNELS as $channel => [$enabled, $body]) {
+                if ($field['name'] !== $body) {
+                    continue;
+                }
+                $result[] = ['type'=>'Label', 'name'=>'Preview'.$channel, 'visible'=>(bool) $initial[$enabled],
+                    'caption'=>$preview['Preview'.$channel]];
+                $result[] = ['type'=>'ExpansionPanel','name'=>'Placeholders'.$channel,
+                    'caption'=>'Verfügbare Platzhalter','expanded'=>false,'visible'=>(bool) $initial[$enabled],
+                    'items'=>[['type'=>'Label','name'=>'Examples'.$channel,'caption'=>$preview['Examples'.$channel]]]];
+            }
             if (isset($buttons[$field['name']])) {
                 [$channel, $caption, $visible, $confirm] = $buttons[$field['name']];
                 $result[] = ['type'=>'Button', 'name'=>'Test'.$channel, 'caption'=>$caption,
                     'visible'=>$visible, 'confirm'=>$confirm,
                     'onClick'=>'echo PZST_TestChannel($id, "' . $channel . '", json_encode([' .
                         implode(', ', $values) . '], JSON_THROW_ON_ERROR));'];
+                $result[] = ['type'=>'Label','name'=>'ClearPreview'.$channel,
+                    'visible'=>$visible && isset($preview['ClearPreview'.$channel]),
+                    'caption'=>$preview['ClearPreview'.$channel] ?? ''];
             }
         }
         return json_encode($result);
+    }
+
+    private const PREVIEW_CHANNELS = [
+        'Push'=>['AutoPush','Body','Clear',0],
+        'Display'=>['ToLaMetric','DisplayText','DisplayClear',self::DISPLAY],
+        'Speech'=>['ToVoiceMonkey','SpeechText','SpeechClear',self::SPEECH]
+    ];
+
+    private function previewData(array $row): array
+    {
+        $r = $row + $this->ruleDefaults();
+        $id = (int) $r['Source'];
+        $data = [];
+        $hint = 'Bitte eine Variable auswählen.';
+        try {
+            if ($id && IPS_VariableExists($id)) {
+                $hint = 'Noch kein Messwert vorhanden.';
+                $value = GetValue($id);
+                if ($value !== null && (IPS_GetVariable($id)['VariableUpdated'] ?? 1) > 0) {
+                    $r['GroupName'] = $this->groupName($r);
+                    $r['Finish'] = $r['GroupName'] === 'Fertigmelder' || $r['Finish'];
+                    if (str_starts_with($r['Op'], 'Status ')) {
+                        $r['Limit'] = substr($r['Op'], 7);
+                        $r['Op'] = '=';
+                        $r['BatteryMode'] = 'Manuell';
+                    }
+                    if (($this->condition($r, $value)[1] ?? false)) {
+                        $r['Priority'] = 'Alarm';
+                    }
+                    foreach (self::PREVIEW_CHANNELS as $channel => [$enabled, $field, $clear, $target]) {
+                        $r['Target'] = $target;
+                        [, $text, $title, $output, $tokens] = $this->renderOutput($r, $r['Body'], $value, false);
+                        $caption = $target === 0 ? $title . PHP_EOL . $text : $output;
+                        $data['Preview'.$channel] = 'Vorschau · ' . $caption;
+                        if (trim($r[$clear]) !== '') {
+                            [, $resolved, $heading, $external] = $this->renderOutput($r, $r[$clear], $value, true);
+                            $data['ClearPreview'.$channel] = 'Entwarnung mit aktuellem Wert · ' .
+                                ($target === 0 ? $heading . PHP_EOL . $resolved : $external);
+                        }
+                        $lines = [];
+                        foreach ($tokens as $key => $content) {
+                            $lines[] = $key . ' → ' . str_replace(["\r","\n"], ['',' · '], $content);
+                        }
+                        $data['Examples'.$channel] = implode(PHP_EOL, $lines);
+                    }
+                    return $data;
+                }
+            }
+        } catch (Throwable $e) {
+            $hint = 'Variable und Einstellungen für die Vorschau prüfen.';
+        }
+        foreach (self::PREVIEW_CHANNELS as $channel => $_) {
+            $data['Preview'.$channel] = $data['Examples'.$channel] = $hint;
+        }
+        return $data;
+    }
+
+    public function UpdatePreview(string $Row): void
+    {
+        $row = json_decode($Row, true, 512, JSON_THROW_ON_ERROR) + $this->ruleDefaults();
+        $data = $this->previewData($row);
+        foreach (self::PREVIEW_CHANNELS as $channel => [$enabled]) {
+            foreach (['Preview','Examples','ClearPreview'] as $prefix) {
+                $name = $prefix.$channel;
+                $this->UpdateFormField($name, 'caption', $data[$name] ?? '');
+            }
+            $this->UpdateFormField('ClearPreview'.$channel, 'visible', $row[$enabled] && isset($data['ClearPreview'.$channel]));
+        }
     }
 
     private function speakerOptions(): array
@@ -1084,8 +1179,13 @@ class InfoCenter extends IPSModuleStrict
 
     public function PushChanged(bool $Push, bool $Display = false, bool $Speech = false): void
     {
-        foreach (['TestPush'=>$Push, 'TestDisplay'=>$Display, 'TestSpeech'=>$Speech] as $button => $visible) {
-            $this->UpdateFormField($button, 'visible', $visible);
+        foreach (['Push'=>$Push, 'Display'=>$Display, 'Speech'=>$Speech] as $channel => $visible) {
+            foreach (['Test','Preview','Placeholders'] as $prefix) {
+                $this->UpdateFormField($prefix.$channel, 'visible', $visible);
+            }
+            if (!$visible) {
+                $this->UpdateFormField('ClearPreview'.$channel, 'visible', false);
+            }
         }
         foreach (self::PUSH_FIELDS as $field) {
             $this->UpdateFormField($field, 'visible', $Push);
@@ -1813,11 +1913,12 @@ class InfoCenter extends IPSModuleStrict
         return [$title, $text, $device, $reading];
     }
 
-    private function notify(array $r, string $body, mixed $value, bool $clear): array
+    private function renderOutput(array $r, string $body, mixed $value, bool $clear): array
     {
         [$title, $text] = $this->message($r, $value, $body, $clear, $tokens);
         $prefix = $clear ? 'Entwarnung' : (($r['Test'] ?? false) ? 'TEST' : $r['Priority']);
         $text = $this->shorten($text, 256);
+        $message = '';
         if ($r['Target'] < 0) {
             $template = $clear ? $body : trim($r[$r['Target'] === self::SPEECH ? 'SpeechText' : 'DisplayText']);
             $tokens['{meldung}'] = $clear ? $text : trim($title . '. ' . $text);
@@ -1827,6 +1928,14 @@ class InfoCenter extends IPSModuleStrict
             if (!empty($r['Problem'])) {
                 $message = $tokens['{meldung}'];
             }
+        }
+        return [$title, $text, $this->shorten($prefix . ' – ' . $title, 32), $message, $tokens];
+    }
+
+    private function notify(array $r, string $body, mixed $value, bool $clear): array
+    {
+        [$title, $text, $pushTitle, $message] = $this->renderOutput($r, $body, $value, $clear);
+        if ($r['Target'] < 0) {
             $partial = $this->deliverExternal($r['Target'], $message, [], $r);
             if ($partial !== '') {
                 if (!empty($r['Test'])) {
@@ -1836,7 +1945,7 @@ class InfoCenter extends IPSModuleStrict
                 $this->LogMessage($partial, KL_WARNING);
             }
         } else {
-            $this->dispatch($r['Target'], $this->shorten($prefix . ' – ' . $title, 32), $text, $r['Sound']);
+            $this->dispatch($r['Target'], $pushTitle, $text, $r['Sound']);
         }
         return [$title, $text];
     }
