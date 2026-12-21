@@ -439,7 +439,11 @@ class InfoCenter extends IPSModuleStrict
         }
         foreach ($form as &$field) {
             if (in_array($field['name'], self::PUSH_FIELDS, true)) {
-                $field['visible'] = $Push || ($field['name'] !== 'Sound' && ($Display || $Speech));
+                $field['visible'] = $Push;
+            } elseif (in_array($field['name'], ['DisplayText','DisplayClear'], true)) {
+                $field['visible'] = $Display;
+            } elseif (in_array($field['name'], ['SpeechText','SpeechClear'], true)) {
+                $field['visible'] = $Speech;
             }
             if ($field['name'] === 'ToLaMetric') {
                 $field['visible'] = $Display || $this->ReadPropertyString('LaMetricURL') !== '';
@@ -448,25 +452,7 @@ class InfoCenter extends IPSModuleStrict
                 $devices = $this->speakerOptions();
                 $field['visible'] = $Speech || $devices || $this->speakerIDs();
                 $selected = json_decode($Targets, true) ?: [];
-                $args = [];
-                for ($i = 1; $i <= 10; $i++) {
-                    $args[] = '$VoiceTarget' . $i . ' ?? ""';
-                }
-                $change = 'PZST_SpeakerChanged($id, (bool) $ToVoiceMonkey, json_encode([' . implode(',', $args) . ']));';
-                $field['onChange'] .= ' ' . $change;
-                $extra = [];
-                for ($i = 1; $i <= 10; $i++) {
-                    $id = (string) ($selected[$i-1] ?? '');
-                    $options = $devices;
-                    if ($id !== '' && !isset($options[$id])) {
-                        $options[$id] = ['caption'=>$id . ' (nicht verfügbar)', 'value'=>$id];
-                    }
-                    $extra[] = ['type'=>'Select','name'=>'VoiceTarget'.$i,
-                        'caption'=>$i === 1 ? 'Lautsprecher' : 'Weiterer Lautsprecher',
-                        'visible'=>$Speech && $i <= $this->speakerFields($selected, count($devices)),
-                        'options'=>array_merge([['caption'=>$i === 1 ? 'Globale Auswahl' : 'Keiner','value'=>'']], array_values($options)),
-                        'onChange'=>$change];
-                }
+                $extra = $this->speakerCheckboxes($devices, $selected, $Speech);
             }
             if ($field['name'] === 'CustomGroup') {
                 $field['visible'] = $Group === 'Eigene Gruppe';
@@ -512,33 +498,53 @@ class InfoCenter extends IPSModuleStrict
         return $options;
     }
 
-    private function speakerFields(array $selected, int $count): int
+    private function speakerCheckboxes(array $devices, array $selected, bool $visible): array
     {
-        if (($selected[0] ?? '') === '') {
-            return 1;
-        }
-        $last = 1;
-        foreach ($selected as $i => $value) {
-            if ($value !== '') {
-                $last = $i + 1;
-            }
-        }
-        return min(10, $last + (int) ($last < $count));
-    }
-
-    public function SpeakerChanged(bool $Speech, string $Targets): void
-    {
-        $selected = json_decode($Targets, true) ?: [];
-        $max = $this->speakerFields($selected, count($this->speakerOptions()));
+        $fields = [];
         for ($i = 1; $i <= 10; $i++) {
-            if ($i > 1 && ($selected[0] ?? '') === '' && ($selected[$i-1] ?? '') !== '') {
-                $this->UpdateFormField('VoiceTarget'.$i, 'value', '');
+            $fields[] = ['name'=>'VoiceTarget'.$i, 'type'=>'ValidationTextBox', 'visible'=>false];
+        }
+        if (empty($selected[0])) {
+            $selected = [];
+        }
+        foreach ($selected as $id) {
+            if ($id !== '') {
+                $devices[$id] ??= ['caption'=>$id.' (nicht verfügbar)', 'value'=>$id];
             }
-            $this->UpdateFormField('VoiceTarget'.$i, 'visible', $Speech && $i <= $max);
+        }
+        $boxes = [['type'=>'Label','caption'=>'Lautsprecher · ohne Häkchen gilt die globale Auswahl']];
+        $args = [];
+        foreach ($devices as $option) {
+            $id = $option['value'];
+            $name = 'Speaker'.bin2hex($id);
+            $args[] = 'if (!empty($'.$name.')) { $ids[] = hex2bin("'.bin2hex($id).'"); }';
+            $boxes[] = ['type'=>'CheckBox', 'name'=>$name, 'caption'=>$option['caption'],
+                'value'=>in_array($id, $selected, true)];
+        }
+        $change = '$ids = []; '.implode(' ', $args).' PZST_SpeakerChanged($id, json_encode($ids));';
+        foreach ($boxes as &$box) {
+            if ($box['type'] === 'CheckBox') {
+                $box['onChange'] = $change;
+            }
+        }
+        $fields[] = ['type'=>'ColumnLayout','name'=>'SpeakerChoices','visible'=>$visible,'items'=>$boxes];
+        return $fields;
+    }
+
+    public function SpeakerChanged(string $Targets): void
+    {
+        $ids = array_values(array_unique(json_decode($Targets, true, 512, JSON_THROW_ON_ERROR)));
+        if (count($ids) > 10) {
+            $this->UpdateFormField('Speaker'.bin2hex($ids[10]), 'value', false);
+            array_splice($ids, 10);
+            echo 'Maximal zehn Lautsprecher pro Regel.';
+        }
+        for ($i = 1; $i <= 10; $i++) {
+            $this->UpdateFormField('VoiceTarget'.$i, 'value', $ids[$i-1] ?? '');
         }
     }
 
-    public function SourceChanged(int $Source): void
+    public function SourceChanged(int $Source, bool $Display = false, bool $Speech = false): void
     {
         $this->UpdateFormField('Finish', 'value', false);
         $options = $this->choices($Source);
@@ -565,7 +571,7 @@ class InfoCenter extends IPSModuleStrict
             $this->UpdateFormField($field, 'value', $draft[$field] ?? 'bell');
         }
         $this->GroupChanged($draft['GroupName']);
-        $this->PushChanged($draft['AutoPush']);
+        $this->PushChanged($draft['AutoPush'], $Display, $Speech);
         if (in_array($draft['Op'], array_column($options, 'value'), true)) {
             $this->UpdateFormField('Op', 'value', $draft['Op']);
             $this->ConditionChanged($draft['Op']);
@@ -593,7 +599,7 @@ class InfoCenter extends IPSModuleStrict
     public function TestRule(string $Targets, string $Row): string
     {
         $rule = json_decode($Row, true, 512, JSON_THROW_ON_ERROR) + $this->ruleDefaults();
-        if (!$rule['Source'] || !IPS_VariableExists((int) $rule['Source']) || !trim($rule['Body'])) {
+        if (!$rule['Source'] || !IPS_VariableExists((int) $rule['Source']) || ($rule['AutoPush'] && !trim($rule['Body']))) {
             return 'Bitte eine Regel mit gültiger Variable und Nachricht auswählen.';
         }
         $rule['Test'] = true;
@@ -1017,7 +1023,13 @@ class InfoCenter extends IPSModuleStrict
     public function PushChanged(bool $Push, bool $Display = false, bool $Speech = false): void
     {
         foreach (self::PUSH_FIELDS as $field) {
-            $this->UpdateFormField($field, 'visible', $Push || ($field !== 'Sound' && ($Display || $Speech)));
+            $this->UpdateFormField($field, 'visible', $Push);
+        }
+        foreach (['DisplayText','DisplayClear'] as $field) {
+            $this->UpdateFormField($field, 'visible', $Display);
+        }
+        foreach (['SpeakerChoices','SpeechText','SpeechClear'] as $field) {
+            $this->UpdateFormField($field, 'visible', $Speech);
         }
     }
 
@@ -1308,7 +1320,7 @@ class InfoCenter extends IPSModuleStrict
         } elseif ($r['AutoPush'] && !in_array($this->channel($r['Target']), ['VISU', 'WFC'], true)) {
             return 'Globale Ziel-Visu auswählen (Kachel oder WebFront)';
         }
-        if ($r['AutoPush'] && !trim($r['Body'])) {
+        if ($r['AutoPush'] && $r['Target'] > 0 && !trim($r['Body'])) {
             return 'Nachricht fehlt';
         }
         $type = IPS_GetVariable((int) $r['Source'])['VariableType'];
@@ -1433,7 +1445,7 @@ class InfoCenter extends IPSModuleStrict
 
     private function keyFor(array $r): string
     {
-        unset($r['GroupName'], $r['CustomGroup'], $r['AutoPush']);
+        unset($r['GroupName'], $r['CustomGroup'], $r['AutoPush'], $r['DisplayText'], $r['DisplayClear'], $r['SpeechText'], $r['SpeechClear']);
         // Routing changes must not create another task or restart an active rule.
         for ($i = 1; $i <= 10; $i++) {
             unset($r['VoiceTarget'.$i]);
@@ -1578,11 +1590,16 @@ class InfoCenter extends IPSModuleStrict
             } else {
                 unset($tasks[$taskKey]);
             }
-            if (!empty($s['sent']) && trim($r['Clear'])) {
+            $clear = match ($r['Target']) {
+                self::DISPLAY => $r['DisplayClear'],
+                self::SPEECH => $r['SpeechClear'],
+                default => $r['Clear']
+            };
+            if (!empty($s['sent']) && trim($clear)) {
                 if ($now < ($s['retry'] ?? 0)) {
                     return;
                 }
-                $this->notify($r, $r['Clear'], $value, true);
+                $this->notify($r, $clear, $value, true);
             }
             unset($s['sent'], $s['retry'], $s['empty']);
             return;
@@ -1663,7 +1680,7 @@ class InfoCenter extends IPSModuleStrict
         return is_bool($value) ? ($value ? 'Ein' : 'Aus') : $raw;
     }
 
-    private function message(array $r, mixed $value, string $body, bool $clear = false): array
+    private function message(array $r, mixed $value, string $body, bool $clear = false, ?array &$tokens = null): array
     {
         $id = (int) $r['Source'];
         $raw = is_bool($value) ? (string) (int) $value : (string) $value;
@@ -1674,6 +1691,7 @@ class InfoCenter extends IPSModuleStrict
         $manualValue = str_starts_with($mode, 'Matter') ? (string) ($value / 2) : ($labels[$raw] ?? (is_bool($value) ? ($value ? 'Ein' : 'Aus') : $raw));
         $vars = ['{name}'=>IPS_GetName($id), '{gerät}'=>$device, '{anzeige}'=>$reading,
             '{wert}'=>$manualValue, '{roh}'=>$raw, '{zeit}'=>date('H:i')];
+        $tokens = $vars;
         $title = strtr($r['Title'], $vars);
         $text = strtr($body, $vars);
         if ($clear) {
@@ -1732,11 +1750,18 @@ class InfoCenter extends IPSModuleStrict
 
     private function notify(array $r, string $body, mixed $value, bool $clear): array
     {
-        [$title, $text] = $this->message($r, $value, $body, $clear);
+        [$title, $text] = $this->message($r, $value, $body, $clear, $tokens);
         $prefix = $clear ? 'Entwarnung' : (($r['Test'] ?? false) ? 'TEST' : $r['Priority']);
         $text = $this->shorten($text, 256);
         if ($r['Target'] < 0) {
-            $message = preg_replace('/\s+/u', ' ', $prefix . ' – ' . $title . '. ' . $text);
+            $template = $clear ? $body : trim($r[$r['Target'] === self::SPEECH ? 'SpeechText' : 'DisplayText']);
+            $tokens['{meldung}'] = $clear ? $text : trim($title . '. ' . $text);
+            $tokens['{titel}'] = $title;
+            $tokens['{nachricht}'] = $text;
+            $message = trim(preg_replace('/\s+/u', ' ', strtr($template === '' ? '{meldung}' : $template, $tokens)));
+            if (!empty($r['Problem'])) {
+                $message = $tokens['{meldung}'];
+            }
             $partial = $this->deliverExternal($r['Target'], $message, [], $r);
             if ($partial !== '') {
                 if (!empty($r['Test'])) {

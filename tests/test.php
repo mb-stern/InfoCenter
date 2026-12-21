@@ -593,7 +593,7 @@ check($speaker[0]===$settings['VoiceURL'] && $speaker[2]['token']==='test-secret
 check(!str_contains(json_encode($m->tile).$m->history,'test-secret'),'Keine Zugangsdaten in Kachel oder Verlauf');
 $m->requests=$out=[];
 $result=$m->TestRule('[2,3,2]',json_encode($row));
-check(count($out)===2 && count($m->requests)===2 && substr_count($result,'angenommen')===4 && str_starts_with($m->requests[1][2]['speech'],'TEST'),'Regeltest kombiniert alle Kanäle');
+check(count($out)===2 && count($m->requests)===2 && substr_count($result,'angenommen')===4 && !str_starts_with($m->requests[1][2]['speech'],'TEST'),'Regeltest kombiniert alle Kanäle');
 $m->accept=false;
 $result=$m->TestRule('[2]',json_encode($row));
 check(!str_contains($result,'test-secret') && substr_count($result,'nicht bestätigt')===2 && str_contains($result,'angenommen'),'Getrennte Fehler ohne Antwortdaten');
@@ -680,10 +680,13 @@ $m->settings['VoiceSpeakers']=json_encode([
     ['Speaker'=>'Bad','DeviceID'=>'bath','Selected'=>false],
     ['Speaker'=>'Büro','DeviceID'=>'office','Selected'=>false]]);
 $editor=array_column(json_decode($m->RuleForm(1,'Ein','Manuell','','',false,false,false,true,'["bath"]'),true),null,'name');
-check($editor['VoiceTarget1']['visible'] && $editor['VoiceTarget2']['visible'] && !$editor['VoiceTarget3']['visible'] && $editor['VoiceTarget1']['options'][2]['caption']==='Bad','Lautsprecherauswahl direkt im Regeldialog');
+$boxes=array_column($editor['SpeakerChoices']['items'],null,'name');
+check($editor['SpeakerChoices']['visible'] && $boxes['Speaker'.bin2hex('bath')]['value'] && !$boxes['Speaker'.bin2hex('office')]['value'],'Lautsprecher als Häkchen direkt im Regeldialog');
+token_get_all('<?php '.$boxes['Speaker'.bin2hex('bath')]['onChange'],TOKEN_PARSE);
 token_get_all('<?php '.$editor['ToVoiceMonkey']['onChange'],TOKEN_PARSE);
-$m->SpeakerChanged(false,'["bath"]');
-check(!$m->fields['VoiceTarget1Visible'],'Lautsprecherfelder ohne Ansage ausblenden');
+$m->SpeakerChanged('["bath"]');
+$m->PushChanged(false,false,false);
+check(!$m->fields['SpeakerChoicesVisible'] && $m->fields['VoiceTarget1']==='bath','Lautsprecherfelder ohne Ansage ausblenden');
 $rule=['Enabled'=>true,'Source'=>1,'AutoPush'=>false,'ToVoiceMonkey'=>true,'VoiceTarget1'=>'bath'];
 $m->TestRule('[]',json_encode($rule));
 check($m->requests[0][2]['device']==='bath','Regeltest nur im Bad trotz globaler Küche');
@@ -699,3 +702,20 @@ $m->TestRule('[]',json_encode($rule));
 check($m->requests[2][2]['device']==='kitchen','Globale Auswahl ignoriert weitere Felder');
 $rule['VoiceTarget1']='missing';
 check(str_contains($m->TestRule('[]',json_encode($rule)),'nicht verfügbar') && count($m->requests)===3,'Kein Ausweichen auf fremde Räume');
+
+check(!$editor['Priority']['visible'] && !$editor['Sound']['visible'] && $editor['SpeechText']['visible'] && !$editor['DisplayText']['visible'],'Nur Stimme ohne Push-Einstellungen');
+$m=new OutputTest();
+$m->settings=$settings;
+$values[1]=true;
+$out=[];
+$rule=['Enabled'=>true,'Source'=>1,'Priority'=>'Alarm','AutoPush'=>true,'Title'=>'Push','Body'=>'Nur Handy','ToVoiceMonkey'=>true,'ToLaMetric'=>true,
+    'SpeechText'=>'Fenster ist {anzeige}.','DisplayText'=>'Status {roh}','SpeechClear'=>'Wieder zu','Clear'=>'OK'];
+$m->rules=[$rule];
+$m->ApplyChanges();
+$m->Tick();
+check($out[0][1]==='Alarm – Push' && $out[0][2]==='Nur Handy' && $m->requests[0][2]['model']['frames'][0]['text']==='Status 1' && $m->requests[1][2]['speech']==='Fenster ist Ein.','Drei getrennte Texte, Priorität nur bei Push');
+$m->TestRule('[2]',json_encode($rule));
+check($m->requests[3][2]['speech']==='Fenster ist Ein.' && $m->requests[2][2]['model']['frames'][0]['text']==='Status 1','Regeltest mit eigenen Kanaltexten');
+$values[1]=false;
+$m->Tick();
+check(count($m->requests)===5 && $m->requests[4][2]['speech']==='Wieder zu' && $out[2][2]==='OK','Entwarnung pro Ausgabe');
