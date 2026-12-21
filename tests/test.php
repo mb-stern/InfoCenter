@@ -719,3 +719,33 @@ check($m->requests[3][2]['speech']==='Fenster ist Ein.' && $m->requests[2][2]['m
 $values[1]=false;
 $m->Tick();
 check(count($m->requests)===5 && $m->requests[4][2]['speech']==='Wieder zu' && $out[2][2]==='OK','Entwarnung pro Ausgabe');
+
+foreach ($form['elements'][1]['columns'] as $col) {
+    if (empty($col['width']) || !array_key_exists('add',$col)) throw new Exception('Ungültige Regelspalte '.$col['name']);
+}
+$names=array_column($form['elements'][1]['columns'],'name');
+check(count($names)===count(array_unique($names)),'Regelspalten eindeutig mit Breite und Standardwert');
+$m=new InfoCenter();
+$out=[];
+$m->rules=[['Source'=>202,'Enabled'=>true,'GroupName'=>'Fenster','Op'=>'Ein','Clear'=>'Fenster zu']];
+$values[202]=true;
+$fixture[202]=['ObjectName'=>'Obergeschoss\\Büro\\Fenster Ankleide\\Status'];
+$m->ApplyChanges();
+$m->Tick();
+check(count($out)===1 && !$m->tile['tasks'] && str_contains($m->tile['groups'][0]['summary'],'Fenster Ankleide') && str_contains($m->tile['groups'][0]['summary'],'offen'),'Fenster oben mit Namen und Push ohne Quittierung');
+$values[202]=false;
+$m->Tick();
+check(count($out)===2 && !$m->tile['tasks'] && $m->tile['groups'][0]['summary']==='Alle Fenster geschlossen','Fenster schliesst ohne Aufgabe');
+$m=new InfoCenter();
+$m->rules=[];
+foreach ([701,702,703] as $id) {
+    $samples[$id]=['VariableType'=>1,'VariableUpdated'=>1];
+    $values[$id]=10;
+    $m->rules[]=['Source'=>$id,'Enabled'=>true,'BatteryMode'=>'Prozent','GroupName'=>'Batterien'];
+}
+$m->ApplyChanges();
+$m->Tick();
+check(count($m->tile['tasks'])===3,'Drei aktive Batterien');
+$values[701]=80;
+$m->Tick();
+check(count($m->tile['tasks'])===2 && $m->tile['groups'][0]['summary']==='Batterien · 2 von 3 aktiv','Entwarnte Batterie verschwindet aus der Aufgabenliste');

@@ -215,6 +215,16 @@ class InfoCenter extends IPSModuleStrict
         $name = $group['name'];
         $count = count($group['items']);
         $total = $group['total'];
+        if ($name === 'Fenster' && $count) {
+            $labels = [];
+            foreach ($group['items'] as $item) {
+                $state = preg_match('/^(offen|geöffnet|open|opened)$/iu', trim($item['value'])) ? 'offen' : $item['value'];
+                $labels[] = $item['device'] . ' · ' . $state;
+            }
+            $prefix = str_starts_with($labels[0], 'Fenster ') ? '' : 'Fenster · ';
+            return $prefix . implode(' / ', $labels)
+                . ($group['invalid'] ? ' · ' . $group['invalid'] . ' nicht verfügbar' : '');
+        }
         if ($group['invalid']) {
             return $name . ' · ' . $count . ' aktiv · ' . $group['invalid'] . ' nicht verfügbar';
         }
@@ -239,6 +249,22 @@ class InfoCenter extends IPSModuleStrict
 
     private function tileData(array $tasks, array $groups): array
     {
+        // Filter the view only. Previously stored tasks may predate group metadata.
+        $kinds = [];
+        if ($tasks) {
+            foreach ($this->rules() as $rule) {
+                unset($rule['Target']);
+                $kinds[$this->keyFor($rule)] = $rule['GroupName'];
+            }
+        }
+        foreach ($tasks as $key => $task) {
+            $groupName = $kinds[$key] ?? null;
+            $legacy = $groupName === null && in_array($task['item']['title'] ?? '',
+                ['Fenster geöffnet', 'Batterie wechseln', 'Batterie leer'], true);
+            if ($groupName === 'Fenster' || (empty($task['active']) && ($groupName === 'Batterien' || $legacy))) {
+                unset($tasks[$key]);
+            }
+        }
         foreach ($groups as &$group) {
             foreach ($group['items'] as &$item) {
                 $task = $tasks[$item['key']] ?? [];
@@ -264,7 +290,10 @@ class InfoCenter extends IPSModuleStrict
         $this->SetBuffer('GroupState', $signature);
         $data = $this->tileData($tasks, $groups);
         if ($feedback !== '') {
-            $data = ['tasks'=>$this->taskList($tasks), 'groups'=>$groups, 'feedback'=>$feedback];
+            if (!$groups) {
+                $data = ['tasks'=>$data, 'groups'=>[]];
+            }
+            $data['feedback'] = $feedback;
         }
         $this->UpdateVisualizationValue(json_encode($data, JSON_INVALID_UTF8_SUBSTITUTE));
     }
@@ -1612,7 +1641,7 @@ class InfoCenter extends IPSModuleStrict
             $r['Priority'] = 'Alarm';
         }
         [$title, $text] = $this->notify($r, $r['Body'], $value, false);
-        if (empty($tasks[$taskKey]['active']) || ($empty && empty($tasks[$taskKey]['empty']))) {
+        if ($r['GroupName'] !== 'Fenster' && (empty($tasks[$taskKey]['active']) || ($empty && empty($tasks[$taskKey]['empty'])))) {
             unset($tasks[$taskKey]);
             $tasks[$taskKey] = [
                 'active'=>true, 'empty'=>$empty,

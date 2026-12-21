@@ -287,22 +287,6 @@
                     }
                 },
                 {
-                    "name": "ToLaMetric",
-                    "caption": "Auf LaMetric anzeigen",
-                    "type": "CheckBox",
-                    "onChange": "PZST_PushChanged($id, (bool) $AutoPush, (bool) ($ToLaMetric ?? false), (bool) ($ToVoiceMonkey ?? false));"
-                },
-                {"type":"ValidationTextBox","name":"DisplayText","caption":"Anzeigetext auf LaMetric"},
-                {"type":"ValidationTextBox","name":"DisplayClear","caption":"LaMetric-Entwarnung (optional)"},
-                {
-                    "name": "ToVoiceMonkey",
-                    "caption": "Über Voice Monkey ansagen",
-                    "type": "CheckBox",
-                    "onChange": "PZST_PushChanged($id, (bool) $AutoPush, (bool) ($ToLaMetric ?? false), (bool) ($ToVoiceMonkey ?? false));"
-                },
-                {"type":"ValidationTextBox","name":"SpeechText","caption":"Ansagetext"},
-                {"type":"ValidationTextBox","name":"SpeechClear","caption":"Gesprochene Entwarnung (optional)"},
-                {
                     "name": "BatteryMode",
                     "caption": "Batterieauswertung",
                     "add": "Manuell",
