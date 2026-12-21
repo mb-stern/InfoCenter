@@ -1200,7 +1200,7 @@
         },
         {
             "type": "ExpansionPanel",
-            "caption": "LaMetric und Voice Monkey (optional)",
+            "caption": "LaMetric (optional)",
             "expanded": false,
             "items": [
                 {
@@ -1214,7 +1214,7 @@
                 {
                     "type": "ValidationTextBox",
                     "name": "LaMetricURL",
-                    "caption": "LaMetric Geräte-URL"
+                    "caption": "LaMetric IP-Adresse oder Geräte-URL"
                 },
                 {
                     "type": "PasswordTextBox",
@@ -1242,6 +1242,21 @@
                     "caption": "LaMetric · User → My Devices → API Key",
                     "link": true,
                     "onClick": "echo 'https://developer.lametric.com/';"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Nach dem Übernehmen LaMetric in den gewünschten Regeln aktivieren."
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Voice Monkey (optional)",
+            "expanded": false,
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Prüfung und Test verwenden die aktuellen Eingaben. Übernehmen speichert die Einstellungen."
                 },
                 {
                     "type": "Label",

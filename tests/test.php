@@ -595,7 +595,7 @@ $result=$m->TestRule('[]',json_encode($row));
 check(!$m->requests && str_contains($result,'HTTPS') && str_contains($result,'Schlüssel'),'Fehlender Schlüssel und unsichere Sprach-URL blockiert');
 
 $links=[];
-array_walk_recursive($form['elements'][6],function($v,$k) use (&$links){if($k==='onClick' && str_starts_with($v,"echo 'https://")) $links[]=$v;});
+array_walk_recursive(array_slice($form['elements'],6),function($v,$k) use (&$links){if($k==='onClick' && str_starts_with($v,"echo 'https://")) $links[]=$v;});
 check($links===["echo 'https://developer.lametric.com/';","echo 'https://app.voicemonkey.io/speakers';","echo 'https://voicemonkey.io/pricing';"],'Herstellerlinks ohne Zugangsdaten');
 
 class SpeakerTest extends OutputTest {
@@ -633,7 +633,8 @@ check(str_contains($m->TestOutput(true),'auswählen') && count($m->requests)===6
 $m->settings['VoiceSpeakers']=json_encode(array_map(fn($i)=>['DeviceID'=>'speaker'.$i,'Selected'=>true],range(1,11)));
 check(str_contains($m->TestOutput(true),'1 bis 10') && count($m->requests)===6,'Höchstens zehn Lautsprecher');
 
-$panel=$form['elements'][6]['items'];
+$panel=$form['elements'][7]['items'];
+check($form['elements'][6]['caption']==='LaMetric (optional)' && $form['elements'][7]['caption']==='Voice Monkey (optional)' && !in_array('VoiceToken',array_column($form['elements'][6]['items'],'name')) && !in_array('LaMetricKey',array_column($panel,'name')),'Getrennte Ausgabebereiche');
 $list=array_column(array_filter($panel,fn($f)=>($f['name']??'')==='VoiceSpeakers'),null,'name')['VoiceSpeakers'];
 $columns=array_column($list['columns'],null,'name');
 check($columns['Speaker']['save'] && $columns['DeviceID']['save'],'Lautsprechername und ID bleiben nach Übernehmen erhalten');
@@ -658,3 +659,7 @@ check($m->requests[3][2]['device']==='kitchen','Test überschreibt gespeichertes
 $draft=['url'=>'https://api-v2.voicemonkey.io/announcement','key'=>'demo','rows'=>[['Selected'=>true,'DeviceID'=>'demo']]];
 $before=count($m->requests);
 check(str_contains($m->TestOutput(true,json_encode($draft)),'V3-URL') && count($m->requests)===$before,'Nur Voice Monkey V3 senden');
+
+$m=new SpeakerTest();
+$m->reply=['model'=>'LM'];
+check(str_contains($m->CheckOutput(false,json_encode(['url'=>'192.168.1.50','key'=>'demo'])),'Schlüssel OK') && $m->requests[0][0]==='http://192.168.1.50:8080/api/v2/device','LaMetric-IP mit Standardport');

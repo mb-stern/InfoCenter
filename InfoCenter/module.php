@@ -1040,11 +1040,14 @@ class InfoCenter extends IPSModuleStrict
             throw new RuntimeException('Unvollständige Formulareingaben. Bitte Formular neu öffnen.');
         }
         $url = trim($draft['url'] ?? $this->ReadPropertyString($voice ? 'VoiceURL' : 'LaMetricURL'));
+        if (!$voice && filter_var($url, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            $url = 'http://' . $url . ':8080';
+        }
         $parts = parse_url($url);
         if (!filter_var($url, FILTER_VALIDATE_URL) || empty($parts['host']) ||
             !in_array($parts['scheme'], $voice ? ['https'] : ['http','https'], true) ||
             array_intersect(['user','pass','fragment','query'], array_keys($parts)) || str_contains($url, '\\')) {
-            throw new RuntimeException('Ungültige Geräte- oder Dienst-URL. Voice Monkey benötigt HTTPS.');
+            throw new RuntimeException($voice ? 'Voice Monkey benötigt eine gültige HTTPS-URL.' : 'Bitte die LaMetric-IP oder Geräte-URL prüfen.');
         }
         $headers = ['Content-Type: application/json', 'Accept: application/json'];
         if ($voice) {
@@ -1111,7 +1114,10 @@ class InfoCenter extends IPSModuleStrict
         $status = curl_getinfo($handle, CURLINFO_HTTP_CODE);
         curl_close($handle);
         if (in_array($status, [401,403], true)) {
-            throw new RuntimeException('Zugriff abgelehnt. Token, Schlüssel oder Berechtigung prüfen.');
+            $local = in_array('Accept: application/json', $headers, true) && str_contains($url, '/api/v2/device');
+            throw new RuntimeException($local
+                ? 'LaMetric – Zugriff abgelehnt (HTTP ' . $status . '). Geräte-IP und Device API Key unter My Devices prüfen.'
+                : 'Voice Monkey – Zugriff abgelehnt (HTTP ' . $status . '). Token und Berechtigungen prüfen.');
         }
         if ($response === false || $status < 200 || $status >= 300) {
             throw new RuntimeException($status ? 'HTTP-Fehler ' . $status : 'Verbindung fehlgeschlagen.');
