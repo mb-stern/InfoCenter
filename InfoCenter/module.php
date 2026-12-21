@@ -351,7 +351,7 @@ class InfoCenter extends IPSModuleStrict
     public function GetConfigurationForm(): string
     {
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true);
-        $form['elements'][2]['form'] = 'return json_decode(PZST_RuleForm($id, (int) ($Rules["Source"] ?? 0), (string) ($Rules["Op"] ?? "Ein"), (string) ($Rules["BatteryMode"] ?? "Manuell"), (string) ($Rules["Limit"] ?? ""), (string) ($Rules["GroupName"] ?? ""), (bool) ($Rules["AutoPush"] ?? true), (bool) ($Rules["Finish"] ?? false), (bool) ($Rules["ToLaMetric"] ?? false), (bool) ($Rules["ToVoiceMonkey"] ?? false)), true);';
+        $form['elements'][1]['form'] = 'return json_decode(PZST_RuleForm($id, (int) ($Rules["Source"] ?? 0), (string) ($Rules["Op"] ?? "Ein"), (string) ($Rules["BatteryMode"] ?? "Manuell"), (string) ($Rules["Limit"] ?? ""), (string) ($Rules["GroupName"] ?? ""), (bool) ($Rules["AutoPush"] ?? true), (bool) ($Rules["Finish"] ?? false), (bool) ($Rules["ToLaMetric"] ?? false), (bool) ($Rules["ToVoiceMonkey"] ?? false), json_encode([$Rules["VoiceTarget1"] ?? "",$Rules["VoiceTarget2"] ?? "",$Rules["VoiceTarget3"] ?? "",$Rules["VoiceTarget4"] ?? "",$Rules["VoiceTarget5"] ?? "",$Rules["VoiceTarget6"] ?? "",$Rules["VoiceTarget7"] ?? "",$Rules["VoiceTarget8"] ?? "",$Rules["VoiceTarget9"] ?? "",$Rules["VoiceTarget10"] ?? ""])), true);';
         $estimated = [];
         foreach (json_decode($this->ReadPropertyString('Rules'), true) ?: [] as $row) {
             if (($row['BatteryMode'] ?? '') === 'Volt' && ($row['CellType'] ?? '') === 'V3') {
@@ -359,7 +359,7 @@ class InfoCenter extends IPSModuleStrict
             }
         }
         if ($estimated) {
-            $form['elements'][5]['items'][5]['caption'] .= ' · 3 V (geschätzt) bei ' . count($estimated) . (count($estimated) === 1 ? ' Variable' : ' Variablen');
+            $form['elements'][4]['items'][5]['caption'] .= ' · 3 V (geschätzt) bei ' . count($estimated) . (count($estimated) === 1 ? ' Variable' : ' Variablen');
         }
         return json_encode($form);
     }
@@ -421,9 +421,9 @@ class InfoCenter extends IPSModuleStrict
         return in_array($op, ['=', '!=', '<', '<=', '>', '>='], true);
     }
 
-    public function RuleForm(int $Source, string $Op, string $Mode, string $Limit, string $Group = '', bool $Push = true, bool $Finish = false, bool $Display = false, bool $Speech = false): string
+    public function RuleForm(int $Source, string $Op, string $Mode, string $Limit, string $Group = '', bool $Push = true, bool $Finish = false, bool $Display = false, bool $Speech = false, string $Targets = '[]'): string
     {
-        $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true)['elements'][2]['form'];
+        $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true)['elements'][1]['form'];
         $options = $this->choices($Source);
         $automatic = $Mode !== 'Manuell' && $Mode !== '';
         if ($automatic) {
@@ -445,7 +445,28 @@ class InfoCenter extends IPSModuleStrict
                 $field['visible'] = $Display || $this->ReadPropertyString('LaMetricURL') !== '';
             }
             if ($field['name'] === 'ToVoiceMonkey') {
-                $field['visible'] = $Speech || $this->speakerIDs() !== [];
+                $devices = $this->speakerOptions();
+                $field['visible'] = $Speech || $devices || $this->speakerIDs();
+                $selected = json_decode($Targets, true) ?: [];
+                $args = [];
+                for ($i = 1; $i <= 10; $i++) {
+                    $args[] = '$VoiceTarget' . $i . ' ?? ""';
+                }
+                $change = 'PZST_SpeakerChanged($id, (bool) $ToVoiceMonkey, json_encode([' . implode(',', $args) . ']));';
+                $field['onChange'] .= ' ' . $change;
+                $extra = [];
+                for ($i = 1; $i <= 10; $i++) {
+                    $id = (string) ($selected[$i-1] ?? '');
+                    $options = $devices;
+                    if ($id !== '' && !isset($options[$id])) {
+                        $options[$id] = ['caption'=>$id . ' (nicht verfügbar)', 'value'=>$id];
+                    }
+                    $extra[] = ['type'=>'Select','name'=>'VoiceTarget'.$i,
+                        'caption'=>$i === 1 ? 'Lautsprecher' : 'Weiterer Lautsprecher',
+                        'visible'=>$Speech && $i <= $this->speakerFields($selected, count($devices)),
+                        'options'=>array_merge([['caption'=>$i === 1 ? 'Globale Auswahl' : 'Keiner','value'=>'']], array_values($options)),
+                        'onChange'=>$change];
+                }
             }
             if ($field['name'] === 'CustomGroup') {
                 $field['visible'] = $Group === 'Eigene Gruppe';
@@ -473,7 +494,48 @@ class InfoCenter extends IPSModuleStrict
                 $field['visible'] = !$automatic && $this->needsLimit($Op);
             }
         }
+        unset($field);
+        $position = array_search('ToVoiceMonkey', array_column($form, 'name'), true);
+        array_splice($form, $position + 1, 0, $extra);
         return json_encode($form);
+    }
+
+    private function speakerOptions(): array
+    {
+        $options = [];
+        foreach (json_decode($this->ReadPropertyString('VoiceSpeakers'), true) ?: [] as $row) {
+            $id = trim((string) ($row['DeviceID'] ?? ''));
+            if ($id !== '') {
+                $options[$id] = ['caption'=>trim($row['Speaker'] ?? '') ?: $id, 'value'=>$id];
+            }
+        }
+        return $options;
+    }
+
+    private function speakerFields(array $selected, int $count): int
+    {
+        if (($selected[0] ?? '') === '') {
+            return 1;
+        }
+        $last = 1;
+        foreach ($selected as $i => $value) {
+            if ($value !== '') {
+                $last = $i + 1;
+            }
+        }
+        return min(10, $last + (int) ($last < $count));
+    }
+
+    public function SpeakerChanged(bool $Speech, string $Targets): void
+    {
+        $selected = json_decode($Targets, true) ?: [];
+        $max = $this->speakerFields($selected, count($this->speakerOptions()));
+        for ($i = 1; $i <= 10; $i++) {
+            if ($i > 1 && ($selected[0] ?? '') === '' && ($selected[$i-1] ?? '') !== '') {
+                $this->UpdateFormField('VoiceTarget'.$i, 'value', '');
+            }
+            $this->UpdateFormField('VoiceTarget'.$i, 'visible', $Speech && $i <= $max);
+        }
     }
 
     public function SourceChanged(int $Source): void
@@ -678,7 +740,7 @@ class InfoCenter extends IPSModuleStrict
     private function ruleDefaults(): array
     {
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true);
-        return array_column($form['elements'][2]['columns'], 'add', 'name');
+        return array_column($form['elements'][1]['columns'], 'add', 'name');
     }
 
     private function classify(array $v, array $obj, array $profile): ?array
@@ -1033,7 +1095,27 @@ class InfoCenter extends IPSModuleStrict
         return array_values(array_unique($ids));
     }
 
-    private function externalRequest(int $id, string $message, bool $check = false, array $draft = []): array
+    private function ruleSpeakers(array $rule): array
+    {
+        if (($rule['VoiceTarget1'] ?? '') === '') {
+            return [];
+        }
+        $known = $this->speakerOptions();
+        $ids = [];
+        for ($i = 1; $i <= 10; $i++) {
+            $id = (string) ($rule['VoiceTarget'.$i] ?? '');
+            if ($id === '') {
+                continue;
+            }
+            if (!isset($known[$id])) {
+                throw new RuntimeException('Lautsprecher nicht verfügbar. Bitte Auswahl in der Regel prüfen.');
+            }
+            $ids[] = $id;
+        }
+        return array_values(array_unique($ids));
+    }
+
+    private function externalRequest(int $id, string $message, bool $check = false, array $draft = [], array $rule = []): array
     {
         $voice = $id === self::SPEECH;
         if ($draft && (!isset($draft['url'], $draft['key']) || ($voice && !is_array($draft['rows'] ?? null)))) {
@@ -1062,7 +1144,7 @@ class InfoCenter extends IPSModuleStrict
             if ($check) {
                 return [substr(rtrim($url, '/'), 0, -8) . 'devices', ['Accept: application/json', 'Authorization: Bearer ' . $token], []];
             }
-            $ids = $this->speakerIDs($draft['rows'] ?? null);
+            $ids = $this->ruleSpeakers($rule) ?: $this->speakerIDs($draft['rows'] ?? null);
             foreach ($draft['rows'] ?? [] as $row) {
                 if (!empty($row['Selected']) && empty($row['DeviceID'])) {
                     throw new RuntimeException('Geräte-ID fehlt. Bitte Lautsprecher neu laden und erneut auswählen.');
@@ -1159,12 +1241,12 @@ class InfoCenter extends IPSModuleStrict
         }
     }
 
-    private function deliverExternal(int $id, string $message, array $draft = []): string
+    private function deliverExternal(int $id, string $message, array $draft = [], array $rule = []): string
     {
-        $result = $this->sendJSON(...$this->externalRequest($id, $message, false, $draft));
+        $result = $this->sendJSON(...$this->externalRequest($id, $message, false, $draft, $rule));
         if ($id === self::SPEECH && ($result['data'] ?? '') === 'PARTIAL') {
             $ok = count(array_filter($result['devices'] ?? [], static fn($d) => ($d['ok'] ?? false) === true));
-            return 'Voice Monkey – nur ' . $ok . ' von ' . count($this->speakerIDs($draft['rows'] ?? null)) . ' Lautsprechern bestätigt.';
+            return 'Voice Monkey – nur ' . $ok . ' von ' . count($this->ruleSpeakers($rule) ?: $this->speakerIDs($draft['rows'] ?? null)) . ' Lautsprechern bestätigt.';
         }
         $ok = $id === self::SPEECH ? ($result['success'] ?? false) === true : isset($result['success']['id']);
         if (!$ok) {
@@ -1210,7 +1292,7 @@ class InfoCenter extends IPSModuleStrict
         }
         if ($r['AutoPush'] && $r['Target'] < 0) {
             try {
-                $this->externalRequest($r['Target'], '');
+                $this->externalRequest($r['Target'], '', false, [], $r);
             } catch (Throwable $e) {
                 return $e->getMessage();
             }
@@ -1343,6 +1425,10 @@ class InfoCenter extends IPSModuleStrict
     private function keyFor(array $r): string
     {
         unset($r['GroupName'], $r['CustomGroup'], $r['AutoPush']);
+        // Routing changes must not create another task or restart an active rule.
+        for ($i = 1; $i <= 10; $i++) {
+            unset($r['VoiceTarget'.$i]);
+        }
         if (empty($r['Finish'])) {
             unset($r['Finish'], $r['FinishMinutes']);
         } elseif (!in_array($r['Op'], ['<','<='], true)) {
@@ -1642,7 +1728,7 @@ class InfoCenter extends IPSModuleStrict
         $text = $this->shorten($text, 256);
         if ($r['Target'] < 0) {
             $message = preg_replace('/\s+/u', ' ', $prefix . ' – ' . $title . '. ' . $text);
-            $partial = $this->deliverExternal($r['Target'], $message);
+            $partial = $this->deliverExternal($r['Target'], $message, [], $r);
             if ($partial !== '') {
                 if (!empty($r['Test'])) {
                     throw new RuntimeException($partial);

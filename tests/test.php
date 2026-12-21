@@ -164,7 +164,7 @@ check(count($m->fields['Rules'])===2 && count($m->fields['Suggestions'])===7,'Ke
 
 $form=json_decode(file_get_contents(__DIR__.'/../InfoCenter/form.json'),true,512,JSON_THROW_ON_ERROR);
 $names=array_column($form['elements'],'name');
-$panel=$form['elements'][4]['items'];
+$panel=$form['elements'][3]['items'];
 check(in_array('Rules',$names,true) && $panel[2]['name']==='Suggestions','Regeln und Vorschläge im selben Formularbereich');
 $buttons=[$panel[1],...$panel[3]['items']];
 foreach ($buttons as $button) {
@@ -223,7 +223,7 @@ check(array_column($out,0)===[2,3],'Regeltest einmal je Visu');
 check($out[0][2]==='Stand 69' && $out[1][3]==='duck' && $out[0][1]==='TEST – Tür' && $out[0][1]===$out[1][1] && $before===$m->history,'Identischer Testtitel und unveränderter Versandstatus');
 check(str_contains($m->TestRule('[]',$row),'auswählen') && count($out)===2,'Kein Test ohne Ziel');
 check(str_contains($m->TestRule('[2]','{}'),'Regel') && count($out)===2,'Kein Versand ohne Regel');
-$btn=$form['elements'][3];
+$btn=$form['elements'][2];
 token_get_all('<?php '.$btn['onClick'], TOKEN_PARSE);
 check($btn['caption']==='Markierte Regel testen' && !empty($btn['confirm']) && str_contains($btn['onClick'],'PZST_TestRule(') && substr_count(json_encode($form),'PZST_TestRule')===1,'Genau ein Testbutton unter der Regeltabelle');
 
@@ -264,7 +264,7 @@ $fixture[118]['ObjectName']='Akku Li-Ion';
 $m->Suggest('[]',0);
 check(!in_array(118,array_column($m->fields['Suggestions'],'ID')),'Akku nicht als Voltregel vorschlagen');
 
-$limits=$form['elements'][5]['items'];
+$limits=$form['elements'][4]['items'];
 check($limits[1]['items'][1]['name']==='LowPercent' && $limits[3]['items'][1]['name']==='VoltV1p5Low' && $limits[4]['items'][1]['name']==='VoltPairLow' && !$limits[5]['expanded'] && count($limits[5]['items'])===8,'Prozent und Volt direkt untereinander');
 check(!preg_match('/kritisch|Critical|wichtige Geräte/i',json_encode($form, JSON_UNESCAPED_UNICODE)),'Keine Sondergrenzen im Formular');
 
@@ -294,7 +294,7 @@ check($m->fields['Op']==='Status 0' && !$m->fields['Limit'],'Variablenwechsel');
 $m->ConditionChanged('>');
 check($m->fields['Limit']===true,'Wert nur bei freiem Vergleich');
 $dynamic=json_decode($m->GetConfigurationForm(),true);
-token_get_all('<?php '.$dynamic['elements'][2]['form'],TOKEN_PARSE);
+token_get_all('<?php '.$dynamic['elements'][1]['form'],TOKEN_PARSE);
 check(!preg_match('/Presence|Delay|Repeat|Cooldown|Until|Away/',json_encode($dynamic)),'Keine Zeit- und Anwesenheitsfelder');
 
 $m=new InfoCenter();
@@ -492,7 +492,7 @@ check($out[6][1]==='TEST – Noch kein Messwert','Kein falsches OK bei fehlendem
 
 $m->rules=[['BatteryMode'=>'Volt']+$volt];
 $m->rules[0]['CellType']='V3';
-$optional=json_decode($m->GetConfigurationForm(),true)['elements'][5];
+$optional=json_decode($m->GetConfigurationForm(),true)['elements'][4];
 check(!$optional['expanded'] && str_contains($optional['items'][5]['caption'],'3 V (geschätzt)'),'Optionale Batteriegrenzen und Hinweis auf Schätzung');
 
 $m=new InfoCenter();
@@ -595,7 +595,7 @@ $result=$m->TestRule('[]',json_encode($row));
 check(!$m->requests && str_contains($result,'HTTPS') && str_contains($result,'Schlüssel'),'Fehlender Schlüssel und unsichere Sprach-URL blockiert');
 
 $links=[];
-array_walk_recursive(array_slice($form['elements'],6),function($v,$k) use (&$links){if($k==='onClick' && str_starts_with($v,"echo 'https://")) $links[]=$v;});
+array_walk_recursive(array_slice($form['elements'],5),function($v,$k) use (&$links){if($k==='onClick' && str_starts_with($v,"echo 'https://")) $links[]=$v;});
 check($links===["echo 'https://developer.lametric.com/';","echo 'https://app.voicemonkey.io/speakers';","echo 'https://voicemonkey.io/pricing';"],'Herstellerlinks ohne Zugangsdaten');
 
 class SpeakerTest extends OutputTest {
@@ -633,8 +633,8 @@ check(str_contains($m->TestOutput(true),'auswählen') && count($m->requests)===6
 $m->settings['VoiceSpeakers']=json_encode(array_map(fn($i)=>['DeviceID'=>'speaker'.$i,'Selected'=>true],range(1,11)));
 check(str_contains($m->TestOutput(true),'1 bis 10') && count($m->requests)===6,'Höchstens zehn Lautsprecher');
 
-$panel=$form['elements'][7]['items'];
-check($form['elements'][6]['caption']==='LaMetric (optional)' && $form['elements'][7]['caption']==='Voice Monkey (optional)' && !in_array('VoiceToken',array_column($form['elements'][6]['items'],'name')) && !in_array('LaMetricKey',array_column($panel,'name')),'Getrennte Ausgabebereiche');
+$panel=$form['elements'][6]['items'];
+check($form['elements'][5]['caption']==='LaMetric (optional)' && $form['elements'][6]['caption']==='Voice Monkey (optional)' && !in_array('VoiceToken',array_column($form['elements'][5]['items'],'name')) && !in_array('LaMetricKey',array_column($panel,'name')),'Getrennte Ausgabebereiche');
 $list=array_column(array_filter($panel,fn($f)=>($f['name']??'')==='VoiceSpeakers'),null,'name')['VoiceSpeakers'];
 $columns=array_column($list['columns'],null,'name');
 check($columns['Speaker']['save'] && $columns['DeviceID']['save'],'Lautsprechername und ID bleiben nach Übernehmen erhalten');
@@ -663,3 +663,30 @@ check(str_contains($m->TestOutput(true,json_encode($draft)),'V3-URL') && count($
 $m=new SpeakerTest();
 $m->reply=['model'=>'LM'];
 check(str_contains($m->CheckOutput(false,json_encode(['url'=>'192.168.1.50','key'=>'demo'])),'Schlüssel OK') && $m->requests[0][0]==='http://192.168.1.50:8080/api/v2/device','LaMetric-IP mit Standardport');
+
+$m=new OutputTest();
+$m->settings=$settings;
+$m->settings['VoiceSpeakers']=json_encode([
+    ['Speaker'=>'Küche','DeviceID'=>'kitchen','Selected'=>true],
+    ['Speaker'=>'Bad','DeviceID'=>'bath','Selected'=>false],
+    ['Speaker'=>'Büro','DeviceID'=>'office','Selected'=>false]]);
+$editor=array_column(json_decode($m->RuleForm(1,'Ein','Manuell','','',false,false,false,true,'["bath"]'),true),null,'name');
+check($editor['VoiceTarget1']['visible'] && $editor['VoiceTarget2']['visible'] && !$editor['VoiceTarget3']['visible'] && $editor['VoiceTarget1']['options'][2]['caption']==='Bad','Lautsprecherauswahl direkt im Regeldialog');
+token_get_all('<?php '.$editor['ToVoiceMonkey']['onChange'],TOKEN_PARSE);
+$m->SpeakerChanged(false,'["bath"]');
+check(!$m->fields['VoiceTarget1Visible'],'Lautsprecherfelder ohne Ansage ausblenden');
+$rule=['Enabled'=>true,'Source'=>1,'AutoPush'=>false,'ToVoiceMonkey'=>true,'VoiceTarget1'=>'bath'];
+$m->TestRule('[]',json_encode($rule));
+check($m->requests[0][2]['device']==='bath','Regeltest nur im Bad trotz globaler Küche');
+$rule['VoiceTarget2']='office';
+$rule['VoiceTarget3']='bath';
+$m->rules=[$rule];
+$values[1]=true;
+$m->ApplyChanges();
+$m->Tick();
+check($m->requests[1][2]['device']===['bath','office'] && count($m->tile)===1,'Automatisch nur an beide gewählte Lautsprecher');
+$rule['VoiceTarget1']='';
+$m->TestRule('[]',json_encode($rule));
+check($m->requests[2][2]['device']==='kitchen','Globale Auswahl ignoriert weitere Felder');
+$rule['VoiceTarget1']='missing';
+check(str_contains($m->TestRule('[]',json_encode($rule)),'nicht verfügbar') && count($m->requests)===3,'Kein Ausweichen auf fremde Räume');
