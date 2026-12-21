@@ -560,7 +560,7 @@ class InfoCenter extends IPSModuleStrict
             }
             if ($field['name'] === 'ToVoiceMonkey') {
                 $devices = $this->speakerOptions();
-                $field['visible'] = $Speech || $devices || $this->speakerIDs();
+                $field['visible'] = $Speech || !empty($devices);
                 $selected = json_decode($Targets, true) ?: [];
                 $extra = $this->speakerCheckboxes($devices, $selected, $Speech);
             }
@@ -608,7 +608,7 @@ class InfoCenter extends IPSModuleStrict
         $buttons = [
             'Clear'=>['Push', 'Push testen', $Push, 'Testnachricht an die gespeicherten Ziel-Visus senden?'],
             'DisplayClear'=>['Display', 'LaMetric testen', $Display, 'Testnachricht auf LaMetric anzeigen?'],
-            'SpeechClear'=>['Speech', 'Testansage senden', $Speech, 'Testansage für diese Regel senden? Ohne eigene Auswahl gilt der gespeicherte Standard.']
+            'SpeechClear'=>['Speech', 'Testansage senden', $Speech, 'Testansage an die in dieser Regel ausgewählten Lautsprecher senden?']
         ];
         $initial = json_decode($Draft, true) ?: [];
         $initial += ['Source'=>$Source, 'Op'=>$Op, 'BatteryMode'=>$Mode, 'Limit'=>$Limit, 'GroupName'=>$Group,
@@ -840,12 +840,7 @@ class InfoCenter extends IPSModuleStrict
                 $devices[$id] ??= ['caption'=>$id.' (nicht verfügbar)', 'value'=>$id];
             }
         }
-        $defaults = array_map(static fn($id) => $devices[$id]['caption'] ?? $id, $this->speakerIDs());
-        $hint = $defaults
-            ? 'Ohne Häkchen gilt der gespeicherte Standard (' . implode(', ', $defaults) . ').'
-            : 'Kein Standard gespeichert. Wähle hier mindestens einen Lautsprecher aus.';
-        $boxes = [['type'=>'Label','caption'=>$hint . PHP_EOL .
-            'Mit Häkchen gehen Test und Ansage nur an die hier ausgewählten Lautsprecher.']];
+        $boxes = $devices ? [] : [['type'=>'Label','caption'=>'Bitte unter Voice Monkey die Lautsprecher laden und übernehmen.']];
         $args = [];
         foreach ($devices as $option) {
             $id = $option['value'];
@@ -1767,10 +1762,13 @@ class InfoCenter extends IPSModuleStrict
         return array_values(array_unique($ids));
     }
 
-    private function ruleSpeakers(array $rule): array
+    private function speechTargets(array $rule, array $draft): array
     {
+        if (!$rule) {
+            return $this->speakerIDs($draft['rows'] ?? null);
+        }
         if (($rule['VoiceTarget1'] ?? '') === '') {
-            return [];
+            throw new RuntimeException('Bitte in dieser Regel mindestens einen Lautsprecher auswählen.');
         }
         $known = $this->speakerOptions();
         $ids = [];
@@ -1816,7 +1814,7 @@ class InfoCenter extends IPSModuleStrict
             if ($check) {
                 return [substr(rtrim($url, '/'), 0, -8) . 'devices', ['Accept: application/json', 'Authorization: Bearer ' . $token], []];
             }
-            $ids = $this->ruleSpeakers($rule) ?: $this->speakerIDs($draft['rows'] ?? null);
+            $ids = $this->speechTargets($rule, $draft);
             foreach ($draft['rows'] ?? [] as $row) {
                 if (!empty($row['Selected']) && empty($row['DeviceID'])) {
                     throw new RuntimeException('Geräte-ID fehlt. Bitte Lautsprecher neu laden und erneut auswählen.');
@@ -1918,7 +1916,7 @@ class InfoCenter extends IPSModuleStrict
         $result = $this->sendJSON(...$this->externalRequest($id, $message, false, $draft, $rule));
         if ($id === self::SPEECH && ($result['data'] ?? '') === 'PARTIAL') {
             $ok = count(array_filter($result['devices'] ?? [], static fn($d) => ($d['ok'] ?? false) === true));
-            return 'Voice Monkey – nur ' . $ok . ' von ' . count($this->ruleSpeakers($rule) ?: $this->speakerIDs($draft['rows'] ?? null)) . ' Lautsprechern bestätigt.';
+            return 'Voice Monkey – nur ' . $ok . ' von ' . count($this->speechTargets($rule, $draft)) . ' Lautsprechern bestätigt.';
         }
         $ok = $id === self::SPEECH ? ($result['success'] ?? false) === true : isset($result['success']['id']);
         if (!$ok) {

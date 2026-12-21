@@ -578,7 +578,7 @@ class OutputTest extends InfoCenter {
         return ['success'=>isset($payload['speech']) ? true : ['id'=>'42']];
     }
 }
-$settings=['LaMetricURL'=>'http://clock.local:8080','LaMetricKey'=>'test-key','VoiceURL'=>'https://api-v3.voicemonkey.io/announce','VoiceToken'=>'test-secret','VoiceDevice'=>'kitchen'];
+$settings=['LaMetricURL'=>'http://clock.local:8080','LaMetricKey'=>'test-key','VoiceURL'=>'https://api-v3.voicemonkey.io/announce','VoiceToken'=>'test-secret','VoiceDevice'=>'kitchen','VoiceSpeakers'=>json_encode([['DeviceID'=>'kitchen','Speaker'=>'Küche','Selected'=>true]])];
 for ($mask=1;$mask<=7;$mask++) {
     $m=new OutputTest();
     $m->settings=$settings;
@@ -587,7 +587,7 @@ for ($mask=1;$mask<=7;$mask++) {
     $display=(bool)($mask&2);
     $voice=(bool)($mask&4);
     $m->targets=$push?[['VisuID'=>2],['VisuID'=>3],['VisuID'=>2]]:[];
-    $row=['Source'=>1,'Enabled'=>true,'AutoPush'=>$push,'ToLaMetric'=>$display,'ToVoiceMonkey'=>$voice];
+    $row=['Source'=>1,'Enabled'=>true,'AutoPush'=>$push,'ToLaMetric'=>$display,'VoiceTarget1'=>'kitchen','ToVoiceMonkey'=>$voice];
     $m->rules=[$row];
     $values[1]=false;
     $m->ApplyChanges();
@@ -711,17 +711,17 @@ $m->ApplyChanges();
 $m->Tick();
 check($m->requests[1][2]['device']===['bath','office'] && count($m->tile)===1,'Automatisch nur an beide gewählte Lautsprecher');
 $rule['VoiceTarget1']='';
-$m->TestRule('[]',json_encode($rule));
-check($m->requests[2][2]['device']==='kitchen','Globale Auswahl ignoriert weitere Felder');
+unset($rule['VoiceTarget2'],$rule['VoiceTarget3']);
+check(str_contains($m->TestRule('[]',json_encode($rule)),'in dieser Regel') && count($m->requests)===2,'Keine Testansage über globale Auswahl bei leerer Regel');
 $rule['VoiceTarget1']='missing';
-check(str_contains($m->TestRule('[]',json_encode($rule)),'nicht verfügbar') && count($m->requests)===3,'Kein Ausweichen auf fremde Räume');
+check(str_contains($m->TestRule('[]',json_encode($rule)),'nicht verfügbar') && count($m->requests)===2,'Kein Ausweichen auf fremde Räume');
 
 check(!$editor['Priority']['visible'] && !$editor['Sound']['visible'] && $editor['SpeechText']['visible'] && !$editor['DisplayText']['visible'],'Nur Stimme ohne Push-Einstellungen');
 $m=new OutputTest();
 $m->settings=$settings;
 $values[1]=true;
 $out=[];
-$rule=['Enabled'=>true,'Source'=>1,'Priority'=>'Alarm','AutoPush'=>true,'Title'=>'Push','Body'=>'Nur Handy','ToVoiceMonkey'=>true,'ToLaMetric'=>true,
+$rule=['Enabled'=>true,'Source'=>1,'Priority'=>'Alarm','AutoPush'=>true,'Title'=>'Push','Body'=>'Nur Handy','VoiceTarget1'=>'kitchen','ToVoiceMonkey'=>true,'ToLaMetric'=>true,
     'SpeechText'=>'Fenster ist {anzeige}.','DisplayText'=>'Status {roh}','SpeechClear'=>'Wieder zu','Clear'=>'OK'];
 $m->rules=[$rule];
 $m->ApplyChanges();
@@ -774,7 +774,7 @@ foreach (['Clear'=>'Push','DisplayClear'=>'Display','SpeechClear'=>'Speech'] as 
     token_get_all('<?php '.$button['onClick'],TOKEN_PARSE);
     check($button['name']==='Test'.$channel && $button['visible'] && isset($button['confirm']),'Test direkt nach '.$after);
 }
-$draft=json_encode(['Source'=>1,'AutoPush'=>true,'ToLaMetric'=>true,'ToVoiceMonkey'=>true,'Body'=>'Handy','SpeechText'=>'Ansage','DisplayText'=>'Uhr']);
+$draft=json_encode(['Source'=>1,'AutoPush'=>true,'ToLaMetric'=>true,'VoiceTarget1'=>'kitchen','ToVoiceMonkey'=>true,'Body'=>'Handy','SpeechText'=>'Ansage','DisplayText'=>'Uhr']);
 $m->TestChannel('Push',$draft);
 check(count($out)===1 && $out[0][2]==='Handy' && !$m->requests,'Push-Test isoliert');
 $m->TestChannel('Display',$draft);
@@ -828,7 +828,7 @@ $newRow=$open([]);
 check(isset($newRow['Source']) && str_contains($newRow['PreviewPush']['caption'],'Variable auswählen'),'Generierter Formularaufruf für neue Regel');
 $values[202]=true;
 $current=$open(['Source'=>202,'Op'=>'Status 1','Limit'=>'1','GroupName'=>'Fenster','AutoPush'=>true,'ToVoiceMonkey'=>true,'VoiceTarget1'=>'office','SpeechText'=>'Büro {wert}']);
-check(str_contains($current['PreviewSpeech']['caption'],'Büro Offen') && $current['SpeakerChoices']['items'][1]['value'],'Generierter Formularaufruf mit Fenster, Vorschau und Lautsprecher');
+check(str_contains($current['PreviewSpeech']['caption'],'Büro Offen') && $current['SpeakerChoices']['items'][0]['value'],'Generierter Formularaufruf mit Fenster, Vorschau und Lautsprecher');
 check((new ReflectionMethod(InfoCenter::class,'RuleForm'))->getNumberOfParameters()===10 && (new ReflectionMethod(InfoCenter::class,'RuleEditor'))->getNumberOfParameters()===1,'Symcon-Signaturen für alten und neuen Dialog');
 
 $m=new OutputTest();
@@ -849,7 +849,7 @@ check($found[700]['GroupName']==='Fertigmelder' && $found[700]['Op']==='<=' && $
 check($found[701]['Op']==='Status 3' && $found[702]['Op']==='Aus','Status und Laufvariable');
 check(!isset($found[703]) && $found[704]['Limit']==='0.005','Keine Energiesumme und Umrechnung kW');
 $values[700]=0;
-$m->rules=[['Enabled'=>true,'ToLaMetric'=>true,'ToVoiceMonkey'=>true]+$found[700]];
+$m->rules=[['Enabled'=>true,'ToLaMetric'=>true,'VoiceTarget1'=>'kitchen','ToVoiceMonkey'=>true]+$found[700]];
 $m->ApplyChanges();
 foreach ([100,2,400,1] as $values[700]) $m->Tick();
 $hist=json_decode($m->history,true);
@@ -906,8 +906,8 @@ $config=$editorModule->GetConfigurationForm();
 preg_match_all('/PZST_Search\([^;]+;/',$config,$calls);
 check(count($calls[0])===11 && !array_filter($calls[0],fn($call)=>substr_count($call,',')!==6),'Alle Suchaktionen mit sieben Symcon-Argumenten');
 
-$speakerHint=$current['SpeakerChoices']['items'][0]['caption'];
-check(str_contains($speakerHint,'Standard (Büro)') && str_contains($speakerHint,'nur an die hier ausgewählten'),'Regel zeigt gespeicherten Standard und erklärt eigene Auswahl');
+$speakerBox=$current['SpeakerChoices']['items'][0];
+check($speakerBox['type']==='CheckBox' && $speakerBox['caption']==='Büro','Direkte Lautsprecherauswahl ohne Standardhinweis');
 
 function PZST_RefreshMessages(int $id,string $rows): void {
     $GLOBALS['editorModule']->RefreshMessages($rows);
@@ -1133,3 +1133,12 @@ check($m->tile['groups'][0]['summary']==='Waschmaschine läuft' && $m->tile['gro
 $samples[700]['VariableUpdated']=0;
 $m->Tick();
 check(str_contains($m->tile['groups'][0]['summary'],'nicht verfügbar'),'Fehlender Messwert wird nie als Ruhezustand ausgegeben');
+
+$m=new OutputTest();
+$m->settings=$settings;
+$m->rules=[['Source'=>1,'Enabled'=>true,'AutoPush'=>false,'ToLaMetric'=>true,'ToVoiceMonkey'=>true]];
+$values[1]=false;
+$m->ApplyChanges();
+$values[1]=true;
+$m->Tick();
+check(count($m->requests)===1 && isset($m->requests[0][2]['model']),'Ohne Regel-Lautsprecher bleibt Voice Monkey trotz Testauswahl stumm und LaMetric aktiv');

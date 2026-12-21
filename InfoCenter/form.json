@@ -1290,24 +1290,16 @@
                             "onClick": "$rows = []; foreach (($VoiceSpeakers ?? []) as $entry) { $rows[] = ['Selected'=>(bool) ($entry['Selected'] ?? false), 'DeviceID'=>(string) ($entry['DeviceID'] ?? '')]; } echo PZST_CheckOutput($id, true, json_encode(['url'=>$VoiceURL, 'key'=>$VoiceToken, 'rows'=>$rows], JSON_THROW_ON_ERROR));"
                         },
                         {
-                            "type": "Label",
-                            "caption": "„Testansage senden“ verwendet die aktuellen Häkchen, auch vor dem Speichern."
-                        },
-                        {
-                            "type": "Label",
-                            "caption": "Mit „Übernehmen“ speicherst du die Auswahl als Standard für alle Sprachregeln ohne eigene Lautsprecherauswahl."
-                        },
-                        {
                             "type": "List",
                             "name": "VoiceSpeakers",
-                            "caption": "Standardlautsprecher (maximal 10)",
+                            "caption": "Lautsprecher nur für die Testansage (maximal 10)",
                             "rowCount": 5,
                             "add": false,
                             "delete": false,
                             "columns": [
                                 {
                                     "name": "Selected",
-                                    "caption": "Aktiv",
+                                    "caption": "Test",
                                     "width": "85px",
                                     "add": false,
                                     "edit": {
