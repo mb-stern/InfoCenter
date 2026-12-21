@@ -882,9 +882,6 @@ check(str_contains($editor['PreviewPush']['caption'],'Wassersensor Keller hat Wa
 function PZST_UpdatePreview(int $id, string $row): void {
     $GLOBALS['editorModule']->UpdatePreview($row);
 }
-function PZST_ShowPreview(int $id, string $channel, string $row): string {
-    return $GLOBALS['editorModule']->ShowPreview($channel,$row);
-}
 $runEditor=static function ($script,$edits) {
     $id=32997;
     extract($edits,EXTR_SKIP);
@@ -897,8 +894,7 @@ foreach (['Body'=>'Push','DisplayText'=>'Display','SpeechText'=>'Speech'] as $ke
     $edited=[$key=>"Heute ist's {wert}"];
     $runEditor($dialog[$key]['onChange'],$edited);
     check(str_contains($editorModule->fields['Preview'.$channel],"Heute ist's Offen"),'Dialog mit Teiländerung '.$channel);
-    $shown=$runEditor($dialog['Refresh'.$channel]['onClick'],$edited);
-    check(str_contains($shown,"Heute ist's Offen"),'Vorschau aus ungespeichertem Dialog '.$channel);
+    check(!isset($dialog['Refresh'.$channel]),'Automatische Vorschau ohne Schaltfläche '.$channel);
 }
 check(!$editorModule->requests && !$editorModule->tile && $editorModule->history==='{}','Dialogvorschau ohne Versand oder Zustandsänderung');
 $config=$editorModule->GetConfigurationForm();
@@ -907,3 +903,27 @@ check(count($calls[0])===10 && !array_filter($calls[0],fn($call)=>substr_count($
 
 $speakerHint=$current['SpeakerChoices']['items'][0]['caption'];
 check(str_contains($speakerHint,'Standard (Büro)') && str_contains($speakerHint,'nur an die hier ausgewählten'),'Regel zeigt gespeicherten Standard und erklärt eigene Auswahl');
+
+function PZST_RefreshMessages(int $id,string $rows): void {
+    $GLOBALS['editorModule']->RefreshMessages($rows);
+}
+$editorModule->rules=[
+    ['Source'=>202,'Body'=>'Kontakt {gerät} · {wert}','GroupName'=>'Fenster','Op'=>'Ein'],
+    ['Source'=>202,'AutoPush'=>false,'ToLaMetric'=>true,'DisplayText'=>'Anzeige {wert}'],
+    ['Source'=>202,'AutoPush'=>false,'ToVoiceMonkey'=>true,'SpeechText'=>'Ansage {wert}']
+];
+$table=json_decode($editorModule->GetConfigurationForm(),true)['elements'][1];
+$cols=array_column($table['columns'],null,'name');
+check(!$cols['Body']['visible'] && !$cols['MessagePreview']['save'] && $cols['MessagePreview']['width']==='420px','Breite Nachrichtenspalte ohne gespeicherte Vorschau');
+check(array_column($table['values'],'MessagePreview')===['Kontakt Fenster Ankleide · Offen','Anzeige Offen','Ansage Offen'],'Aufgelöste Vorschau pro Kanal in der Liste');
+check($table['values'][0]['Body']==='Kontakt {gerät} · {wert}','Originalvorlage bleibt editierbar');
+foreach (['onAdd','onEdit'] as $event) {
+    $editedRows=$table['values'];
+    $editedRows[1]['DisplayText']='Neu '.$event.' {wert}';
+    $runEditor($table[$event],['Rules'=>$editedRows]);
+    check($editorModule->fields['Rules']==='Neu '.$event.' Offen','Vorschau ohne offene Suche bei '.$event);
+}
+$values[202]=false;
+$newTable=json_decode($editorModule->GetConfigurationForm(),true)['elements'][1];
+check(str_contains($newTable['values'][0]['MessagePreview'],'Geschlossen'),'Neue Messwerte beim Öffnen der Liste');
+check(!$editorModule->requests && !$editorModule->tile && $editorModule->history==='{}','Tabellenvorschau sendet nichts');

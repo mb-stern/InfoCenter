@@ -141,6 +141,8 @@ Unter **Gerätebezeichnung** kannst du den automatisch aus dem Objektpfad ermitt
 
 ## Live-Vorschau und Platzhalter
 
+Die Spalte **Nachricht** zeigt beim Öffnen, Hinzufügen und Bearbeiten den Text mit dem aktuellen Variablenwert. Bei mehreren Ausgaben hat Push Vorrang, danach folgen LaMetric und Voice Monkey. Bei reiner Listenanzeige siehst du den Nachrichtentext der Regel. Im Editor bleiben alle Platzhalter erhalten. Die Tabelle aktualisiert sich nicht bei jeder Sensoränderung.
+
 | Platzhalter | Beispiel oder Bedeutung |
 | --- | --- |
 | `{meldung}` | Fenster Ankleide geöffnet |
@@ -155,7 +157,7 @@ Unter **Gerätebezeichnung** kannst du den automatisch aus dem Objektpfad ermitt
 | `{datum}`, `{zeit}` | Aktuelles Datum und Uhrzeit |
 | `{startzeit}`, `{endzeit}`, `{laufzeit}` | Zeiten bei Fertigmeldern |
 
-Unter jeder aktivierten Ausgabe erscheint beim Öffnen und Bearbeiten der Regel die Vorschau mit dem aktuellen Variablenwert. Mit **Vorschau aktualisieren** kannst du den aktuellen Entwurf auch vor dem Speichern im Dialog prüfen. Dabei wird nichts verschickt. **Verfügbare Platzhalter** zeigt die Ersetzungen für diesen Kanal. Für LaMetric und Voice Monkey stehen zusätzlich der aufgelöste Push-Titel `{titel}` und der Push-Text `{nachricht}` zur Verfügung. Die Vorschau berücksichtigt die automatische Textbildung, die Zustandsbezeichnungen und die Längenbegrenzung für Push.
+Unter jeder aktivierten Ausgabe erscheint beim Öffnen und Bearbeiten der Regel die Vorschau mit dem aktuellen Variablenwert. Sobald Symcon eine Feldänderung meldet, aktualisiert sich die Vorschau automatisch. Dabei wird nichts verschickt. **Verfügbare Platzhalter** zeigt die Ersetzungen für diesen Kanal. Für LaMetric und Voice Monkey stehen zusätzlich der aufgelöste Push-Titel `{titel}` und der Push-Text `{nachricht}` zur Verfügung. Die Vorschau berücksichtigt die automatische Textbildung, die Zustandsbezeichnungen und die Längenbegrenzung für Push.
 
 Auch die optionale Entwarnung verwendet zur Vorschau den aktuellen Wert. Der spätere Zustand wird nicht simuliert. Die Vorschau sendet nichts und erzeugt keine Aufgabe. Bei einer Änderung am Sensor den Dialog erneut öffnen oder ein Textfeld bearbeiten, um den Wert neu einzulesen.
 
