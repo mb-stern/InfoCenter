@@ -49,6 +49,24 @@ function node(tag,text,cls){
     if(cls)n.className=cls;
     return n;
 }
+function doneButton(task){
+    const btn=node('button','✓','done');
+    btn.title='Erledigt';
+    btn.setAttribute('aria-label',task.text+' – erledigen');
+    btn.onclick=()=>submitTasks([task.id]);
+    return btn;
+}
+function cycleRow(machine){
+    const row=node('article'), content=node('div',undefined,'content');
+    const title=machine.phase==='idle' ? machine.device+' · Nicht in Betrieb' : machine.device+' '+machine.status;
+    content.append(node('h2',title));
+    if(machine.phase!=='idle'){
+        const times=['Start '+machine.start,'Ende '+machine.end,'Laufzeit '+machine.duration];
+        content.append(node('div',times.join(' · '),'meta'));
+    }
+    row.append(content);
+    return row;
+}
 function taskRow(task){
     const row=node('article'), content=node('div',undefined,'content'), meta=node('div',undefined,'meta');
     const date=new Date(task.time*1000);
@@ -56,11 +74,7 @@ function taskRow(task){
     meta.append(node('span',task.priority,'kind '+task.priority),stamp);
     if(task.resolved)meta.append(node('span','Entwarnt'));
     content.append(meta,node('h2',task.title),node('p',task.text));
-    const btn=node('button','✓','done');
-    btn.title='Erledigt';
-    btn.setAttribute('aria-label',task.text+' – erledigen');
-    btn.onclick=()=>submitTasks([task.id]);
-    row.append(content,btn);
+    row.append(content,doneButton(task));
     return row;
 }
 function render(){
@@ -71,17 +85,25 @@ function render(){
         const btn=node('button',undefined,'group');
         btn.setAttribute('aria-expanded',String(open));
         const ok=group.ok===true && !group.invalid && !group.items.length;
-        const mark=group.invalid?'!':ok?'✓':group.items.length?'●':'–';
+        const running=group.machines?.some(m=>m.phase!=='idle');
+        const mark=group.invalid?'!':ok?'✓':group.items.length?'●':running?'▶':'–';
         btn.append(node('span',mark,group.invalid?'issue':ok?'clear':''),node('span',group.summary||group.name,'content'));
         btn.onclick=()=>{active=open?'':group.name;byId('confirm').hidden=true;render();};
         list.append(btn);
         if(!open)continue;
         const details=node('div',undefined,'details');
         for(const issue of group.issues||[])details.append(node('article',issue,'issue'));
-        if(!group.items.length&&!group.issues?.length)details.append(node('article',group.total+' überwacht · Keine aktiven Meldungen'));
-        for(const item of group.items){
+        if(!group.items.length&&!group.machines?.length&&!group.issues?.length)details.append(node('article',group.total+' überwacht · Keine aktiven Meldungen'));
+        for(const item of [...group.items,...(group.machines||[])]){
             const task=items.find(t=>t.id===item.taskId);
-            if(task){
+            if(item.phase){
+                const view=cycleRow(item);
+                if(task){
+                    shown.add(task.id);
+                    view.append(doneButton(task));
+                }
+                details.append(view);
+            }else if(task){
                 shown.add(task.id);
                 const view=taskRow(task);
                 const live=node('div','Aktuell · '+item.value,'meta');

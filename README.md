@@ -85,7 +85,11 @@ Bisher per Schalter aktivierte Fertigmelder behalten ihre Funktion, bis du die G
 
 Die Wartezeit gilt nur für die beiden genannten Vergleiche. 0 Minuten meldet sofort. Die Überprüfung läuft auch ohne Wertänderung alle 15 Sekunden. Bei unveränderter Regel bleibt eine laufende Wartezeit beim Übernehmen erhalten. Passe die Grenze an die Einheit und den Standby-Verbrauch an. Wähle eine längere Wartezeit als die normalen Programmpausen. Ein einzelner Leistungsmesswert oberhalb der Grenze kann bereits als Lauf zählen.
 
-Für reine Kachelanzeige behalte die Gruppe **Fertigmelder** und deaktiviere alle Ausgaben. Der Live-Status bleibt bis zum nächsten Lauf sichtbar. **Markierte Regel testen** zeigt den aktuellen Wert, ohne einen Lauf zu simulieren.
+Für reine Kachelanzeige behalte die Gruppe **Fertigmelder**, aktiviere die Regel und deaktiviere alle Ausgaben.
+
+In Ruhe zeigt die Kachel „Keine Geräte in Betrieb“. Während des Programms siehst du zum Beispiel „Waschmaschine läuft seit 42 Minuten“. In der Wartezeit zeigt sie „Ende wird geprüft“. Steigt die Leistung wieder an, läuft die Zeit mit dem ursprünglichen Start weiter. Nach der Bestätigung steht dort etwa „Waschmaschine fertig um 20:15 Uhr“. Die Uhrzeit bezieht sich auf den Beginn der bestätigten Ruhephase.
+
+Tippe auf die Gruppenzeile für die einzelnen Geräte mit Start, Ende und Laufzeit. Unbekannte Zeiten erscheinen als „–“. Die Fertigmeldung bleibt bis zum nächsten Lauf sichtbar, auch nach dem Quittieren der Aufgabe. **Markierte Regel testen** zeigt den aktuellen Wert, ohne einen Lauf zu simulieren.
 
 ## Melder finden
 

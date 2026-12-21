@@ -185,14 +185,21 @@ class InfoCenter extends IPSModuleStrict
                     !$labels && is_bool($value) && $rule['Op'] === 'Ein' && !$value => 'inactive',
                     default => 'unknown'
                 };
-                if ($rule['Finish'] && empty($history[$this->keyFor($rule)]['ready'])) {
-                    continue;
+                $cycle = [];
+                if ($rule['Finish']) {
+                    $rule['Timing'] = $history[$this->keyFor($rule)] ?? [];
+                    if ($name === 'Fertigmelder') {
+                        $cycle = $this->cycleStatus($rule, $value);
+                        if ($cycle['phase'] !== 'finished') {
+                            $groups[$name]['machines'][$id] = $cycle;
+                            continue;
+                        }
+                    } elseif (empty($rule['Timing']['ready'])) {
+                        continue;
+                    }
                 }
                 if (!$condition[0] || isset($groups[$name]['items'][$id])) {
                     continue;
-                }
-                if ($rule['Finish']) {
-                    $rule['Timing'] = $history[$this->keyFor($rule)];
                 }
                 [, , $device, $reading] = $this->message($rule, $value, $rule['Body']);
                 if ($name === 'Kontakte') {
@@ -205,7 +212,7 @@ class InfoCenter extends IPSModuleStrict
                 }
                 $identity = $rule;
                 unset($identity['Target']);
-                $groups[$name]['items'][$id] = [
+                $groups[$name]['items'][$id] = $cycle + [
                     'key'=>$this->keyFor($identity),
                     'source'=>IPS_GetLocation($id), 'device'=>$device, 'value'=>$reading,
                     'priority'=>$condition[1] ? 'Alarm' : $rule['Priority']
@@ -217,6 +224,9 @@ class InfoCenter extends IPSModuleStrict
         foreach ($groups as &$group) {
             $group['issues'] = array_values($group['issues']);
             $group['invalid'] += count($group['issues']);
+            if ($group['name'] === 'Fertigmelder') {
+                $group['machines'] = array_values(array_diff_key($group['machines'] ?? [], $group['items']));
+            }
             $group['items'] = array_values($group['items']);
             $readings = $states[$group['name']];
             $group['total'] = count($readings);
@@ -241,6 +251,18 @@ class InfoCenter extends IPSModuleStrict
             return implode(' / ', $labels)
                 . ($group['invalid'] ? ' · ' . $group['invalid'] . ' nicht verfügbar' : '');
         }
+        if ($name === 'Fertigmelder') {
+            $lines = [];
+            foreach (array_merge($group['items'], $group['machines']) as $machine) {
+                if ($machine['phase'] !== 'idle') {
+                    $lines[] = $machine['device'] . ' ' . $machine['status'];
+                }
+            }
+            if ($group['invalid']) {
+                $lines[] = 'Fertigmelder · ' . $group['invalid'] . ' nicht verfügbar';
+            }
+            return $lines ? implode(' / ', $lines) : 'Keine Geräte in Betrieb';
+        }
         if ($group['invalid']) {
             return $name . ' · ' . $count . ' aktiv · ' . $group['invalid'] . ' nicht verfügbar';
         }
@@ -251,9 +273,6 @@ class InfoCenter extends IPSModuleStrict
         if (!$count && $total > 0 && preg_match('/^Warnmeldung(en)?$/iu', $name)) {
             $ok = true;
             return 'Keine aktiven Warnmeldungen';
-        }
-        if ($name === 'Fertigmelder') {
-            return 'Fertigmelder · ' . ($count ? $count . ' von ' . $total . ' fertig' : 'Keine Fertigmeldungen');
         }
         if ($name === 'Kontakte' && !$count && !array_diff($states, ['closed'])) {
             $ok = true;
@@ -2366,6 +2385,35 @@ class InfoCenter extends IPSModuleStrict
             }
         }
         return is_bool($value) ? ($value ? 'Ein' : 'Aus') : $raw;
+    }
+
+    private function cycleStatus(array $rule, mixed $value): array
+    {
+        $timing = $rule['Timing'];
+        $device = trim($rule['DeviceLabel'] ?? '') ?: explode(' · ', $this->deviceLabel((int) $rule['Source']))[0];
+        $finished = !empty($timing['ready']) && $this->matches($rule, $value);
+        $pending = !$finished && !empty($timing['belowSince']) && !empty($timing['armed']);
+        $running = !$finished && !$pending && $this->runningState($rule, $value);
+        if (!$running && !$pending && !$finished) {
+            return ['device'=>$device, 'phase'=>'idle', 'status'=>'Nicht in Betrieb'];
+        }
+        [$times] = $this->finishTimes($rule);
+        $phase = $finished ? 'finished' : ($pending ? 'pending' : 'running');
+        $status = match ($phase) {
+            'finished' => 'fertig' . ($times['{endzeit}'] === '–' ? '' : ' um ' . $times['{endzeit}'] . ' Uhr'),
+            'pending' => '· Ende wird geprüft',
+            default => 'läuft'
+        };
+        if ($running && isset($timing['started'])) {
+            $minutes = intdiv(max(0, time() - $timing['started']), 60);
+            $status .= match ($minutes) {
+                0 => ' seit weniger als einer Minute',
+                1 => ' seit einer Minute',
+                default => ' seit ' . $minutes . ' Minuten'
+            };
+        }
+        return ['device'=>$device, 'phase'=>$phase, 'status'=>$status,
+            'start'=>$times['{startzeit}'], 'end'=>$times['{endzeit}'], 'duration'=>$times['{laufzeit}']];
     }
 
     private function finishTimes(array $r): array
