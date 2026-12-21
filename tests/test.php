@@ -152,6 +152,15 @@ check(count($list)===9 && !isset($list[105]) && $list[104]['Kind']==='Schalter',
 check($list[101]['Hint']==='Schalterdarstellung' && $list[103]['Condition']==='Ein','Neue Darstellung und Enumeration');
 check(str_starts_with($list[102]['Condition'],'< 20 %') && $list[106]['Condition']==='Wert festlegen','Prozent und unklare Akkustufen');
 check($list[107]['Kind']==='Batterie' && $list[108]['Kind']==='Batterie' && $list[109]['Condition']==='Aus','Ident, Altprofil und invertierter Zustand');
+$multi=new InfoCenter();
+$multi->Suggest('[{"Source":103,"Body":"Entwurf"}]',0,'[101,102,101,103]');
+check(count($multi->fields['Rules'])===3 && $multi->fields['Rules'][0]['Body']==='Entwurf' && !array_filter(array_column($multi->fields['Rules'],'Enabled')),'Mehrfachauswahl als Entwürfe ohne Duplikate');
+check(!array_intersect([101,102,103],array_column($multi->fields['Suggestions'],'ID')),'Übernommene IDs verschwinden');
+$multi->Suggest('[]',0,'[101,102]',true);
+$multi->Suggest('[]',0);
+check(count($multi->fields['Suggestions'])===7 && !array_intersect([101,102],array_column($multi->fields['Suggestions'],'ID')),'Mehrere Vorschläge dauerhaft ignorieren');
+$multi->Suggest('[]',-1);
+check(count($multi->fields['Suggestions'])===9 && !array_filter(array_column($multi->fields['Suggestions'],'Picked')),'Ignorierte Zeilen ohne Häkchen wieder anzeigen');
 $m->Suggest('[]',-101);
 check(!in_array(101,array_column($m->fields['Suggestions'],'ID')),'Ignorieren');
 $m->Suggest('[]',-1);

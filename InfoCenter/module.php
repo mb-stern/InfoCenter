@@ -918,10 +918,17 @@ class InfoCenter extends IPSModuleStrict
     private const GROUP_IMPORT = [-2=>'Fenster', -3=>'Türen', -4=>'Wassersensoren'];
 
     // Negative sensor IDs are ignored, -1 clears exclusions, -2 to -4 import groups.
-    public function Suggest(string $Rows, int $Selection): void
+    public function Suggest(string $Rows, int $Selection, string $Picked = '[]', bool $Ignore = false): void
     {
         $rules = json_decode($Rows, true, 512, JSON_THROW_ON_ERROR);
         $hidden = json_decode($this->ReadAttributeString('Ignored'), true) ?: [];
+        $picked = array_fill_keys(array_filter(array_map('intval', json_decode($Picked, true, 512, JSON_THROW_ON_ERROR)),
+            static fn($id) => $id > 0), true);
+        if ($Ignore && $picked) {
+            $hidden += $picked;
+            $this->WriteAttributeString('Ignored', json_encode($hidden));
+            $picked = [];
+        }
         $bulk = self::GROUP_IMPORT[$Selection] ?? null;
         $counts = array_fill_keys(self::GROUP_IMPORT, 0);
         $defaults = $this->ruleDefaults();
@@ -941,7 +948,7 @@ class InfoCenter extends IPSModuleStrict
                 $skip[$id] = true;
             }
         }
-        if (!$rules && $saved && ($Selection > 0 || $bulk !== null)) {
+        if (!$rules && $saved && ($Selection > 0 || $picked || $bulk !== null)) {
             $this->UpdateFormField('DetectionStatus', 'caption', 'Regelliste leer, aber gespeicherte Regeln vorhanden. Bitte Änderungen zuerst speichern oder die Instanz neu öffnen.');
             return;
         }
@@ -971,7 +978,7 @@ class InfoCenter extends IPSModuleStrict
                     || (in_array($group, ['Fenster', 'Türen'], true) &&
                         preg_match('/^(offen|geöffnet|open|opened)$/iu', trim($item['Condition'])) &&
                         (($v['VariableCustomAction'] ?? 0) ?: ($v['VariableAction'] ?? 0)) <= 1);
-                if ($Selection === $id || ($eligible && $bulk === $group)) {
+                if ($Selection === $id || isset($picked[$id]) || ($eligible && $bulk === $group)) {
                     $rule['Enabled'] = $bulk !== null;
                     $rules[] = $rule + $defaults;
                     $added = true;
@@ -979,6 +986,8 @@ class InfoCenter extends IPSModuleStrict
                     if ($eligible) {
                         $counts[$group]++;
                     }
+                    $item['Picked'] = false;
+                    $item['ID'] = (string) $id;
                     $items[] = $item + ['Path' => IPS_GetLocation($id)];
                 }
             } catch (Throwable $e) {

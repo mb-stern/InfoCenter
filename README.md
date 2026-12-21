@@ -70,7 +70,7 @@ Für reine Kachelanzeige behalte die Gruppe **Fertigmelder** und deaktiviere all
 
 ## Vorschläge für Batterien und Schalter
 
-Öffne den Bereich **Melder finden und gruppieren** und klicke auf **Variablen analysieren**. Filtere die Tabelle nach Raum, Name, ID oder Art. Markiere eine Zeile und wähle **Markierte Zeile übernehmen**. Der Entwurf erscheint deaktiviert in den Push-Regeln. Prüfe Richtung, Vergleichswert und Text, aktiviere die gewünschte Regel und speichere die Änderungen.
+Öffne den Bereich **Melder finden und gruppieren** und klicke auf **Variablen analysieren**. Filtere die Tabelle nach Raum, Name, ID oder Art. Hake mehrere Zeilen in der Spalte **Auswahl** an und klicke auf **Auswahl übernehmen** oder **Auswahl ignorieren**. Ohne Häkchen zählt die einzelne markierte Zeile. Die übernommenen Regeln erscheinen als deaktivierte Entwürfe. Prüfe Richtung, Vergleichswert und Text, aktiviere die gewünschte Regel und speichere die Änderungen.
 
 Die lokale Analyse berücksichtigt Namen, Ident, Symbole, Schaltaktionen und Darstellungen, darunter Schalter, Einheiten und Aufzählungen. Die benutzerdefinierte Darstellung hat Vorrang vor der Systemdarstellung. Klassische Profile ergänzen die Erkennung, sind aber keine Voraussetzung. Es werden keine Geräte geschaltet und keine Meldungen gesendet.
 
