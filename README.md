@@ -88,9 +88,17 @@ Für reine Kachelanzeige behalte die Gruppe **Fertigmelder** und deaktiviere all
 
 Die lokale Analyse berücksichtigt Namen, Ident, Symbole, Schaltaktionen und Darstellungen, darunter Schalter, Einheiten und Aufzählungen. Die benutzerdefinierte Darstellung hat Vorrang vor der Systemdarstellung. Klassische Profile ergänzen die Erkennung, sind aber keine Voraussetzung. Es werden keine Geräte geschaltet und keine Meldungen gesendet.
 
-- Zuerst erscheinen Batterien, dann Fenster- und Türkontakte, Geräte wie Pumpen und Steckdosen, Licht und Relais, weitere Schalter und zuletzt Einstellungen wie FTP. Die Zuordnung ist ein Vorschlag. Prüfe insbesondere bei Kontakten, welcher Wert „offen“ bedeutet.
+- Zuerst erscheinen Kontakte, Wasser- und Fertigmelder, dann Batterien, Geräte wie Pumpen und Steckdosen, Licht und Relais, weitere Schalter und zuletzt Einstellungen wie FTP. Die Zuordnung ist ein Vorschlag. Prüfe insbesondere bei Kontakten, welcher Wert „offen“ bedeutet.
 - Auch schaltbare Einstellungen können erscheinen. Variablen ohne erkennbare Merkmale können fehlen. Manuelle Regeln sind weiterhin möglich.
-- Die Analyse vergleicht die Variablen-IDs mit der gespeicherten und der offenen Regelliste. Auch deaktivierte Regeln zählen. Nach dem Löschen einer Regel erst speichern und neu analysieren. Verschiedene Signale desselben Geräts haben unterschiedliche IDs und bleiben separat auswählbar. Ignorierte IDs werden direkt in der Instanz gespeichert. **Ignorierte wieder anzeigen** hebt alle Ausblendungen auf.
+- Die Analyse vergleicht die Variablen-IDs mit der gespeicherten und der offenen Regelliste. Auch deaktivierte Regeln zählen. Nach dem Löschen einer Regel erst speichern und neu analysieren. Bei eindeutigen Batteriequellen derselben Geräteinstanz zeigt die Suche nur die bevorzugte Quelle an. Ignorierte IDs werden direkt in der Instanz gespeichert. **Ignorierte wieder anzeigen** hebt alle Ausblendungen auf.
+
+## Welche Batteriequelle verwendet das InfoCenter?
+
+1. **LOW_BAT** hat Vorrang. Das Gerät selbst meldet bei `true` eine schwache Batterie. Bei `false` verschwindet die Warnung. Dieses Signal kennt keine getrennte Leerwarnung.
+2. **Prozent** wird bevorzugt, wenn kein nutzbares LOW_BAT vorliegt. Für Matter berücksichtigt das Modul halbe Prozentpunkte.
+3. **Spannung** dient als letzte Wahl. Ein niedriger Spannungswert löst keine zusätzliche Warnung aus, wenn LOW_BAT bereits überwacht wird.
+
+Beim Anwenden der Instanzkonfiguration prüft das InfoCenter auch bestehende automatische Batterieregeln. Die bessere Quelle muss zur selben Geräteinstanz gehören und bereits einen Messwert geliefert haben. Bei mehreren gleichartigen Kandidaten bleibt die Zuordnung bestehen. Eigene Texte, Aktivierung und Ausgabekanäle bleiben erhalten. Die neue Zuordnung erscheint im Formular und wird mit **Übernehmen** gespeichert. Regeln mit benannten Batteriestufen behalten ihre Stufen, sofern kein eindeutiges LOW_BAT vorliegt. Manuelle Vergleiche bleiben unverändert.
 
 ## Batteriegrenzen
 

@@ -396,8 +396,10 @@ class InfoCenter extends IPSModuleStrict
             'name'=>'MessagePreview', 'caption'=>'Nachricht', 'width'=>'420px',
             'add'=>'', 'visible'=>true, 'save'=>false
         ];
-        $changed = false;
-        foreach ($rows as &$row) {
+        $changes = $this->batteryUpgrades($rows);
+        $changed = (bool) $changes;
+        foreach ($rows as $index => &$row) {
+            $row = ($changes[$index] ?? []) + $row;
             if (in_array($row['Body'] ?? '', self::OLD_BATTERY_TEXTS, true)) {
                 $row['Body'] = '{meldung}';
                 $changed = true;
@@ -1017,6 +1019,94 @@ class InfoCenter extends IPSModuleStrict
             ['Kind'=>'Fertigmelder', 'Condition'=>$condition, 'Hint'=>'Programmende prüfen']];
     }
 
+    private function lowBatteryFlag(array $v, array $obj): bool
+    {
+        return $v['VariableType'] === 0
+            && preg_match('/^(?:low[_-]?bat(?:tery)?|battery[_-]?low)$/i', $obj['ObjectIdent'] ?? '') === 1;
+    }
+
+    // Only compare measurements belonging to one device instance. A category,
+    // a room or a shared name is not evidence that two batteries are the same.
+    private function batteryChoices(int $parent, array &$cache): array
+    {
+        if (!$parent || !IPS_InstanceExists($parent)) {
+            return [];
+        }
+        if (isset($cache[$parent])) {
+            return $cache[$parent];
+        }
+        $candidates = [];
+        foreach (IPS_GetChildrenIDs($parent) as $id) {
+            if (!IPS_VariableExists($id)) {
+                continue;
+            }
+            $obj = IPS_GetObject($id);
+            $ident = $obj['ObjectIdent'] ?? '';
+            $v = IPS_GetVariable($id);
+            $p = ($v['VariableCustomPresentation'] ?? []) ?: ($v['VariablePresentation'] ?? []);
+            $key = $p['PROFILE'] ?? ($p ? '' : (($v['VariableCustomProfile'] ?? '') ?: ($v['VariableProfile'] ?? '')));
+            if (!preg_match('/bat|akku|operating_?voltage/i', $ident . ' ' . $obj['ObjectName'] . ' ' . $key . ' ' . ($p['ICON'] ?? ''))) {
+                continue;
+            }
+            $v['VariableID'] = $id;
+            $value = $v['VariableValue'] ?? GetValue($id);
+            if (empty($v['VariableUpdated']) || $value === null || !empty($obj['ObjectIsDisabled'])) {
+                continue;
+            }
+            if ($this->lowBatteryFlag($v, $obj)) {
+                $candidates[1][$id] = ['Source'=>$id, 'BatteryMode'=>'Manuell', 'Op'=>'Ein', 'Limit'=>''];
+                continue;
+            }
+            if (!in_array($v['VariableType'], [1,2], true)) {
+                continue;
+            }
+            $profile = $key !== '' && IPS_VariableProfileExists($key) ? IPS_GetVariableProfile($key) : [];
+            $profile['ProfileName'] = $key;
+            $match = $this->classify($v, $obj, $profile);
+            $mode = $match[0]['BatteryMode'] ?? '';
+            if ($mode === 'Volt') {
+                $candidates[3][$id] = ['Source'=>$id];
+            } elseif (($mode === 'Prozent' || str_starts_with($mode, 'Matter')) && $value >= 0
+                && $value <= ($mode === 'Prozent' ? 100 : 200)) {
+                $candidates[2][$id] = array_intersect_key($match[0], array_flip(['Source','BatteryMode','Op','Limit']));
+            }
+        }
+        ksort($candidates);
+        // Several sources of the same kind may be separate sensors on a gateway.
+        foreach ($candidates as $entries) {
+            if (count($entries) > 1) {
+                return $cache[$parent] = [];
+            }
+        }
+        return $cache[$parent] = $candidates;
+    }
+
+    private function batteryUpgrades(array $rows): array
+    {
+        $cache = $changes = [];
+        $used = array_fill_keys(array_column($rows, 'Source'), true);
+        foreach ($rows as $i => $row) {
+            $id = (int) ($row['Source'] ?? 0);
+            $mode = $row['BatteryMode'] ?? '';
+            if (!in_array($mode, ['Volt','Prozent','Batteriestufen','Matter 0–200'], true) || !$id || !IPS_VariableExists($id)) {
+                continue;
+            }
+            $parent = IPS_GetObject($id)['ParentID'] ?? 0;
+            $choices = $this->batteryChoices($parent, $cache);
+            $best = $choices[1] ?? ($mode === 'Volt' ? ($choices[2] ?? []) : []);
+            if (!$best) {
+                continue;
+            }
+            $source = reset($best);
+            if (isset($used[$source['Source']])) {
+                continue;
+            }
+            $used[$source['Source']] = true;
+            $changes[$i] = $source + ['CellType'=>'Unknown', 'StageEmpty'=>''];
+        }
+        return $changes;
+    }
+
     private function classify(array $v, array $obj, array $profile): ?array
     {
         $p = ($v['VariableCustomPresentation'] ?? []) ?: ($v['VariablePresentation'] ?? []);
@@ -1036,6 +1126,12 @@ class InfoCenter extends IPSModuleStrict
             ($profile['ProfileName'] ?? '') . ' ' . json_encode($options, JSON_UNESCAPED_UNICODE);
         $battery = preg_match('/batter|akku|low[_ -]?bat|bat(t)?[_ -]?(level|low|state|volt|charge|pct)|(^|[^a-z])batt?([^a-z]|$)/iu', $meta);
         $path = IPS_GetLocation($v['VariableID']);
+        if ($this->lowBatteryFlag($v, $obj)) {
+            $id = $v['VariableID'];
+            return [['Source'=>$id, 'Enabled'=>false, 'Title'=>'Batterie', 'Priority'=>'Warnung',
+                'Op'=>'Ein', 'Limit'=>'', 'BatteryMode'=>'Manuell', 'Body'=>'{meldung}'],
+                ['ID'=>$id, 'Kind'=>'Batterie', 'Condition'=>'Batterie schwach', 'Hint'=>'LOW_BAT']];
+        }
         $finish = $this->finishDraft($v, $path, $name, $p['SUFFIX'] ?? $profile['Suffix'] ?? '');
         if ($finish) {
             return $finish;
@@ -1220,18 +1316,19 @@ class InfoCenter extends IPSModuleStrict
             $this->WriteAttributeString('Ignored', json_encode($hidden));
         }
         $saved = json_decode($this->ReadPropertyString('Rules'), true) ?: [];
-        $skip = $hidden;
+        $configured = [];
         foreach (array_merge($saved, $rules) as $row) {
             $id = (int) ($row['Source'] ?? 0);
             if ($id > 0) {
-                $skip[$id] = true;
+                $configured[$id] = true;
             }
         }
+        $skip = $configured + $hidden;
         if (!$rules && $saved && ($Selection > 0 || $picked || $bulk !== null)) {
             $this->UpdateFormField('DetectionStatus', 'caption', 'Regelliste leer, aber gespeicherte Regeln vorhanden. Bitte Änderungen zuerst speichern oder die Instanz neu öffnen.');
             return;
         }
-        $profiles = $items = [];
+        $profiles = $items = $batteryCache = [];
         $added = false;
         foreach (IPS_GetVariableList() as $id) {
             if (isset($skip[$id]) || !IPS_VariableExists($id)) {
@@ -1247,9 +1344,20 @@ class InfoCenter extends IPSModuleStrict
                     $profiles[$key] = $key !== '' && IPS_VariableProfileExists($key) ? IPS_GetVariableProfile($key) : [];
                     $profiles[$key]['ProfileName'] = $key;
                 }
-                $match = $this->classify($v, IPS_GetObject($id), $profiles[$key]);
+                $obj = IPS_GetObject($id);
+                $match = $this->classify($v, $obj, $profiles[$key]);
                 if (!$match) {
                     continue;
+                }
+                if ($match[1]['Kind'] === 'Batterie') {
+                    $sources = $this->batteryChoices($obj['ParentID'] ?? 0, $batteryCache);
+                    $mode = $match[0]['BatteryMode'] ?? '';
+                    if ($sources && ($mode !== 'Manuell' || $this->lowBatteryFlag($v, $obj))) {
+                        $all = array_replace(...array_values($sources));
+                        if (array_intersect_key($all, $configured) || !isset(reset($sources)[$id])) {
+                            continue;
+                        }
+                    }
                 }
                 [$rule, $item] = $this->recommend($match);
                 $group = $rule['GroupName'];
@@ -1338,8 +1446,9 @@ class InfoCenter extends IPSModuleStrict
             $targets[] = (int) ($entry['VisuID'] ?? 0);
         }
         $targets = array_unique(array_filter($targets, static fn($id) => $id > 0)) ?: [0];
+        $changes = json_decode($this->GetBuffer('BatteryUpgrades'), true) ?: [];
         foreach (json_decode($this->ReadPropertyString('Rules'), true) ?? [] as $i => $row) {
-            $row = array_intersect_key($row, $defaults) + $defaults;
+            $row = ($changes[$i] ?? []) + array_intersect_key($row, $defaults) + $defaults;
             $row['GroupName'] = $this->groupName($row);
             $row['Finish'] = $row['GroupName'] === 'Fertigmelder' || $row['Finish'];
             unset($row['CustomGroup']);
@@ -1663,6 +1772,8 @@ class InfoCenter extends IPSModuleStrict
         $activeKeys = [];
         $taskMoves = [];
         $oldRows = json_decode($this->ReadPropertyString('Rules'), true) ?? [];
+        // Keep the selected sources stable until references and subscriptions are rebuilt.
+        $this->SetBuffer('BatteryUpgrades', json_encode($this->batteryUpgrades($oldRows), JSON_THROW_ON_ERROR));
         foreach ($this->rules() as $index => $r) {
             if ($this->errorFor($r)) {
                 $valid = false;
@@ -1961,6 +2072,9 @@ class InfoCenter extends IPSModuleStrict
     {
         $parts = array_values(array_filter(array_map('trim', explode('\\', IPS_GetLocation($id))), 'strlen'));
         $leaf = array_pop($parts);
+        if (preg_match('/^(?:low[_-]?bat(?:tery)?|battery[_-]?low)$/i', IPS_GetObject($id)['ObjectIdent'] ?? '')) {
+            $leaf = 'Batterie';
+        }
         $parent = array_pop($parts);
         if (!$parent) {
             return $leaf ?: IPS_GetName($id);
@@ -2118,7 +2232,7 @@ class InfoCenter extends IPSModuleStrict
                 default => 'Batterie in Ordnung'
             };
             $compact = $label . ' · ' . $state;
-            $message = $compact . ' (' . $reading . ')';
+            $message = is_bool($value) ? $compact : $compact . ' (' . $reading . ')';
             $speech = $active && $active[0] ? ($active[1] ? 'Batterie leer. ' : '') . 'Bitte die Batterie wechseln bei ' . $label . '.' : $compact . '.';
             $reset = $label . ' · Batterie wieder in Ordnung';
         } elseif (in_array($group, ['Fenster','Türen'], true)) {
@@ -2204,7 +2318,7 @@ class InfoCenter extends IPSModuleStrict
         $isBattery = $mode !== 'Manuell' || $group === 'Batterien' || $title === 'Batterie';
         if ($isBattery) {
             $heading = $condition === null ? 'Batteriewert ungültig' : $vars['{zustand}'];
-            $detail = (str_starts_with($mode, 'Volt') ? 'Spannung' : 'Batteriestand') . ': ' . $reading;
+            $detail = is_bool($value) ? '' : (str_starts_with($mode, 'Volt') ? 'Spannung' : 'Batteriestand') . ': ' . $reading;
         } elseif (in_array($title, ['Wasser erkannt', 'Feuchtigkeit erkannt'], true)) {
             $heading = $condition[0] ? $title : ($title === 'Wasser erkannt' ? 'Kein Wasser erkannt' : 'Keine Feuchtigkeit');
             $detail = isset($labels[$raw]) ? $reading : '';

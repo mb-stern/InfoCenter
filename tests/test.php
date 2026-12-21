@@ -43,7 +43,9 @@ class IPSModuleStrict {
 function IPS_SemaphoreEnter(...$args) {return true;}
 function IPS_SemaphoreLeave(...$args) {}
 function IPS_VariableExists($id) {return isset($GLOBALS['samples'][$id]) || in_array($id,[1,4,5]);}
-function IPS_InstanceExists($id) {return in_array($id,[2,3]);}
+function IPS_InstanceExists($id) {return in_array($id,[2,3]) || isset($GLOBALS['batteryDevices'][$id]);}
+function IPS_GetChildrenIDs($id) {return $GLOBALS['batteryDevices'][$id] ?? [];}
+function IPS_GetObjectIDByIdent($ident,$parent) {return false;}
 function IPS_GetVariable($id) {return $GLOBALS['samples'][$id] ?? ['VariableType'=>$id===4 ? 2 : 0];}
 function IPS_GetInstance($id) {return ['ModuleInfo'=>['ModuleID'=>$id]];}
 function IPS_GetModule($id) {return ['Prefix'=>$id===2?'VISU':'WFC'];}
@@ -927,3 +929,67 @@ $values[202]=false;
 $newTable=json_decode($editorModule->GetConfigurationForm(),true)['elements'][1];
 check(str_contains($newTable['values'][0]['MessagePreview'],'Geschlossen'),'Neue Messwerte beim Öffnen der Liste');
 check(!$editorModule->requests && !$editorModule->tile && $editorModule->history==='{}','Tabellenvorschau sendet nichts');
+
+$batteryDevices=[901=>[911,912,913],902=>[921,922],903=>[931],904=>[941,942,943]];
+foreach ($batteryDevices as $parent=>$children) {
+    foreach ($children as $k=>$id) {
+        $ident=['OPERATING_VOLTAGE','BATTERY_PERCENT','LOW_BAT'][$k];
+        $samples[$id]=['VariableType'=>[2,1,0][$k],'VariableUpdated'=>1,'VariablePresentation'=>['SUFFIX'=>['V','%',''][$k]]];
+        $values[$id]=[2.3,44,false][$k];
+        $fixture[$id]=['ObjectName'=>$ident,'ObjectIdent'=>$ident,'ParentID'=>$parent];
+    }
+}
+$samples[943]['VariableUpdated']=0;
+$m=new InfoCenter();
+$m->Suggest('[]',0);
+$ids=array_map('intval',array_column($m->fields['Suggestions'],'ID'));
+check(array_values(array_intersect([911,912,913,921,922,931,941,942,943],$ids))===[913,922,931,942],'Je Gerät LOW_BAT vor Prozent vor Volt, uninitialisierten Status auslassen');
+$m->Suggest('[]',913);
+check($m->fields['Rules'][0]['Op']==='Ein' && $m->fields['Rules'][0]['AutoPush'],'LOW_BAT true als Warnung vorschlagen');
+$existing=['Enabled'=>true,'Source'=>911,'BatteryMode'=>'Volt','CellType'=>'V3','GroupName'=>'Batterien','Title'=>'Batterie','Priority'=>'Warnung','Op'=>'<','Limit'=>'2.58','Body'=>'Eigener Text {zustand}','VoiceTarget1'=>'office','SpeechText'=>'Meine Ansage'];
+$m->rules=[$existing,['Source'=>921,'Enabled'=>false]+$existing,['Source'=>931]+$existing];
+$formRows=json_decode($m->GetConfigurationForm(),true)['elements'][1]['values'];
+check(array_column($formRows,'Source')===[913,922,931] && !$formRows[1]['Enabled'] && $formRows[1]['BatteryMode']==='Prozent','Auch bestehende Regeln wechseln Quelle und Vergleich, Aktivierung bleibt erhalten');
+check($formRows[0]['Body']===$existing['Body'] && $formRows[0]['VoiceTarget1']==='office' && $formRows[0]['SpeechText']==='Meine Ansage','Kanaltexte und Lautsprecher erhalten');
+$m->Suggest(json_encode($formRows),0);
+check(!array_intersect([911,912,913,921,922,931],array_column($m->fields['Suggestions'],'ID')),'Keine weiteren Quellen für bereits überwachte Geräte vorschlagen');
+$m->rules=[$existing];
+$out=[];
+$m->ApplyChanges();
+$m->Tick();
+check(isset($m->watch[913]) && !isset($m->watch[911]) && !$out && !$m->tile['groups'][0]['items'],'LOW_BAT OK unterdrückt niedrige Spannung vor dem Speichern');
+$values[913]=true;
+$m->Tick();
+$m->Tick();
+check(count($out)===1 && $out[0][1]==='Warnung – Batterie wechseln' && $out[0][2]==='Eigener Text Batterie wechseln','LOW_BAT meldet genau einmal');
+$m->rules=[$formRows[0]];
+$m->ApplyChanges();
+$m->Tick();
+check(count($out)===1,'Keine doppelte Warnung beim Speichern der umgestellten Regel');
+$values[913]=false;
+$m->Tick();
+check(!$m->tile['tasks'] && !$m->tile['groups'][0]['items'],'LOW_BAT OK entfernt die Warnung ohne Quittieren');
+
+$m=new InfoCenter();
+$out=[];
+$values[913]=false;
+$samples[913]['VariableUpdated']=0;
+$values[912]=4;
+$m->rules=[$existing];
+$m->ApplyChanges();
+$m->Tick();
+check(isset($m->watch[912]) && count($out)===1 && $out[0][1]==='Alarm – Batterie leer','Prozent statt Volt mit aktiver Leerwarnung');
+$samples[913]['VariableUpdated']=1;
+$m->ApplyChanges();
+$m->Tick();
+check(isset($m->watch[913]) && count($out)===1 && !$m->tile['tasks'] && !$m->tile['groups'][0]['items'],'LOW_BAT OK löst frühere Aufgabe bei der Umstellung auf');
+$m->rules=[['Source'=>912,'BatteryMode'=>'Prozent']+$existing];
+check(json_decode($m->GetConfigurationForm(),true)['elements'][1]['values'][0]['Source']===913,'Bestehende Prozentregel nutzt LOW_BAT');
+$m->rules=[['BatteryMode'=>'Manuell']+$existing];
+check(json_decode($m->GetConfigurationForm(),true)['elements'][1]['values'][0]['Source']===911,'Manuelle Vergleichsregel unverändert');
+$batteryDevices[901][]=914;
+$samples[914]=$samples[913];
+$values[914]=false;
+$fixture[914]=['ObjectName'=>'LOWBAT','ObjectIdent'=>'LOWBAT','ParentID'=>901];
+$m->rules=[$existing];
+check(json_decode($m->GetConfigurationForm(),true)['elements'][1]['values'][0]['Source']===911,'Mehrdeutige Geräteinstanz nicht automatisch umstellen');
