@@ -779,7 +779,7 @@ $previewRow=['Source'=>202,'Op'=>'Ein','AutoPush'=>true,'ToLaMetric'=>true,'ToVo
     'Title'=>'Kontakt','Body'=>'{name} ist {wert}','Priority'=>'Warnung','DisplayText'=>'Anzeige {roh}',
     'SpeechText'=>'{titel}. {nachricht}','SpeechClear'=>'Wieder geschlossen'];
 $draft=json_encode($previewRow);
-$editor=array_column(json_decode($m->RuleForm(202,'Ein','Manuell','','',true,false,true,true,'[]',$draft),true),null,'name');
+$editor=array_column(json_decode($m->RuleEditor($draft),true),null,'name');
 foreach (['Push','Display','Speech'] as $ch) {
     $panel=$editor['Placeholders'.$ch];
     $example=$panel['items'][0]['caption'];
@@ -798,3 +798,22 @@ check(str_contains($m->fields['PreviewSpeech'],'Aktuell Geschlossen') && $m->fie
 check(!$out && !$m->requests && !$m->tile && $m->history==='{}','Vorschau ohne Versand und Statusänderung');
 $m->UpdatePreview('{}');
 check(str_contains($m->fields['PreviewPush'],'Variable auswählen'),'Leere Vorschau ohne gültige Variable');
+
+function PZST_RuleEditor(int $instance, string $json): string {
+    if (func_num_args() !== 2 || $instance !== 32997) throw new Exception('Falsche Parameterzahl');
+    return $GLOBALS['editorModule']->RuleEditor($json);
+}
+$editorModule=new OutputTest();
+$editorModule->settings=$settings;
+$editorModule->settings['VoiceSpeakers']=json_encode([['DeviceID'=>'office','Speaker'=>'Büro','Selected'=>true]]);
+$script=json_decode($editorModule->GetConfigurationForm(),true,512,JSON_THROW_ON_ERROR)['elements'][1]['form'];
+$open=static function ($Rules) use ($script) {
+    $id=32997;
+    return array_column(eval($script),null,'name');
+};
+$newRow=$open([]);
+check(isset($newRow['Source']) && str_contains($newRow['PreviewPush']['caption'],'Variable auswählen'),'Generierter Formularaufruf für neue Regel');
+$values[202]=true;
+$current=$open(['Source'=>202,'Op'=>'Status 1','Limit'=>'1','GroupName'=>'Fenster','AutoPush'=>true,'ToVoiceMonkey'=>true,'VoiceTarget1'=>'office','SpeechText'=>'Büro {wert}']);
+check(str_contains($current['PreviewSpeech']['caption'],'Büro Offen') && $current['SpeakerChoices']['items'][1]['value'],'Generierter Formularaufruf mit Fenster, Vorschau und Lautsprecher');
+check((new ReflectionMethod(InfoCenter::class,'RuleForm'))->getNumberOfParameters()===10 && (new ReflectionMethod(InfoCenter::class,'RuleEditor'))->getNumberOfParameters()===1,'Symcon-Signaturen für alten und neuen Dialog');
