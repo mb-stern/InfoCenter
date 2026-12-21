@@ -1292,7 +1292,7 @@
                         {
                             "type": "List",
                             "name": "VoiceSpeakers",
-                            "caption": "Lautsprecher nur für die Testansage (maximal 10)",
+                            "caption": "Lautsprecher zur Testansage auswählen",
                             "rowCount": 5,
                             "add": false,
                             "delete": false,
