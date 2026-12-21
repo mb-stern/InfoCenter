@@ -70,7 +70,7 @@ function render(){
         const open=active===group.name;
         const btn=node('button',undefined,'group');
         btn.setAttribute('aria-expanded',String(open));
-        const ok=!group.invalid && /^(Alle |Keine Feuchtigkeit)/.test(group.summary);
+        const ok=group.ok===true && !group.invalid && !group.items.length;
         const mark=group.invalid?'!':ok?'✓':group.items.length?'●':'–';
         btn.append(node('span',mark,group.invalid?'issue':ok?'clear':''),node('span',group.summary||group.name,'content'));
         btn.onclick=()=>{active=open?'':group.name;byId('confirm').hidden=true;render();};

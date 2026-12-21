@@ -1062,3 +1062,22 @@ check(!$editorModule->requests && !$editorModule->tile,'Konfigurationswechsel ve
 $values[306]=1;
 $door=$open(['Source'=>306,'Op'=>'Status 1','GroupName'=>'Kontakte','Title'=>'Kontakt']);
 check(str_contains($door['PreviewPush']['caption'],'Tür geöffnet'),'Türen behalten beim Zusammenfassen die passende Benennung');
+
+$m=new InfoCenter();
+$samples[600]['VariableUpdated']=1;
+$values[600]=85;
+$values[202]=true;
+$m->rules=[['Source'=>600,'Enabled'=>true,'GroupName'=>'Batterien','BatteryMode'=>'Prozent','AutoPush'=>false],
+    ['Source'=>202,'Enabled'=>true,'GroupName'=>'Eigene Gruppe','CustomGroup'=>'Warnmeldung','Op'=>'Status 0','AutoPush'=>false]];
+$m->ApplyChanges();
+[$b,$w]=$m->tile['groups'];
+check($b['ok'] && $b['summary']==='Alle Batterien in Ordnung' && $w['ok'] && $w['summary']==='Keine aktiven Warnmeldungen','Haken für Batterien und Warnmeldung');
+$values[600]=10;
+$values[202]=false;
+$m->Tick();
+[$b,$w]=$m->tile['groups'];
+check(!$b['ok'] && !$w['ok'] && count($w['items'])===1 && count($b['items'])===1,'Aktive Warnungen haben keinen Haken');
+$samples[600]['VariableUpdated']=$samples[202]['VariableUpdated']=0;
+$m->Tick();
+[$b,$w]=$m->tile['groups'];
+check(!$b['ok'] && !$w['ok'] && $b['invalid'] && $w['invalid'],'Kein Haken bei fehlenden Messwerten');

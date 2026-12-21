@@ -47,7 +47,7 @@ Füge die Instanz **InfoCenter** als eigene Kachel zur gewünschten Visualisieru
 - Pro Regel gibt es höchstens eine offene Aufgabe, auch beim Versand an mehrere Visus. Die neueste steht oben. Eine erneute Auslösung aktualisiert den Eintrag. Der Leeralarm ersetzt die vorherige Batteriewarnung.
 - **✓** entfernt die einzelne Aufgabe. **Alle erledigen** verlangt eine Bestätigung und erfasst nur die beim ersten Klick offenen Meldungen. Später eingehende Aufgaben bleiben erhalten.
 - In der Gruppe **Kontakte** stehen offene Fenster und Türen direkt oben mit Namen. Beim Schliessen verschwindet der Hinweis ohne Quittierung. Push, LaMetric und Sprachansagen bleiben unabhängig davon verfügbar.
-- In der Gruppe **Batterien** zählt die Übersicht die aktuell aktiven Melder. Entwarnte Batteriemeldungen verschwinden automatisch. Quittierte, weiterhin aktive Batterien zählen bis zur Erholung des Messwerts weiter.
+- Bei **Batterien** und **Warnmeldung** oder **Warnmeldungen** zeigt die Kachel einen Haken, wenn alle Werte verfügbar und keine Warnungen aktiv sind. In der Gruppe **Batterien** zählt die Übersicht die aktuell aktiven Melder. Entwarnte Batteriemeldungen verschwinden automatisch. Quittierte, weiterhin aktive Batterien zählen bis zur Erholung des Messwerts weiter.
 - Bei anderen Gruppen bleibt der Eintrag nach Ende der Bedingung als entwarnt sichtbar, bis du ihn erledigst. Bestätigen verändert weder den Gerätewert noch die Push-Historie auf dem Telefon. Eine bereits erledigte Meldung erscheint erst bei einer neuen Auslösung oder einer Eskalation wieder.
 - Die Liste wird in der Instanz gespeichert. Platziere die Kachel nur auf Visus, deren Nutzer alle Meldungen lesen und bestätigen dürfen.
 

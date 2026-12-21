@@ -220,13 +220,15 @@ class InfoCenter extends IPSModuleStrict
             $group['items'] = array_values($group['items']);
             $readings = $states[$group['name']];
             $group['total'] = count($readings);
-            $group['summary'] = $this->groupSummary($group, $readings);
+            $group['summary'] = $this->groupSummary($group, $readings, $ok);
+            $group['ok'] = $ok;
         }
         return array_values($groups);
     }
 
-    private function groupSummary(array $group, array $states): string
+    private function groupSummary(array $group, array $states, ?bool &$ok): string
     {
+        $ok = false;
         $name = $group['name'];
         $count = count($group['items']);
         $total = $group['total'];
@@ -242,17 +244,28 @@ class InfoCenter extends IPSModuleStrict
         if ($group['invalid']) {
             return $name . ' · ' . $count . ' aktiv · ' . $group['invalid'] . ' nicht verfügbar';
         }
+        if (!$count && $total > 0 && $name === 'Batterien') {
+            $ok = true;
+            return 'Alle Batterien in Ordnung';
+        }
+        if (!$count && $total > 0 && preg_match('/^Warnmeldung(en)?$/iu', $name)) {
+            $ok = true;
+            return 'Keine aktiven Warnmeldungen';
+        }
         if ($name === 'Fertigmelder') {
             return 'Fertigmelder · ' . ($count ? $count . ' von ' . $total . ' fertig' : 'Keine Fertigmeldungen');
         }
         if ($name === 'Kontakte' && !$count && !array_diff($states, ['closed'])) {
+            $ok = true;
             return 'Alle Kontakte geschlossen';
         }
         if ($name === 'Sensoren' && !$count && !array_diff($states, ['ok','inactive'])) {
+            $ok = true;
             return 'Alle Sensoren in Ordnung';
         }
         if (!$count && in_array($name, ['Wassersensoren', 'Feuchtigkeit'], true)
             && !array_diff($states, ['ok', 'inactive'])) {
+            $ok = true;
             return $name === 'Wassersensoren' ? 'Alle Wassersensoren in Ordnung' : 'Keine Feuchtigkeit erkannt';
         }
         return $name . ' · ' . ($count ? $count . ' von ' . $total . ' aktiv' : 'Keine aktiven Meldungen');
