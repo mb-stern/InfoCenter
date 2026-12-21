@@ -129,6 +129,10 @@ Auch bereits gespeicherte Standardvorlagen werden automatisch ausgewertet. Eigen
 
 ## Testversand
 
+Im Regeldialog steht direkt unter jeder Entwarnung ein eigener Testbutton. **Push testen**, **LaMetric testen** und **Testansage senden** verwenden den aktuellen Variablenwert und die noch nicht gespeicherten Texte der Regel. Jeder Test sendet nur über diesen Kanal und erzeugt keine Aufgabe. Die globalen Verbindungsdaten und Ziel-Visus müssen bereits gespeichert sein.
+
+Bei „Fenster geöffnet“ bedeutet Entwarnung, dass die Bedingung nicht mehr erfüllt ist. Das ist normalerweise beim Schliessen der Fall. Auch ein Wechsel auf „Gekippt“ kann die Bedingung beenden. Die Entwarnung wird nur nach erfolgreicher Meldung und mit eingetragenem Entwarnungstext gesendet.
+
 Markiere eine Regel und klicke unter der Tabelle auf **Markierte Regel testen**. Nach Bestätigung sendet das InfoCenter über die in der Regel ausgewählten Kanäle eine echte Nachricht mit dem Titel, Text und Ton der Regel. Sie setzt den aktuellen Variablenwert ein und verwendet TEST anstelle der Meldungsart.
 
 Der Test funktioniert auch bei deaktivierten Regeln. Er überspringt die Auslösebedingung und verändert den Versandstatus nicht. Die Rückmeldung zeigt für jede Visu, ob Symcon die Nachricht angenommen hat. Sie bestätigt keine Zustellung am Telefon.

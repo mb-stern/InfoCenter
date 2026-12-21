@@ -749,3 +749,24 @@ check(count($m->tile['tasks'])===3,'Drei aktive Batterien');
 $values[701]=80;
 $m->Tick();
 check(count($m->tile['tasks'])===2 && $m->tile['groups'][0]['summary']==='Batterien · 2 von 3 aktiv','Entwarnte Batterie verschwindet aus der Aufgabenliste');
+
+$m=new OutputTest();
+$m->settings=$settings;
+$out=[];
+$values[1]=true;
+$dialog=json_decode($m->RuleForm(1,'Ein','Manuell','','Fenster',true,false,true,true),true);
+$fields=array_column($dialog,'name');
+foreach (['Clear'=>'Push','DisplayClear'=>'Display','SpeechClear'=>'Speech'] as $after=>$channel) {
+    $button=$dialog[array_search($after,$fields,true)+1];
+    token_get_all('<?php '.$button['onClick'],TOKEN_PARSE);
+    check($button['name']==='Test'.$channel && $button['visible'] && isset($button['confirm']),'Test direkt nach '.$after);
+}
+$draft=json_encode(['Source'=>1,'AutoPush'=>true,'ToLaMetric'=>true,'ToVoiceMonkey'=>true,'Body'=>'Handy','SpeechText'=>'Ansage','DisplayText'=>'Uhr']);
+$m->TestChannel('Push',$draft);
+check(count($out)===1 && $out[0][2]==='Handy' && !$m->requests,'Push-Test isoliert');
+$m->TestChannel('Display',$draft);
+check(count($out)===1 && count($m->requests)===1 && $m->requests[0][2]['model']['frames'][0]['text']==='Uhr','LaMetric-Test isoliert');
+$m->TestChannel('Speech',$draft);
+check(count($out)===1 && count($m->requests)===2 && $m->requests[1][2]['speech']==='Ansage' && !$m->tile,'Sprachtest isoliert ohne Aufgabe');
+$m->PushChanged(false,true,false);
+check(!$m->fields['TestPushVisible'] && $m->fields['TestDisplayVisible'] && !$m->fields['TestSpeechVisible'],'Testbuttons folgen Schaltern');

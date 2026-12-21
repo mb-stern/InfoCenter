@@ -512,7 +512,27 @@ class InfoCenter extends IPSModuleStrict
         unset($field);
         $position = array_search('ToVoiceMonkey', array_column($form, 'name'), true);
         array_splice($form, $position + 1, 0, $extra);
-        return json_encode($form);
+        $values = [];
+        foreach ($this->ruleDefaults() as $name => $default) {
+            $values[] = var_export($name, true) . ' => $' . $name . ' ?? ' . var_export($default, true);
+        }
+        $buttons = [
+            'Clear'=>['Push', 'Push testen', $Push, 'Testnachricht an die gespeicherten Ziel-Visus senden?'],
+            'DisplayClear'=>['Display', 'LaMetric testen', $Display, 'Testnachricht auf LaMetric anzeigen?'],
+            'SpeechClear'=>['Speech', 'Testansage senden', $Speech, 'Ansage auf den ausgewählten Lautsprechern abspielen? Ohne Häkchen gilt die globale Auswahl.']
+        ];
+        $result = [];
+        foreach ($form as $field) {
+            $result[] = $field;
+            if (isset($buttons[$field['name']])) {
+                [$channel, $caption, $visible, $confirm] = $buttons[$field['name']];
+                $result[] = ['type'=>'Button', 'name'=>'Test'.$channel, 'caption'=>$caption,
+                    'visible'=>$visible, 'confirm'=>$confirm,
+                    'onClick'=>'echo PZST_TestChannel($id, "' . $channel . '", json_encode([' .
+                        implode(', ', $values) . '], JSON_THROW_ON_ERROR));'];
+            }
+        }
+        return json_encode($result);
     }
 
     private function speakerOptions(): array
@@ -623,6 +643,19 @@ class InfoCenter extends IPSModuleStrict
         $this->UpdateFormField('FinishMinutes', 'visible', $Group === 'Fertigmelder' && in_array($Op, ['<','<='], true));
         $this->UpdateFormField('BatteryMode', 'value', 'Manuell');
         $this->UpdateFormField('Limit', 'visible', $this->needsLimit($Op));
+    }
+
+    public function TestChannel(string $Channel, string $Row): string
+    {
+        $rule = json_decode($Row, true, 512, JSON_THROW_ON_ERROR);
+        $rule['AutoPush'] = $Channel === 'Push';
+        $rule['ToLaMetric'] = $Channel === 'Display';
+        $rule['ToVoiceMonkey'] = $Channel === 'Speech';
+        $targets = $rule['AutoPush'] ? array_column(json_decode($this->ReadPropertyString('Targets'), true) ?: [], 'VisuID') : [];
+        if ($rule['AutoPush'] && !$targets) {
+            return 'Bitte zuerst eine Ziel-Visu speichern.';
+        }
+        return $this->TestRule(json_encode($targets), json_encode($rule, JSON_THROW_ON_ERROR));
     }
 
     public function TestRule(string $Targets, string $Row): string
@@ -1051,6 +1084,9 @@ class InfoCenter extends IPSModuleStrict
 
     public function PushChanged(bool $Push, bool $Display = false, bool $Speech = false): void
     {
+        foreach (['TestPush'=>$Push, 'TestDisplay'=>$Display, 'TestSpeech'=>$Speech] as $button => $visible) {
+            $this->UpdateFormField($button, 'visible', $visible);
+        }
         foreach (self::PUSH_FIELDS as $field) {
             $this->UpdateFormField($field, 'visible', $Push);
         }
