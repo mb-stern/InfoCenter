@@ -135,7 +135,7 @@ Beispiel für einen Test bei voller Batterie
 > Fenster Bett · Schlafzimmer · Obergeschoss  
 > Batteriestand: 100 %
 
-Bei Unterschreiten der Wechselgrenze lautet der automatische Titel „Batterie wechseln“, an der Leergrenze „Batterie leer“. Fenster und Türen verwenden ihre Zustandsbezeichnungen. Beim Test eines trockenen Wassersensors erscheint kein aktiver Wasseralarm. Bei Kommunikationsproblemen zeigt der Test die Störung an.
+Beim Öffnen der Konfiguration werden die beiden alten Standardtexte „Batterie prüfen“ und „Batterie wechseln“ durch `{meldung}` ersetzt. Eigene Texte bleiben erhalten. Bei Unterschreiten der Wechselgrenze lautet der automatische Titel „Batterie wechseln“, an der Leergrenze „Batterie leer“. Fenster und Türen verwenden ihre Zustandsbezeichnungen. Beim Test eines trockenen Wassersensors erscheint kein aktiver Wasseralarm. Bei Kommunikationsproblemen zeigt der Test die Störung an.
 
 Unter **Gerätebezeichnung** kannst du den automatisch aus dem Objektpfad ermittelten Namen überschreiben. Bereits gespeicherte Aufgaben behalten ihren Text.
 

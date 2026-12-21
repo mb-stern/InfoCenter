@@ -482,6 +482,13 @@ $task=array_values(array_filter($m->tile['tasks'],fn($t)=>$t['title']==='Batteri
 check($out[1][1]==='Warnung – Batterie wechseln' && $out[1][2]===$task['text'] && str_contains($task['text'],'10 %'),'Push und Aufgabe mit identischem Batterietext');
 check($m->tile['groups'][0]['items'][0]['taskId']===$task['id'],'Gruppeneintrag verweist auf dieselbe Meldung');
 check($m->tile['groups'][0]['items'][0]['device']==='Fenster Bett · Schlafzimmer · Obergeschoss','Gerät und Standort in der Live-Gruppe');
+$m->rules=[$bat,['Body'=>'Batterie wechseln – {name} ({wert} V)']+$bat,['Body'=>'Mein eigener Text']+$bat];
+$batteryList=json_decode($m->GetConfigurationForm(),true)['elements'][1];
+check(!$batteryList['loadValuesFromConfiguration'] && array_column($batteryList['values'],'Body')===['{meldung}','{meldung}','Mein eigener Text'],'Beide alten Batterievorlagen vereinheitlicht, eigene Texte bleiben');
+$m->rules=[$batteryList['values'][0]];
+$m->ApplyChanges();
+$m->Tick();
+check(count($out)===2 && $m->tile['groups'][0]['items'][0]['taskId']===$task['id'],'Vorlagenwechsel erhält die Aufgabe ohne erneuten Versand');
 $values[600]=0;
 $m->Tick();
 check($out[2][1]==='Alarm – Batterie leer','Leere Batterie eskaliert ohne doppelten Hinweis');

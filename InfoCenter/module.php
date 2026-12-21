@@ -382,11 +382,31 @@ class InfoCenter extends IPSModuleStrict
         }
     }
 
+    private const OLD_BATTERY_TEXTS = [
+        'Batterie prüfen – {name} ({wert})',
+        'Batterie wechseln – {name} ({wert} V)'
+    ];
+
     public function GetConfigurationForm(): string
     {
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true);
+        $rows = json_decode($this->ReadPropertyString('Rules'), true) ?: [];
+        $defaults = $this->ruleDefaults();
+        $changed = false;
+        foreach ($rows as &$row) {
+            if (in_array($row['Body'] ?? '', self::OLD_BATTERY_TEXTS, true)) {
+                $row['Body'] = '{meldung}';
+                $changed = true;
+            }
+            $row += $defaults;
+        }
+        unset($row);
+        if ($changed) {
+            $form['elements'][1]['loadValuesFromConfiguration'] = false;
+            $form['elements'][1]['values'] = $rows;
+        }
         $initial = [];
-        foreach ($this->ruleDefaults() as $key => $default) {
+        foreach ($defaults as $key => $default) {
             $initial[] = var_export($key, true) . ' => $Rules["' . $key . '"] ?? ' . var_export($default, true);
         }
         $form['elements'][1]['form'] = 'return json_decode(PZST_RuleEditor($id, json_encode([' . implode(', ', $initial) . '], JSON_THROW_ON_ERROR)), true, 512, JSON_THROW_ON_ERROR);';
@@ -889,7 +909,7 @@ class InfoCenter extends IPSModuleStrict
     {
         $id = $v['VariableID'];
         $rule = ['Source'=>$id, 'Enabled'=>false, 'Priority'=>'Warnung', 'Title'=>'Batterie',
-            'Body'=>'Batterie prüfen – {name} ({wert})', 'Op'=>'<', 'Limit'=>'', 'BatteryMode'=>'Manuell'];
+            'Body'=>'{meldung}', 'Op'=>'<', 'Limit'=>'', 'BatteryMode'=>'Manuell'];
         $condition = 'Wert festlegen';
         $hint = 'Grenzwert prüfen';
         if ($kind === 'percent' || $kind === 'levels') {
@@ -928,7 +948,6 @@ class InfoCenter extends IPSModuleStrict
             }
         } elseif ($kind === 'voltage') {
             $rule['BatteryMode'] = 'Volt';
-            $rule['Body'] = 'Batterie wechseln – {name} ({wert} V)';
             $value = (float) ($v['VariableValue'] ?? GetValue($id));
             [$group, $hint] = $this->voltageGroup(IPS_GetLocation($id), $value);
             $rule['CellType'] = $group;
@@ -1123,7 +1142,7 @@ class InfoCenter extends IPSModuleStrict
         };
         $rule = ['Source' => $v['VariableID'], 'Enabled' => false, 'Op' => $op, 'Limit' => $limit,
             'Priority' => $battery ? 'Warnung' : 'Info', 'Title' => $kind,
-            'Body' => $battery ? 'Batterie prüfen – {name} ({wert})' : '{name} meldet {wert}'];
+            'Body' => '{meldung}'];
         $condition = ($type !== 0 && $limit === '') ? 'Wert festlegen' : trim($op . ' ' . $limit);
         return [$rule, ['ID' => $v['VariableID'], 'Kind' => $kind, 'Hint' => $hint, 'Condition' => $condition]];
     }
@@ -1625,6 +1644,7 @@ class InfoCenter extends IPSModuleStrict
         $history = json_decode($this->ReadAttributeString('History'), true);
         $keep = [];
         $activeKeys = [];
+        $taskMoves = [];
         $oldRows = json_decode($this->ReadPropertyString('Rules'), true) ?? [];
         foreach ($this->rules() as $index => $r) {
             if ($this->errorFor($r)) {
@@ -1637,6 +1657,19 @@ class InfoCenter extends IPSModuleStrict
             $activeKeys[$this->keyFor($identity)] = true;
             $legacy = array_intersect_key($oldRows[$index], array_flip(['Delay','Cooldown','Repeat','From','Until','Presence','Away']));
             $keep[$key] = $history[$key] ?? $history[$this->keyFor($r + $legacy)] ?? [];
+            // Preserve pending tasks and sent flags when saving the unified template.
+            if ($r['Body'] === '{meldung}' && !isset($history[$key])) {
+                foreach (self::OLD_BATTERY_TEXTS as $oldBody) {
+                    $old = ['Body'=>$oldBody] + $r;
+                    $oldKey = $this->keyFor($old);
+                    if (isset($history[$oldKey])) {
+                        $keep[$key] = $history[$oldKey];
+                        unset($old['Target']);
+                        $taskMoves[$this->keyFor($old)] = $this->keyFor($identity);
+                        break;
+                    }
+                }
+            }
             if ($r['Finish']) {
                 $source = (int) $r['Source'];
                 if (!isset($keep[$key]['armed']) && $this->communicationError($source, $this->reachabilityMap([$source])) === '') {
@@ -1670,6 +1703,12 @@ class InfoCenter extends IPSModuleStrict
             try {
                 $tasks = json_decode($this->ReadAttributeString('Tasks'), true);
                 $before = $tasks;
+                foreach ($taskMoves as $from => $to) {
+                    if (isset($tasks[$from]) && !isset($activeKeys[$from]) && !isset($tasks[$to])) {
+                        $tasks[$to] = $tasks[$from];
+                        unset($tasks[$from]);
+                    }
+                }
                 foreach (array_diff_key($tasks, $activeKeys) as $key => $task) {
                     if (isset($task['item'])) {
                         $tasks[$key]['active'] = false;
@@ -2128,7 +2167,7 @@ class InfoCenter extends IPSModuleStrict
         if ($clear) {
             return [$title, $text, $device, $reading];
         }
-        $defaults = ['{name} meldet {wert}', '{name} – {wert}', 'Batterie prüfen – {name} ({wert})', 'Batterie wechseln – {name} ({wert} V)'];
+        $defaults = ['{name} meldet {wert}', '{name} – {wert}', ...self::OLD_BATTERY_TEXTS];
         $group = $r['GroupName'];
         $heading = $title;
         $detail = $reading;
@@ -2145,13 +2184,9 @@ class InfoCenter extends IPSModuleStrict
             }
             return [$title, $text, $device, $reading];
         }
-        if ($mode !== 'Manuell' || $group === 'Batterien' || $title === 'Batterie') {
-            $heading = match (true) {
-                $condition === null => 'Batteriewert ungültig',
-                $condition[1] => 'Batterie leer',
-                $condition[0] => 'Batterie wechseln',
-                default => 'Batterie in Ordnung'
-            };
+        $isBattery = $mode !== 'Manuell' || $group === 'Batterien' || $title === 'Batterie';
+        if ($isBattery) {
+            $heading = $condition === null ? 'Batteriewert ungültig' : $vars['{zustand}'];
             $detail = (str_starts_with($mode, 'Volt') ? 'Spannung' : 'Batteriestand') . ': ' . $reading;
         } elseif (in_array($title, ['Wasser erkannt', 'Feuchtigkeit erkannt'], true)) {
             $heading = $condition[0] ? $title : ($title === 'Wasser erkannt' ? 'Kein Wasser erkannt' : 'Keine Feuchtigkeit');
@@ -2166,8 +2201,8 @@ class InfoCenter extends IPSModuleStrict
         if (in_array($title, ['Symcon','Batterie','Wasser erkannt','Feuchtigkeit erkannt','Kontakt'], true)) {
             $title = $heading;
         }
-        if (in_array($body, $defaults, true)) {
-            $text = $mode !== 'Manuell' || $group === 'Batterien' || $r['Title'] === 'Batterie'
+        if (in_array($body, $defaults, true) || ($isBattery && $body === '{meldung}' && $title === $heading)) {
+            $text = $isBattery
                 ? $device . ($detail !== '' ? "\n" . $detail : '') : $vars['{meldung}'];
         } elseif (($condition[1] ?? false) && !str_contains($text, 'Batterie leer')) {
             $text = 'Batterie leer – ' . $text;
