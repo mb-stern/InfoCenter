@@ -19,6 +19,10 @@ class InfoCenter extends IPSModuleStrict
     public function Create(): void
     {
         parent::Create();
+        $this->RegisterPropertyBoolean('ExtendedSearch', false);
+        foreach (self::SEARCH_NAMES as $key => $_) {
+            $this->RegisterPropertyString($key, '');
+        }
         foreach (self::VOLTS as $cell => $limits) {
             foreach (['Low', 'Empty'] as $index => $field) {
                 $this->RegisterPropertyFloat('Volt' . $cell . $field, $limits[$index]);
@@ -125,7 +129,7 @@ class InfoCenter extends IPSModuleStrict
         $names = json_decode($this->ReadAttributeString('SourceNames'), true) ?: [];
         $map = json_decode($this->GetBuffer('Reachability'), true) ?: [];
         foreach ($this->rules() as $index => $rule) {
-            $name = $rule['GroupName'];
+            $name = in_array($rule['GroupName'], self::CONTACT_GROUPS, true) ? 'Kontakte' : $rule['GroupName'];
             if (isset($seen[$index])) {
                 continue;
             }
@@ -171,6 +175,9 @@ class InfoCenter extends IPSModuleStrict
                 if (str_starts_with($rule['BatteryMode'], 'Matter')) {
                     $display = ($value / 2) . ' %';
                 }
+                if ($name === 'Kontakte' && !$labels && is_bool($value)) {
+                    $display = $value ? 'Offen' : 'Geschlossen';
+                }
                 $states[$name][$id] = match (true) {
                     preg_match('/^(geschlossen|zu|closed|shut)$/iu', trim($display)) === 1 => 'closed',
                     preg_match('/^(geöffnet|offen|open|opened)$/iu', trim($display)) === 1 => 'open',
@@ -188,6 +195,9 @@ class InfoCenter extends IPSModuleStrict
                     $rule['Timing'] = $history[$this->keyFor($rule)];
                 }
                 [, , $device, $reading] = $this->message($rule, $value, $rule['Body']);
+                if ($name === 'Kontakte') {
+                    $reading = $display;
+                }
                 if ($rule['Finish']) {
                     [$times] = $this->finishTimes($rule);
                     $reading = 'Fertig' . ($times['{endzeit}'] === '–' ? '' : ' um ' . $times['{endzeit}'] . ' Uhr')
@@ -220,14 +230,13 @@ class InfoCenter extends IPSModuleStrict
         $name = $group['name'];
         $count = count($group['items']);
         $total = $group['total'];
-        if ($name === 'Fenster' && $count) {
+        if ($name === 'Kontakte' && $count) {
             $labels = [];
             foreach ($group['items'] as $item) {
                 $state = preg_match('/^(offen|geöffnet|open|opened)$/iu', trim($item['value'])) ? 'offen' : $item['value'];
                 $labels[] = $item['device'] . ' · ' . $state;
             }
-            $prefix = str_starts_with($labels[0], 'Fenster ') ? '' : 'Fenster · ';
-            return $prefix . implode(' / ', $labels)
+            return implode(' / ', $labels)
                 . ($group['invalid'] ? ' · ' . $group['invalid'] . ' nicht verfügbar' : '');
         }
         if ($group['invalid']) {
@@ -236,14 +245,11 @@ class InfoCenter extends IPSModuleStrict
         if ($name === 'Fertigmelder') {
             return 'Fertigmelder · ' . ($count ? $count . ' von ' . $total . ' fertig' : 'Keine Fertigmeldungen');
         }
-        if (in_array($name, ['Fenster', 'Türen'], true)) {
-            if (!$count && !array_diff($states, ['closed'])) {
-                return 'Alle ' . $name . ' geschlossen';
-            }
-            $open = count(array_keys($states, 'open', true));
-            if ($open && $open === $count && !array_diff($states, ['open', 'closed'])) {
-                return $open . ' von ' . $total . ($name === 'Fenster' ? ' Fenstern offen' : ' Türen offen');
-            }
+        if ($name === 'Kontakte' && !$count && !array_diff($states, ['closed'])) {
+            return 'Alle Kontakte geschlossen';
+        }
+        if ($name === 'Sensoren' && !$count && !array_diff($states, ['ok','inactive'])) {
+            return 'Alle Sensoren in Ordnung';
         }
         if (!$count && in_array($name, ['Wassersensoren', 'Feuchtigkeit'], true)
             && !array_diff($states, ['ok', 'inactive'])) {
@@ -266,7 +272,7 @@ class InfoCenter extends IPSModuleStrict
             $groupName = $kinds[$key] ?? null;
             $legacy = $groupName === null && in_array($task['item']['title'] ?? '',
                 ['Fenster geöffnet', 'Batterie wechseln', 'Batterie leer'], true);
-            if ($groupName === 'Fenster' || (empty($task['active']) && ($groupName === 'Batterien' || $legacy))) {
+            if (in_array($groupName, self::CONTACT_GROUPS, true) || (empty($task['active']) && ($groupName === 'Batterien' || $legacy))) {
                 unset($tasks[$key]);
             }
         }
@@ -392,14 +398,12 @@ class InfoCenter extends IPSModuleStrict
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true);
         $rows = json_decode($this->ReadPropertyString('Rules'), true) ?: [];
         $defaults = $this->ruleDefaults();
-        $form['elements'][1]['columns'][] = [
+        $form['elements'][0]['columns'][] = [
             'name'=>'MessagePreview', 'caption'=>'Nachricht', 'width'=>'420px',
             'add'=>'', 'visible'=>true, 'save'=>false
         ];
-        $changes = $this->batteryUpgrades($rows);
-        $changed = (bool) $changes;
-        foreach ($rows as $index => &$row) {
-            $row = ($changes[$index] ?? []) + $row;
+        $changed = false;
+        foreach ($rows as &$row) {
             if (in_array($row['Body'] ?? '', self::OLD_BATTERY_TEXTS, true)) {
                 $row['Body'] = '{meldung}';
                 $changed = true;
@@ -408,15 +412,15 @@ class InfoCenter extends IPSModuleStrict
             $row['MessagePreview'] = $this->listMessage($row);
         }
         unset($row);
-        $form['elements'][1]['values'] = $rows;
+        $form['elements'][0]['values'] = $rows;
         if ($changed) {
-            $form['elements'][1]['loadValuesFromConfiguration'] = false;
+            $form['elements'][0]['loadValuesFromConfiguration'] = false;
         }
         $initial = [];
         foreach ($defaults as $key => $default) {
             $initial[] = var_export($key, true) . ' => $Rules["' . $key . '"] ?? ' . var_export($default, true);
         }
-        $form['elements'][1]['form'] = 'return json_decode(PZST_RuleEditor($id, json_encode([' . implode(', ', $initial) . '], JSON_THROW_ON_ERROR)), true, 512, JSON_THROW_ON_ERROR);';
+        $form['elements'][0]['form'] = 'return json_decode(PZST_RuleEditor($id, json_encode([' . implode(', ', $initial) . '], JSON_THROW_ON_ERROR)), true, 512, JSON_THROW_ON_ERROR);';
         return json_encode($form);
     }
 
@@ -497,7 +501,7 @@ class InfoCenter extends IPSModuleStrict
 
     private function buildRuleForm(int $Source, string $Op, string $Mode, string $Limit, string $Group = '', bool $Push = true, bool $Finish = false, bool $Display = false, bool $Speech = false, string $Targets = '[]', string $Draft = '{}'): string
     {
-        $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true)['elements'][1]['form'];
+        $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true)['elements'][0]['form'];
         $options = $this->choices($Source);
         $automatic = $Mode !== 'Manuell' && $Mode !== '';
         if ($automatic) {
@@ -555,6 +559,14 @@ class InfoCenter extends IPSModuleStrict
             }
         }
         unset($field);
+        $layout = $this->criteria($Source, $Finish ? 'Fertigmelder' : $Group, $Mode, $Op);
+        foreach ($form as &$input) {
+            $input = ($layout[$input['name']] ?? []) + $input;
+        }
+        unset($input);
+        $order = array_flip(['Enabled','Source','DeviceLabel','GroupName','CustomGroup','SensorKind',
+            'BatteryMode','CellType','Op','Limit','StageEmpty','FinishMinutes','Finish']);
+        usort($form, static fn($a, $b) => ($order[$a['name']] ?? 99) <=> ($order[$b['name']] ?? 99));
         $position = array_search('ToVoiceMonkey', array_column($form, 'name'), true);
         array_splice($form, $position + 1, 0, $extra);
         $values = [];
@@ -579,14 +591,15 @@ class InfoCenter extends IPSModuleStrict
             }
             $inputs[] = "'" . $name . "'=>\$" . $name . '??' . var_export($initial[$name] ?? $default, true);
         }
-        $draftJSON = 'json_encode([' . implode(',', $inputs) . '], JSON_THROW_ON_ERROR)';
-        $change = ' PZST_UpdatePreview($id, ' . $draftJSON . ');';
         $result = [];
         foreach ($form as $field) {
             if (in_array($field['name'], ['Source','DeviceLabel','Op','Limit','GroupName','CustomGroup','Priority','Title','Body','Clear',
-                'DisplayText','DisplayClear','SpeechText','SpeechClear','BatteryMode','StageEmpty','CellType','FinishMinutes',
+                'DisplayText','DisplayClear','SpeechText','SpeechClear','BatteryMode','StageEmpty','CellType','FinishMinutes','SensorKind',
                 'AutoPush','ToLaMetric','ToVoiceMonkey'], true)) {
-                $field['onChange'] = ($field['onChange'] ?? '') . $change;
+                $event = $field['name'];
+                $callback = in_array($event, ['Source','GroupName','Op'], true) ? '' : ($field['onChange'] ?? '');
+                $field['onChange'] = $callback . ' PZST_UpdatePreview($id, json_encode(["_field"=>"' . $event . '",'
+                    . implode(',', $inputs) . '], JSON_THROW_ON_ERROR));';
             }
             $result[] = $field;
             foreach (self::PREVIEW_CHANNELS as $channel => [$enabled, $body]) {
@@ -690,9 +703,75 @@ class InfoCenter extends IPSModuleStrict
         return $data;
     }
 
+    private function updateCriteria(array &$row, string $field): void
+    {
+        $source = (int) $row['Source'];
+        $changes = [];
+        if ($field === 'Source' || $field === 'GroupName') {
+            $draft = $this->sourceDefaults($source);
+            $changes['Finish'] = false;
+            $options = $this->choices($source);
+            $this->UpdateFormField('Op', 'options', json_encode($options));
+            if ($field === 'Source') {
+                $changes['Op'] = $options[0]['value'];
+                $changes['Limit'] = '';
+                if ($draft) {
+                    foreach (['GroupName','AutoPush','Priority','Sound'] as $key) {
+                        $changes[$key] = $draft[$key] ?? 'bell';
+                    }
+                    $this->PushChanged($draft['AutoPush'], $row['ToLaMetric'], $row['ToVoiceMonkey']);
+                }
+            }
+            $group = $changes['GroupName'] ?? $row['GroupName'];
+            $changes['BatteryMode'] = 'Manuell';
+            $changes['CellType'] = 'Unknown';
+            $changes['StageEmpty'] = '';
+            if ($draft && $draft['GroupName'] === $group) {
+                foreach (['BatteryMode','CellType','StageEmpty','SensorKind','Op','Limit'] as $key) {
+                    if (isset($draft[$key])) {
+                        $changes[$key] = $draft[$key];
+                    }
+                }
+            } elseif ($group === 'Sensoren') {
+                $changes['SensorKind'] = 'Messwert';
+            }
+        }
+        if ($field === 'BatteryMode' || isset($changes['BatteryMode'])) {
+            $mode = $changes['BatteryMode'] ?? $row['BatteryMode'];
+            if ($mode === 'Volt' && ($changes['CellType'] ?? $row['CellType']) === 'Unknown'
+                && $source && IPS_VariableExists($source)) {
+                [$changes['CellType']] = $this->voltageGroup(IPS_GetLocation($source), (float) GetValue($source));
+            }
+            if ($mode === 'Batteriestufen') {
+                $changes['Op'] = '<=';
+                $changes['Limit'] = $changes['Limit'] ?? '1';
+                $changes['StageEmpty'] = ($changes['StageEmpty'] ?? '') ?: '0';
+            } elseif ($mode !== 'Manuell') {
+                $changes['Op'] = '<';
+            } elseif ($field === 'BatteryMode') {
+                $this->UpdateFormField('Op', 'options', json_encode($this->choices($source)));
+            }
+        }
+        foreach ($changes as $key => $value) {
+            if ($row[$key] !== $value) {
+                $this->UpdateFormField($key, 'value', $value);
+                $row[$key] = $value;
+            }
+        }
+        foreach ($this->criteria($source, $row['GroupName'], $row['BatteryMode'], $row['Op']) as $key => $properties) {
+            foreach ($properties as $property => $value) {
+                $this->UpdateFormField($key, $property, $value);
+            }
+        }
+    }
+
     public function UpdatePreview(string $Row): void
     {
         $row = json_decode($Row, true, 512, JSON_THROW_ON_ERROR) + $this->ruleDefaults();
+        $field = $row['_field'] ?? '';
+        if (in_array($field, ['Source','GroupName','Op','BatteryMode','SensorKind'], true)) {
+            $this->updateCriteria($row, $field);
+        }
         $data = $this->previewData($row);
         foreach (self::PREVIEW_CHANNELS as $channel => [$enabled]) {
             foreach (['Preview','Examples','ClearPreview'] as $prefix) {
@@ -766,6 +845,52 @@ class InfoCenter extends IPSModuleStrict
         }
     }
 
+    private function sourceDefaults(int $Source): array
+    {
+        if (!$Source || !IPS_VariableExists($Source)) {
+            return [];
+        }
+        $v = IPS_GetVariable($Source);
+        $v['VariableID'] = $Source;
+        $p = ($v['VariableCustomPresentation'] ?? []) ?: ($v['VariablePresentation'] ?? []);
+        $key = $p['PROFILE'] ?? ($p ? '' : (($v['VariableCustomProfile'] ?? '') ?: ($v['VariableProfile'] ?? '')));
+        $profile = $key !== '' && IPS_VariableProfileExists($key) ? IPS_GetVariableProfile($key) : [];
+        $profile['ProfileName'] = $key;
+        $match = $this->classify($v, IPS_GetObject($Source), $profile, $this->searchNames());
+        if (!$match) {
+            return [];
+        }
+        [$draft] = $this->recommend($match);
+        return $draft;
+    }
+
+    private function criteria(int $source, string $group, string $mode, string $op): array
+    {
+        $numeric = $source && IPS_VariableExists($source) && in_array(IPS_GetVariable($source)['VariableType'], [1,2], true);
+        $battery = $group === 'Batterien' && $numeric;
+        $manual = !$battery || $mode === 'Manuell' || $mode === '';
+        $levels = $battery && $mode === 'Batteriestufen';
+        $finished = $group === 'Fertigmelder';
+        $caption = match ($group) {
+            'Kontakte' => 'Kontakt melden bei',
+            'Sensoren' => 'Sensor melden bei',
+            'Batterien' => 'Batteriewarnung bei',
+            'Fertigmelder' => 'Fertig bei',
+            default => 'Melden bei'
+        };
+        return [
+            'CustomGroup'=>['visible'=>$group === 'Eigene Gruppe'],
+            'SensorKind'=>['visible'=>$group === 'Sensoren'],
+            'BatteryMode'=>['visible'=>$battery],
+            'CellType'=>['visible'=>$battery && $mode === 'Volt'],
+            'StageEmpty'=>['visible'=>$levels],
+            'Op'=>['visible'=>$manual, 'caption'=>$caption],
+            'Limit'=>['visible'=>$levels || ($manual && $this->needsLimit($op)),
+                'caption'=>$levels ? 'Warnen bis Stufe' : ($finished ? 'Grenzwert' : 'Wert')],
+            'FinishMinutes'=>['visible'=>$finished && in_array($op, ['<','<='], true)]
+        ];
+    }
+
     public function SourceChanged(int $Source, bool $Display = false, bool $Speech = false): void
     {
         $this->UpdateFormField('Finish', 'value', false);
@@ -775,20 +900,10 @@ class InfoCenter extends IPSModuleStrict
         $this->UpdateFormField('Op', 'value', $op);
         $this->UpdateFormField('Limit', 'value', '');
         $this->ConditionChanged($op);
-        if (!$Source || !IPS_VariableExists($Source)) {
+        $draft = $this->sourceDefaults($Source);
+        if (!$draft) {
             return;
         }
-        $v = IPS_GetVariable($Source);
-        $v['VariableID'] = $Source;
-        $p = ($v['VariableCustomPresentation'] ?? []) ?: ($v['VariablePresentation'] ?? []);
-        $key = $p['PROFILE'] ?? ($p ? '' : (($v['VariableCustomProfile'] ?? '') ?: ($v['VariableProfile'] ?? '')));
-        $profile = $key !== '' && IPS_VariableProfileExists($key) ? IPS_GetVariableProfile($key) : [];
-        $profile['ProfileName'] = $key;
-        $match = $this->classify($v, IPS_GetObject($Source), $profile);
-        if (!$match) {
-            return;
-        }
-        [$draft] = $this->recommend($match);
         foreach (['GroupName','AutoPush','Priority','Sound'] as $field) {
             $this->UpdateFormField($field, 'value', $draft[$field] ?? 'bell');
         }
@@ -980,12 +1095,35 @@ class InfoCenter extends IPSModuleStrict
     private function ruleDefaults(): array
     {
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true);
-        return array_column($form['elements'][1]['columns'], 'add', 'name');
+        return array_column($form['elements'][0]['columns'], 'add', 'name');
     }
 
-    private function finishDraft(array $v, string $path, string $name, string $unit): ?array
+    private const SEARCH_NAMES = [
+        'WindowNames'=>'Fenster', 'DoorNames'=>'Tür', 'WaterNames'=>'Wassersensor',
+        'ApplianceNames'=>'Haushaltsgerät'
+    ];
+
+    private function searchNames(): array
     {
-        if (!preg_match('/waschmaschine|waschtrockner|tumbler|trockner|geschirrsp[üu]ler|spülmaschine|backofen|3d[ -]?(drucker|printer)|ladegerät|ladestation|wallbox|washing machine|dishwasher|dryer|charger/iu', $path)) {
+        $names = [];
+        foreach (self::SEARCH_NAMES as $key => $category) {
+            foreach (explode(',', $this->ReadPropertyString($key)) as $term) {
+                $term = trim($term);
+                if ($term !== '') {
+                    $names['/(?<![\p{L}\d])' . preg_quote($term, '/') . '(?![\p{L}\d])/iu'] = $category;
+                }
+            }
+        }
+        return $names;
+    }
+
+    private function finishDraft(array $v, string $path, string $name, string $unit, array $options): ?array
+    {
+        $presentation = ($v['VariableCustomPresentation'] ?? []) ?: ($v['VariablePresentation'] ?? []);
+        $states = ($options || !empty($presentation['INTERVALS_ACTIVE'])) ? $this->labelsFor($v) : [];
+        $hasRunCycle = preg_grep('/^(läuft|in betrieb|running|in progress|gestartet)$/iu', $states)
+            && preg_grep('/^(programmende|fertig|beendet|abgeschlossen|finished|completed?|done)$/iu', $states);
+        if (!$hasRunCycle && !preg_match('/haushaltsgerät|waschmaschine|waschtrockner|tumbler|trockner|geschirrsp[üu]ler|spülmaschine|backofen|3d[ -]?(drucker|printer)|ladegerät|ladestation|wallbox|washing machine|dishwasher|dryer|charger/iu', $path)) {
             return null;
         }
         $name = basename(str_replace('\\', '/', $name));
@@ -998,7 +1136,7 @@ class InfoCenter extends IPSModuleStrict
             $limit = stripos($unit . $name, 'kw') !== false ? '0.005' : '5';
             $condition = '≤ 5 W · 2 min';
         } else {
-            foreach ($this->labelsFor($v) as $code => $label) {
+            foreach ($states ?: $this->labelsFor($v) as $code => $label) {
                 if (preg_match('/^(programmende|fertig|beendet|abgeschlossen|finished|complete[d]?|done)$/iu', trim($label))) {
                     $limit = (string) $code;
                     $op = $type === 0 ? ($code ? 'Ein' : 'Aus') : 'Status ' . $limit;
@@ -1054,7 +1192,7 @@ class InfoCenter extends IPSModuleStrict
                 continue;
             }
             if ($this->lowBatteryFlag($v, $obj)) {
-                $candidates[1][$id] = ['Source'=>$id, 'BatteryMode'=>'Manuell', 'Op'=>'Ein', 'Limit'=>''];
+                $candidates[1][$id] = true;
                 continue;
             }
             if (!in_array($v['VariableType'], [1,2], true)) {
@@ -1065,10 +1203,10 @@ class InfoCenter extends IPSModuleStrict
             $match = $this->classify($v, $obj, $profile);
             $mode = $match[0]['BatteryMode'] ?? '';
             if ($mode === 'Volt') {
-                $candidates[3][$id] = ['Source'=>$id];
+                $candidates[3][$id] = true;
             } elseif (($mode === 'Prozent' || str_starts_with($mode, 'Matter')) && $value >= 0
                 && $value <= ($mode === 'Prozent' ? 100 : 200)) {
-                $candidates[2][$id] = array_intersect_key($match[0], array_flip(['Source','BatteryMode','Op','Limit']));
+                $candidates[2][$id] = true;
             }
         }
         ksort($candidates);
@@ -1081,33 +1219,8 @@ class InfoCenter extends IPSModuleStrict
         return $cache[$parent] = $candidates;
     }
 
-    private function batteryUpgrades(array $rows): array
-    {
-        $cache = $changes = [];
-        $used = array_fill_keys(array_column($rows, 'Source'), true);
-        foreach ($rows as $i => $row) {
-            $id = (int) ($row['Source'] ?? 0);
-            $mode = $row['BatteryMode'] ?? '';
-            if (!in_array($mode, ['Volt','Prozent','Batteriestufen','Matter 0–200'], true) || !$id || !IPS_VariableExists($id)) {
-                continue;
-            }
-            $parent = IPS_GetObject($id)['ParentID'] ?? 0;
-            $choices = $this->batteryChoices($parent, $cache);
-            $best = $choices[1] ?? ($mode === 'Volt' ? ($choices[2] ?? []) : []);
-            if (!$best) {
-                continue;
-            }
-            $source = reset($best);
-            if (isset($used[$source['Source']])) {
-                continue;
-            }
-            $used[$source['Source']] = true;
-            $changes[$i] = $source + ['CellType'=>'Unknown', 'StageEmpty'=>''];
-        }
-        return $changes;
-    }
 
-    private function classify(array $v, array $obj, array $profile): ?array
+    private function classify(array $v, array $obj, array $profile, array $names = []): ?array
     {
         $p = ($v['VariableCustomPresentation'] ?? []) ?: ($v['VariablePresentation'] ?? []);
         $name = $obj['ObjectName'];
@@ -1126,13 +1239,18 @@ class InfoCenter extends IPSModuleStrict
             ($profile['ProfileName'] ?? '') . ' ' . json_encode($options, JSON_UNESCAPED_UNICODE);
         $battery = preg_match('/batter|akku|low[_ -]?bat|bat(t)?[_ -]?(level|low|state|volt|charge|pct)|(^|[^a-z])batt?([^a-z]|$)/iu', $meta);
         $path = IPS_GetLocation($v['VariableID']);
+        foreach ($names as $pattern => $category) {
+            if (preg_match($pattern, $path)) {
+                $path .= ' ' . $category;
+            }
+        }
         if ($this->lowBatteryFlag($v, $obj)) {
             $id = $v['VariableID'];
             return [['Source'=>$id, 'Enabled'=>false, 'Title'=>'Batterie', 'Priority'=>'Warnung',
                 'Op'=>'Ein', 'Limit'=>'', 'BatteryMode'=>'Manuell', 'Body'=>'{meldung}'],
                 ['ID'=>$id, 'Kind'=>'Batterie', 'Condition'=>'Batterie schwach', 'Hint'=>'LOW_BAT']];
         }
-        $finish = $this->finishDraft($v, $path, $name, $p['SUFFIX'] ?? $profile['Suffix'] ?? '');
+        $finish = $battery ? null : $this->finishDraft($v, $path, $name, $p['SUFFIX'] ?? $profile['Suffix'] ?? '', $options);
         if ($finish) {
             return $finish;
         }
@@ -1166,7 +1284,7 @@ class InfoCenter extends IPSModuleStrict
         $device = preg_match('/pumpe|pump|steckdose|socket|boiler|heizstab|lüfter|ventilator|ventil|waschmaschine|tumbler|geschirr|trockner/iu', $path);
         $light = preg_match('/licht|lampe|light|relais|relay/iu', $path);
         $setting = preg_match('/config|install.?test|ftp|e-?mail|tracking|kamera|aufzeichnung|status.?led|led.?status|mute|automatik|modus|enabled|option|testbool|duty.?cycle|unreach|sabotage/i', $name . ' ' . $rawId);
-        if (!$battery && !$setting && preg_match('/wassersensor|wassermelder|leckage|water.?leak|waterlevel.?detected|moisture.?detected|feuchtigkeit erkannt|water.?sensor|flood|leak.?detect/iu', $path . ' ' . $meta)) {
+        if (!$battery && !$setting && preg_match('/wassersensor|wassermelder|leckage|water.?leak|waterlevel.?detected|moisture.?detected|feuchtigkeit erkannt|wasser erkannt|water.?detected|water.?sensor|flood|leak.?detect/iu', $path . ' ' . $meta)) {
             $moisture = preg_match('/moisture|feuchtigkeit/iu', $name . ' ' . $rawId);
             $general = preg_match('/^(alarmstate|alarm_state|status)$/i', $rawId);
             $signal = preg_match('/^(water_?level_?detected|water_?detected|leak_?detected|flood_?detected|water_?leak)$/i', $rawId);
@@ -1181,28 +1299,33 @@ class InfoCenter extends IPSModuleStrict
                     $trigger = $code;
                 }
             }
+            if ($signal) {
+                $general = false;
+            }
             if ($signal || $moisture || $general || ($type === 0 && $action <= 1 && preg_match('/wasser|leak|flood/i', $name))) {
                 $confident = ($signal || ($moisture && ($type === 0 || $trigger !== null))) && !$general && $action <= 1 && ($type === 0 || $trigger !== null);
                 $alarmTitle = $moisture ? 'Feuchtigkeit erkannt' : 'Wasser erkannt';
                 $op = $type === 0 ? (($trigger === 0) ? 'Aus' : 'Ein') : '=';
                 $limit = $type === 0 ? '' : (string) $trigger;
                 $rule = ['Source'=>$v['VariableID'], 'Enabled'=>false, 'Op'=>$op, 'Limit'=>$limit,
-                    'GroupName'=>$general ? 'Sensorstatus' : 'Wassersensoren',
+                    'GroupName'=>'Sensoren', 'SensorKind'=>$general ? 'Messwert' : ($moisture ? 'Feuchtigkeit' : 'Wasser'),
                     'AutoPush'=>$confident, 'Priority'=>$confident ? 'Alarm' : 'Info',
-                    'Sound'=>$confident ? 'alarm' : 'bell', 'Title'=>$confident ? $alarmTitle : 'Sensorstatus',
+                    'Sound'=>$confident ? 'alarm' : 'bell', 'Title'=>'Symcon',
                     'Body'=>'{name} – {wert}'];
                 $condition = $trigger !== null ? ($this->labelsFor($v)[$trigger] ?? $op) : ($type === 0 ? $op : 'Wert festlegen');
                 return [$rule,['ID'=>$v['VariableID'],'Kind'=>'Wasser','Hint'=>$confident ? $alarmTitle : 'Status prüfen','Condition'=>$condition]];
             }
         }
         $on = $low = null;
-        $off = false;
+        $hasOpen = $hasClosed = $off = false;
         foreach ($options as $option) {
             if (!is_array($option) || !isset($option['Value'])) {
                 continue;
             }
             $caption = trim($option['Caption'] ?? $option['Name'] ?? '');
-            if (preg_match('/^(an|ein|on|aktiv|eingeschaltet|offen|open|geöffnet)$/iu', $caption)) {
+            $hasOpen = $hasOpen || preg_match('/^(offen|open|opened|geöffnet)$/iu', $caption);
+            $hasClosed = $hasClosed || preg_match('/^(geschlossen|closed|zu|shut)$/iu', $caption);
+            if (preg_match('/^(an|ein|on|aktiv|eingeschaltet|offen|open|opened|geöffnet)$/iu', $caption)) {
                 $on = $option['Value'];
             }
             if (preg_match('/^(aus|off|inaktiv|ausgeschaltet|geschlossen|closed)$/iu', $caption)) {
@@ -1212,10 +1335,14 @@ class InfoCenter extends IPSModuleStrict
                 $low = $option['Value'];
             }
         }
+        if ($hasOpen && $hasClosed) {
+            $contact = true;
+            $off = true;
+        }
         if (!$battery && $setting && !$switchUI && !$named && $action <= 1 && !$off) {
             return null;
         }
-        if (!$battery && !($type === 0 && !$setting && ($contact || $device || $light) && preg_match('/state|status|kontakt|contact|fenster|window|door|tür|schalt|pumpe|relais|licht|steckdose/iu', $meta)) && !$switchUI && !$named && !($type === 0 && $action > 1) && !($off && $on !== null)) {
+        if (!$battery && !($type === 0 && !$setting && ($contact || $device || $light) && preg_match('/state|status|zustand|kontakt|contact|fenster|window|door|tür|schalt|pumpe|relais|licht|steckdose/iu', $meta)) && !$switchUI && !$named && !($type === 0 && $action > 1) && !($off && $on !== null)) {
             return null;
         }
         $op = $type === 0 ? 'Ein' : '=';
@@ -1252,6 +1379,7 @@ class InfoCenter extends IPSModuleStrict
         $rule = ['Source' => $v['VariableID'], 'Enabled' => false, 'Op' => $op, 'Limit' => $limit,
             'Priority' => $battery ? 'Warnung' : 'Info', 'Title' => $kind,
             'Body' => '{meldung}'];
+
         $condition = ($type !== 0 && $limit === '') ? 'Wert festlegen' : trim($op . ' ' . $limit);
         return [$rule, ['ID' => $v['VariableID'], 'Kind' => $kind, 'Hint' => $hint, 'Condition' => $condition]];
     }
@@ -1259,15 +1387,11 @@ class InfoCenter extends IPSModuleStrict
     private function recommend(array $match): array
     {
         [$rule, $item] = $match;
-        $path = IPS_GetLocation($rule['Source']);
         $kind = $item['Kind'];
         $group = match ($kind) {
             'Batterie' => 'Batterien',
-            'Kontakt' => preg_match('/fenster|window/iu', $path) ? 'Fenster' : (preg_match('/tür|tuer|door/iu', $path) ? 'Türen' : 'Kontakte'),
-            'Gerät' => 'Geräte',
-            'Licht / Relais' => 'Licht und Relais',
-            'Einstellung' => 'Einstellungen',
-            default => 'Schalter'
+            'Kontakt' => 'Kontakte',
+            default => 'Sensoren'
         };
         $rule['GroupName'] ??= $group;
         $rule['Body'] = '{meldung}';
@@ -1290,11 +1414,57 @@ class InfoCenter extends IPSModuleStrict
         return [$rule, $item];
     }
 
-    private const GROUP_IMPORT = [-2=>'Fenster', -3=>'Türen', -4=>'Wassersensoren'];
+    private const CONTACT_GROUPS = ['Kontakte', 'Fenster', 'Türen'];
+    private const GROUP_IMPORT = [-2=>'Kontakte', -4=>'Sensoren'];
 
     // Negative sensor IDs are ignored, -1 clears exclusions, -2 to -4 import groups.
     public function Suggest(string $Rows, int $Selection, string $Picked = '[]', bool $Ignore = false): void
     {
+        // Compatibility with dialogs opened before the search filters existed.
+        $this->scan($Rows, $Selection, $Picked, $Ignore, true, null);
+    }
+
+    public function Search(string $Rows, int $Selection, string $Picked, bool $Ignore, bool $Extended, string $Shown): void
+    {
+        $this->scan($Rows, $Selection, $Picked, $Ignore, $Extended, json_decode($Shown, true, 512, JSON_THROW_ON_ERROR));
+    }
+
+    private function relevantSensor(array $rule, array $item, array $obj, array $v): bool
+    {
+        $ident = $obj['ObjectIdent'] ?? '';
+        $name = $obj['ObjectName'];
+        if (!empty($obj['ObjectIsDisabled']) || preg_match('/unreach|rssi|funkstärke|signalstärke|duty.?cycle|config.pending|sabotage|fehlercode|error.code|wartung|install.test/iu', $ident . ' ' . $name)) {
+            return false;
+        }
+        if ($item['Kind'] === 'Fertigmelder') {
+            return true;
+        }
+        if ($item['Kind'] === 'Batterie') {
+            return $rule['AutoPush'] && !preg_match('/bms|temperatur|laufzeit|zyklen|strom|voltage.status|spannung.status/iu', $ident . ' ' . $name);
+        }
+        if ($item['Kind'] === 'Wasser') {
+            return $rule['AutoPush'] && $rule['GroupName'] === 'Sensoren';
+        }
+        if ($item['Kind'] !== 'Kontakt' || $rule['GroupName'] !== 'Kontakte'
+            || (($v['VariableCustomAction'] ?? 0) ?: ($v['VariableAction'] ?? 0)) > 1) {
+            return false;
+        }
+        return preg_match('/^(offen|geöffnet|open|opened)$/iu', trim($item['Condition'])) === 1
+            || ($v['VariableType'] === 0 && !$this->labelsFor($v)
+                && (preg_match('/^(state|contact|kontakt|öffnungszustand|open|window_open|door_open)$/iu', $ident)
+                    || preg_match('/^(kontakt|contact|status|state|zustand|offen|open|fensterkontakt|türkontakt|fenster|tür|window|door)(?:[ _-].*)?$/iu', $name)));
+    }
+
+    private function scan(string $Rows, int $Selection, string $Picked, bool $Ignore, bool $extended, ?array $shown): void
+    {
+        if ($Selection === -3) {
+            $Selection = -2;
+        }
+        $more = $Selection === -5;
+        if ($more) {
+            $Selection = 0;
+        }
+        $limit = $shown === null ? PHP_INT_MAX : (20 + ($more ? count($shown) : 0));
         $rules = json_decode($Rows, true, 512, JSON_THROW_ON_ERROR);
         $hidden = json_decode($this->ReadAttributeString('Ignored'), true) ?: [];
         $picked = array_fill_keys(array_filter(array_map('intval', json_decode($Picked, true, 512, JSON_THROW_ON_ERROR)),
@@ -1328,7 +1498,17 @@ class InfoCenter extends IPSModuleStrict
             $this->UpdateFormField('DetectionStatus', 'caption', 'Regelliste leer, aber gespeicherte Regeln vorhanden. Bitte Änderungen zuerst speichern oder die Instanz neu öffnen.');
             return;
         }
-        $profiles = $items = $batteryCache = [];
+        $names = $this->searchNames();
+        $profiles = $items = $batteryCache = $finishRanks = $eligibleGroups = [];
+        $filtered = 0;
+        if (!$extended) {
+            foreach (array_merge($saved, $rules) as $configuredRule) {
+                $source = (int) ($configuredRule['Source'] ?? 0);
+                if (($configuredRule['GroupName'] ?? '') === 'Fertigmelder' && $source && IPS_VariableExists($source)) {
+                    $finishRanks[IPS_GetObject($source)['ParentID'] ?? 0] = 0;
+                }
+            }
+        }
         $added = false;
         foreach (IPS_GetVariableList() as $id) {
             if (isset($skip[$id]) || !IPS_VariableExists($id)) {
@@ -1345,7 +1525,7 @@ class InfoCenter extends IPSModuleStrict
                     $profiles[$key]['ProfileName'] = $key;
                 }
                 $obj = IPS_GetObject($id);
-                $match = $this->classify($v, $obj, $profiles[$key]);
+                $match = $this->classify($v, $obj, $profiles[$key], $names);
                 if (!$match) {
                     continue;
                 }
@@ -1361,19 +1541,32 @@ class InfoCenter extends IPSModuleStrict
                 }
                 [$rule, $item] = $this->recommend($match);
                 $group = $rule['GroupName'];
-                $eligible = ($group === 'Wassersensoren' && $rule['AutoPush'])
-                    || (in_array($group, ['Fenster', 'Türen'], true) &&
+                if (!$extended && !$this->relevantSensor($rule, $item, $obj, $v)) {
+                    $filtered++;
+                    continue;
+                }
+                $parent = $obj['ParentID'] ?? 0;
+                if (!$extended && $item['Kind'] === 'Fertigmelder' && $parent && IPS_InstanceExists($parent)) {
+                    $score = match ($rule['Op']) {
+                        '<=' => 3, 'Aus' => 2, default => 1
+                    };
+                    $item['_device'] = $parent;
+                    $item['_score'] = $score;
+                    $finishRanks[$parent] = min($finishRanks[$parent] ?? 4, isset($picked[$id]) || $Selection === $id ? 0 : $score);
+                }
+                $eligible = ($group === 'Sensoren' && $item['Kind'] === 'Wasser' && $rule['AutoPush'])
+                    || (in_array($group, self::CONTACT_GROUPS, true) &&
                         preg_match('/^(offen|geöffnet|open|opened)$/iu', trim($item['Condition'])) &&
                         (($v['VariableCustomAction'] ?? 0) ?: ($v['VariableAction'] ?? 0)) <= 1);
-                if ($Selection === $id || isset($picked[$id]) || ($eligible && $bulk === $group)) {
+                if ($Selection === $id || isset($picked[$id]) || ($eligible && $bulk === $group && ($shown === null || isset($shown[$id])))) {
                     $rule['Enabled'] = $bulk !== null;
                     $rules[] = $rule + $defaults;
                     $added = true;
                 } else {
                     if ($eligible) {
-                        $counts[$group]++;
+                        $eligibleGroups[$id] = $group;
                     }
-                    $item['Picked'] = false;
+                    $item['Picked'] = $more && !empty($shown[$id]);
                     $item['ID'] = (string) $id;
                     $items[] = $item + ['Path' => IPS_GetLocation($id)];
                 }
@@ -1381,13 +1574,46 @@ class InfoCenter extends IPSModuleStrict
                 $this->SendDebug('Analyse', 'Variable ' . $id . ' – ' . $e->getMessage(), 0);
             }
         }
+        foreach ($items as $index => $candidate) {
+            if (isset($candidate['_device']) && $candidate['_score'] > $finishRanks[$candidate['_device']]) {
+                unset($items[$index]);
+                $filtered++;
+            } else {
+                unset($items[$index]['_device'], $items[$index]['_score']);
+            }
+        }
+        $rank = array_flip(['Kontakt', 'Wasser', 'Fertigmelder', 'Batterie', 'Gerät', 'Licht / Relais', 'Schalter', 'Einstellung']);
+        usort($items, static fn($a, $b) => [!$a['Picked'], $rank[$a['Kind']], $a['Path'], $a['ID']]
+            <=> [!$b['Picked'], $rank[$b['Kind']], $b['Path'], $b['ID']]);
+        $total = count($items);
+        if (!$extended && $total > 20) {
+            // Interleave the groups so a long list of contacts cannot hide other sensors.
+            $rounds = $positions = $checked = [];
+            foreach ($items as $item) {
+                if ($item['Picked']) {
+                    $checked[] = $item;
+                    continue;
+                }
+                $group = $item['GroupLabel'];
+                $position = $positions[$group] ?? 0;
+                $rounds[$position][] = $item;
+                $positions[$group] = $position + 1;
+            }
+            $items = array_merge($checked, ...$rounds);
+        }
+        $items = array_slice($items, 0, $limit);
+        foreach ($items as $item) {
+            if (isset($eligibleGroups[$item['ID']])) {
+                $counts[$eligibleGroups[$item['ID']]]++;
+            }
+        }
         foreach (self::GROUP_IMPORT as $code => $name) {
             $this->UpdateFormField('Import' . abs($code), 'caption', $name . ' übernehmen (' . $counts[$name] . ')');
             $this->UpdateFormField('Import' . abs($code), 'visible', $counts[$name] > 0);
         }
-        $rank = array_flip(['Kontakt', 'Wasser', 'Fertigmelder', 'Batterie', 'Gerät', 'Licht / Relais', 'Schalter', 'Einstellung']);
-        usort($items, static fn($a, $b) => [$rank[$a['Kind']], $a['Path']] <=> [$rank[$b['Kind']], $b['Path']]);
-        $this->UpdateFormField('DetectionStatus', 'caption', count($items) . ' lokale Vorschläge');
+        $this->UpdateFormField('MoreSuggestions', 'visible', $total > count($items));
+        $this->UpdateFormField('DetectionStatus', 'caption', count($items) . ' von ' . $total . ' Vorschlägen'
+            . ($filtered ? ' · ' . $filtered . ' weitere in der erweiterten Suche' : ''));
         if ($added) {
             foreach ($rules as &$draft) {
                 $draft['MessagePreview'] = $this->listMessage($draft + $defaults);
@@ -1446,9 +1672,8 @@ class InfoCenter extends IPSModuleStrict
             $targets[] = (int) ($entry['VisuID'] ?? 0);
         }
         $targets = array_unique(array_filter($targets, static fn($id) => $id > 0)) ?: [0];
-        $changes = json_decode($this->GetBuffer('BatteryUpgrades'), true) ?: [];
         foreach (json_decode($this->ReadPropertyString('Rules'), true) ?? [] as $i => $row) {
-            $row = ($changes[$i] ?? []) + array_intersect_key($row, $defaults) + $defaults;
+            $row = array_intersect_key($row, $defaults) + $defaults;
             $row['GroupName'] = $this->groupName($row);
             $row['Finish'] = $row['GroupName'] === 'Fertigmelder' || $row['Finish'];
             unset($row['CustomGroup']);
@@ -1772,8 +1997,6 @@ class InfoCenter extends IPSModuleStrict
         $activeKeys = [];
         $taskMoves = [];
         $oldRows = json_decode($this->ReadPropertyString('Rules'), true) ?? [];
-        // Keep the selected sources stable until references and subscriptions are rebuilt.
-        $this->SetBuffer('BatteryUpgrades', json_encode($this->batteryUpgrades($oldRows), JSON_THROW_ON_ERROR));
         foreach ($this->rules() as $index => $r) {
             if ($this->errorFor($r)) {
                 $valid = false;
@@ -1858,6 +2081,9 @@ class InfoCenter extends IPSModuleStrict
 
     private function keyFor(array $r): string
     {
+        if (($r['SensorKind'] ?? '') === 'Messwert') {
+            unset($r['SensorKind']);
+        }
         unset($r['DeviceLabel'], $r['Timing'], $r['GroupName'], $r['CustomGroup'], $r['AutoPush'], $r['DisplayText'], $r['DisplayClear'], $r['SpeechText'], $r['SpeechClear']);
         if (($r['Body'] ?? '') === '{meldung}') {
             $r['Body'] = '{name} meldet {wert}';
@@ -2055,7 +2281,7 @@ class InfoCenter extends IPSModuleStrict
             $r['Priority'] = 'Alarm';
         }
         [$title, $text] = $this->notify($r, $r['Body'], $value, false);
-        if ($r['GroupName'] !== 'Fenster' && (empty($tasks[$taskKey]['active']) || ($empty && empty($tasks[$taskKey]['empty'])))) {
+        if (!in_array($r['GroupName'], self::CONTACT_GROUPS, true) && (empty($tasks[$taskKey]['active']) || ($empty && empty($tasks[$taskKey]['empty'])))) {
             unset($tasks[$taskKey]);
             $tasks[$taskKey] = [
                 'active'=>true, 'empty'=>$empty,
@@ -2166,6 +2392,37 @@ class InfoCenter extends IPSModuleStrict
         ], implode(' und ', $spoken)];
     }
 
+    private function waterType(array $rule): string
+    {
+        if ($rule['GroupName'] === 'Sensoren') {
+            return in_array($rule['SensorKind'] ?? '', ['Wasser','Feuchtigkeit'], true) ? $rule['SensorKind'] : '';
+        }
+        if (in_array($rule['GroupName'], ['Wassersensoren','Feuchtigkeit'], true)
+            || in_array($rule['Title'], ['Wasser erkannt','Feuchtigkeit erkannt'], true)) {
+            return $rule['Title'] === 'Feuchtigkeit erkannt' || $rule['GroupName'] === 'Feuchtigkeit' ? 'Feuchtigkeit' : 'Wasser';
+        }
+        return '';
+    }
+
+    private function contactNoun(string $group, int $id, string $label): string
+    {
+        $path = $label . ' ' . IPS_GetLocation($id);
+        if (preg_match('/fenster|window/iu', $path)) {
+            return 'Fenster';
+        }
+        if (preg_match('/tür|tuer|door/iu', $path)) {
+            return 'Tür';
+        }
+        foreach ($this->searchNames() as $pattern => $category) {
+            if (in_array($category, ['Fenster','Tür'], true) && preg_match($pattern, $path)) {
+                return $category;
+            }
+        }
+        return match ($group) {
+            'Fenster'=>'Fenster', 'Türen'=>'Tür', default=>'Kontakt'
+        };
+    }
+
     private function automaticTexts(array $r, mixed $value, string $device, string $reading, array $labels): array
     {
         $id = (int) $r['Source'];
@@ -2235,8 +2492,8 @@ class InfoCenter extends IPSModuleStrict
             $message = is_bool($value) ? $compact : $compact . ' (' . $reading . ')';
             $speech = $active && $active[0] ? ($active[1] ? 'Batterie leer. ' : '') . 'Bitte die Batterie wechseln bei ' . $label . '.' : $compact . '.';
             $reset = $label . ' · Batterie wieder in Ordnung';
-        } elseif (in_array($group, ['Fenster','Türen'], true)) {
-            $noun = $group === 'Fenster' ? 'Fenster' : 'Tür';
+        } elseif (in_array($group, self::CONTACT_GROUPS, true)) {
+            $noun = $this->contactNoun($group, $id, $label);
             $state = match (true) {
                 preg_match('/^(offen|geöffnet|open|opened)$/iu', $reading) === 1 => 'geöffnet',
                 preg_match('/^(geschlossen|zu|closed|shut)$/iu', $reading) === 1 => 'geschlossen',
@@ -2251,8 +2508,7 @@ class InfoCenter extends IPSModuleStrict
             $message = $compact = ($label === $noun && $room ? $label . ' ' . $room : $label) . ' ' . $state;
             $speech = $subject . (in_array($state, ['geöffnet','geschlossen','gekippt'], true) ? ' wurde ' : ' meldet ') . $state . '.';
             $reset = $speech;
-        } elseif (in_array($group, ['Wassersensoren','Feuchtigkeit'], true) || in_array($r['Title'], ['Wasser erkannt','Feuchtigkeit erkannt'], true)) {
-            $water = $r['Title'] === 'Feuchtigkeit erkannt' || $group === 'Feuchtigkeit' ? 'Feuchtigkeit' : 'Wasser';
+        } elseif (($water = $this->waterType($r)) !== '') {
             $state = $active[0] ? $water . ' erkannt' : 'trocken';
             $reset = $label . ' ist wieder trocken.';
             $message = $active[0] ? $label . ' hat ' . $state : $reset;
@@ -2319,12 +2575,12 @@ class InfoCenter extends IPSModuleStrict
         if ($isBattery) {
             $heading = $condition === null ? 'Batteriewert ungültig' : $vars['{zustand}'];
             $detail = is_bool($value) ? '' : (str_starts_with($mode, 'Volt') ? 'Spannung' : 'Batteriestand') . ': ' . $reading;
-        } elseif (in_array($title, ['Wasser erkannt', 'Feuchtigkeit erkannt'], true)) {
-            $heading = $condition[0] ? $title : ($title === 'Wasser erkannt' ? 'Kein Wasser erkannt' : 'Keine Feuchtigkeit');
+        } elseif (($water = $this->waterType($r)) !== '') {
+            $heading = $condition[0] ? $water . ' erkannt' : ($water === 'Wasser' ? 'Kein Wasser erkannt' : 'Keine Feuchtigkeit');
             $detail = isset($labels[$raw]) ? $reading : '';
             $reading = $heading;
-        } elseif (in_array($group, ['Fenster', 'Türen'], true)) {
-            $heading = ($group === 'Fenster' ? 'Fenster ' : 'Tür ') . $vars['{zustand}'];
+        } elseif (in_array($group, self::CONTACT_GROUPS, true)) {
+            $heading = $this->contactNoun($group, $id, $vars['{gerät}']) . ' ' . $vars['{zustand}'];
             $detail = '';
         } elseif ($title === 'Symcon') {
             $heading = IPS_GetName($id);

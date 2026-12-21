@@ -18,12 +18,13 @@ class IPSModuleStrict {
     public int $status;
     public function ApplyChanges(): void {}
     public array $targets = [['VisuID'=>2]];
-    function ReadPropertyString($k) {return json_encode($k==='Targets' ? $this->targets : $this->rules);}
+    public array $terms=[];
+    function ReadPropertyString($k) {if (str_ends_with($k,'Names')) return $this->terms[$k] ?? ''; return json_encode($k==='Targets' ? $this->targets : $this->rules);}
     public array $limits=['LowPercent'=>20,'EmptyPercent'=>5];
     public array $volts=[];
     function ReadPropertyFloat($k) {
         if (isset($this->volts[$k])) return $this->volts[$k];
-        $cells=(new ReflectionClass($this))->getConstant('VOLTS');
+        $cells=(new ReflectionClass(InfoCenter::class))->getConstant('VOLTS');
         foreach ($cells as $cell=>$limits) foreach (['Low','Empty'] as $i=>$suffix)
             if ($k==='Volt'.$cell.$suffix) return $limits[$i];
         throw new Exception($k);
@@ -175,7 +176,7 @@ check(count($m->fields['Rules'])===2 && count($m->fields['Suggestions'])===7,'Ke
 
 $form=json_decode(file_get_contents(__DIR__.'/../InfoCenter/form.json'),true,512,JSON_THROW_ON_ERROR);
 $names=array_column($form['elements'],'name');
-$panel=$form['elements'][3]['items'];
+$panel=$form['elements'][2]['items'];
 check(in_array('Rules',$names,true) && $panel[2]['name']==='Suggestions','Regeln und Vorschläge im selben Formularbereich');
 $buttons=[$panel[1],...$panel[3]['items']];
 foreach ($buttons as $button) {
@@ -234,7 +235,7 @@ check(array_column($out,0)===[2,3],'Regeltest einmal je Visu');
 check($out[0][2]==='Stand 69' && $out[1][3]==='duck' && $out[0][1]==='TEST – Tür' && $out[0][1]===$out[1][1] && $before===$m->history,'Identischer Testtitel und unveränderter Versandstatus');
 check(str_contains($m->TestRule('[]',$row),'auswählen') && count($out)===2,'Kein Test ohne Ziel');
 check(str_contains($m->TestRule('[2]','{}'),'Regel') && count($out)===2,'Kein Versand ohne Regel');
-$btn=$form['elements'][2];
+$btn=$form['elements'][1];
 token_get_all('<?php '.$btn['onClick'], TOKEN_PARSE);
 check($btn['caption']==='Markierte Regel testen' && !empty($btn['confirm']) && str_contains($btn['onClick'],'PZST_TestRule(') && substr_count(json_encode($form),'PZST_TestRule')===1,'Genau ein Testbutton unter der Regeltabelle');
 
@@ -275,7 +276,7 @@ $fixture[118]['ObjectName']='Akku Li-Ion';
 $m->Suggest('[]',0);
 check(!in_array(118,array_column($m->fields['Suggestions'],'ID')),'Akku nicht als Voltregel vorschlagen');
 
-$limits=$form['elements'][4]['items'];
+$limits=$form['elements'][3]['items'];
 check($limits[1]['items'][1]['name']==='LowPercent' && $limits[3]['items'][1]['name']==='VoltV1p5Low' && $limits[4]['items'][1]['name']==='VoltPairLow' && !$limits[5]['expanded'] && count($limits[5]['items'])===8,'Prozent und Volt direkt untereinander');
 check(!preg_match('/kritisch|Critical|wichtige Geräte/i',json_encode($form, JSON_UNESCAPED_UNICODE)),'Keine Sondergrenzen im Formular');
 
@@ -301,11 +302,11 @@ $values[202]=false;
 $m->TestRule('[2]',json_encode(['Source'=>202,'Body'=>'{wert}']));
 check($out[2][2]==='Geschlossen','Beschriftung beim Test');
 $m->SourceChanged(201);
-check($m->fields['Op']==='Status 0' && !$m->fields['Limit'],'Variablenwechsel');
+check($m->fields['Op']==='Status 3' && $m->fields['Limit']==='3' && $m->fields['GroupName']==='Fertigmelder','Läuft und Fertig erkennen den Programmstatus ohne Gerätenamen');
 $m->ConditionChanged('>');
 check($m->fields['Limit']===true,'Wert nur bei freiem Vergleich');
 $dynamic=json_decode($m->GetConfigurationForm(),true);
-token_get_all('<?php '.$dynamic['elements'][1]['form'],TOKEN_PARSE);
+token_get_all('<?php '.$dynamic['elements'][0]['form'],TOKEN_PARSE);
 check(!preg_match('/Presence|Delay|Repeat|Cooldown|Until|Away/',json_encode($dynamic)),'Keine Zeit- und Anwesenheitsfelder');
 
 $m=new InfoCenter();
@@ -371,10 +372,10 @@ $m->Tick();
 check(count($out)===2 && count($m->tile['tasks'])===1 && count($m->tile['groups'][1]['items'])===1,'Alarm und Anzeige ohne Mehrfacheintrag');
 $m->RequestAction('CompleteTasks',json_encode(array_column($m->tile['tasks'],'id')));
 check(!$m->tile['tasks'] && count($m->tile['groups'][1]['items'])===1,'Aktiver Sensor bleibt nach Erledigung sichtbar');
-$m->RequestAction('GroupAlarm','Fenster');
-check(count($out)===4 && $out[2][1]==='Alarm – Fenster' && str_contains($out[2][2],'Offen'),'Sammelalarm an eindeutige Visus');
+$m->RequestAction('GroupAlarm','Kontakte');
+check(count($out)===4 && $out[2][1]==='Alarm – Kontakte' && str_contains($out[2][2],'Offen'),'Sammelalarm an eindeutige Visus');
 $values[202]=false;
-$m->RequestAction('GroupAlarm','Fenster');
+$m->RequestAction('GroupAlarm','Kontakte');
 $m->RequestAction('GroupAlarm','Unbekannt');
 check(count($out)===4 && !$m->tile['groups'][0]['items'],'Keine Meldung für inaktive oder unbekannte Gruppe');
 $m->targets=[];
@@ -382,7 +383,7 @@ $m->rules=[$m->rules[0]];
 $m->ApplyChanges();
 check($m->status===102 && isset($m->watch[202]),'Reine Gruppenanzeige ohne Pushziel');
 $dialog=editor(202,'Ein');
-check(in_array('Fenster',array_column($dialog['GroupName']['options'],'value')),'Gruppenauswahl');
+check(in_array('Kontakte',array_column($dialog['GroupName']['options'],'value')),'Gruppenauswahl');
 
 $m->PushChanged(false);
 check($m->fields['SoundVisible']===false && $m->fields['BodyVisible']===false,'Nur Anzeige blendet Pushfelder aus');
@@ -396,8 +397,8 @@ foreach ([302=>'WATERLEVEL_DETECTED',303=>'MOISTURE_DETECTED',304=>'ALARMSTATE']
 $m=new InfoCenter();
 $m->Suggest('[]',0);
 $list=array_column($m->fields['Suggestions'],null,'ID');
-check($list[301]['GroupLabel']==='Fenster' && $list[301]['Delivery']==='Nur Liste' && $list[301]['Condition']==='Geöffnet','Offene Fenster nur anzeigen');
-check($list[302]['Delivery']==='Push · Alarm' && $list[302]['GroupLabel']==='Wassersensoren','Wasseraustritt mit Alarm');
+check($list[301]['GroupLabel']==='Kontakte' && $list[301]['Delivery']==='Nur Liste' && $list[301]['Condition']==='Geöffnet','Offene Fenster nur anzeigen');
+check($list[302]['Delivery']==='Push · Alarm' && $list[302]['GroupLabel']==='Sensoren','Wasseraustritt mit Alarm');
 check($list[303]['Delivery']==='Push · Alarm' && $list[304]['Delivery']==='Nur Liste','Feuchtigkeit mit Alarm, Sammelstatus ohne Push');
 check($list[102]['Delivery']==='Push · Warnung' && $list[107]['GroupLabel']==='Batterien','Batterien mit Warnung');
 $m->SourceChanged(301);
@@ -408,16 +409,15 @@ check($m->fields['AutoPush']===true && $m->fields['Priority']==='Alarm' && $m->f
 $fixture[305]=['ObjectName'=>'Küche Fenster','ObjectIdent'=>'STATE'];
 $fixture[306]=['ObjectName'=>'Schiebetür','ObjectIdent'=>'STATE'];
 $samples[305]=$samples[306]=$samples[301];
-$m->Suggest('[]',-2);
+$m->Search('[]',-2,'[]',false,false,json_encode([301=>false,305=>false,306=>false]));
 $draft=$m->fields['Rules'];
-check(array_column($draft,'Source')===[301,305] && $draft[0]['Enabled'] && !$draft[1]['AutoPush'],'Nur sichere Fenster gesammelt übernehmen');
-$m->Suggest(json_encode($draft),-3);
-$draft=$m->fields['Rules'];
-check(count($draft)===3 && $draft[2]['GroupName']==='Türen','Tür getrennt gruppieren');
+check(array_column($draft,'Source')===[301,306,305] && $draft[0]['Enabled'] && !$draft[1]['AutoPush'],'Nur sichere Kontakte gesammelt übernehmen');
+
+check(count($draft)===3 && $draft[1]['GroupName']==='Kontakte','Tür und Fenster gemeinsam gruppieren');
 $m->Suggest(json_encode($draft),-4);
 $draft=$m->fields['Rules'];
 check(count($draft)===5 && $draft[3]['Source']===302 && $draft[4]['Source']===303 && $draft[4]['AutoPush'],'Wasser und Feuchtigkeit als Alarm übernehmen');
-$m->Suggest(json_encode($draft),-2);
+$m->Search(json_encode($draft),-2,'[]',false,false,json_encode([301=>false,305=>false,306=>false]));
 check(count($m->fields['Rules'])===5,'Keine doppelten Gruppenimporte');
 
 $m->rules=[$draft[4]];
@@ -437,8 +437,8 @@ foreach ([301,305,306,302] as $id) $values[$id]=0;
 $values[302]=false;
 $m->ApplyChanges();
 $summary=array_column($m->tile['groups'],'summary','name');
-check($summary['Fenster']==='Alle Fenster geschlossen' && $summary['Türen']==='Alle Türen geschlossen','Geschlossene Kontakte zusammengefasst');
-check($summary['Wassersensoren']==='Alle Wassersensoren in Ordnung','Wasserstatus ohne Alarm');
+check($summary['Kontakte']==='Alle Kontakte geschlossen' && count($summary)===2,'Geschlossene Kontakte zusammengefasst');
+check($summary['Sensoren']==='Alle Sensoren in Ordnung','Wasserstatus ohne Alarm');
 $values[305]=1;
 $m->Tick();
 check(count($m->tile['groups'][0]['items'])===1 && $m->tile['groups'][0]['items'][0]['source']==='Küche Fenster','Nur offenes Fenster sichtbar');
@@ -462,7 +462,7 @@ $m->Tick();
 check(str_contains($m->tile['groups'][0]['issues'][0],'nicht erreichbar'),'Kommunikation gestört');
 $values[5]=false;
 $m->Tick();
-check($m->tile['groups'][0]['summary']==='Alle Fenster geschlossen','Erreichbarkeit wiederhergestellt');
+check($m->tile['groups'][0]['summary']==='Alle Kontakte geschlossen','Erreichbarkeit wiederhergestellt');
 unset($samples[305]);
 $m->Tick();
 check(str_contains($m->tile['groups'][0]['issues'][0],'Küche Fenster (#305)') && str_contains($m->tile['groups'][0]['issues'][0],'gelöscht'),'Gelöschte Variable mit Name und ID');
@@ -485,7 +485,7 @@ check($out[1][1]==='Warnung – Batterie wechseln' && $out[1][2]===$task['text']
 check($m->tile['groups'][0]['items'][0]['taskId']===$task['id'],'Gruppeneintrag verweist auf dieselbe Meldung');
 check($m->tile['groups'][0]['items'][0]['device']==='Fenster Bett · Schlafzimmer · Obergeschoss','Gerät und Standort in der Live-Gruppe');
 $m->rules=[$bat,['Body'=>'Batterie wechseln – {name} ({wert} V)']+$bat,['Body'=>'Mein eigener Text']+$bat];
-$batteryList=json_decode($m->GetConfigurationForm(),true)['elements'][1];
+$batteryList=json_decode($m->GetConfigurationForm(),true)['elements'][0];
 check(!$batteryList['loadValuesFromConfiguration'] && array_column($batteryList['values'],'Body')===['{meldung}','{meldung}','Mein eigener Text'],'Beide alten Batterievorlagen vereinheitlicht, eigene Texte bleiben');
 $m->rules=[$batteryList['values'][0]];
 $m->ApplyChanges();
@@ -510,7 +510,7 @@ check($out[6][1]==='TEST – Noch kein Messwert','Kein falsches OK bei fehlendem
 
 $m->rules=[['BatteryMode'=>'Volt']+$volt];
 $m->rules[0]['CellType']='V3';
-$optional=json_decode($m->GetConfigurationForm(),true)['elements'][4];
+$optional=json_decode($m->GetConfigurationForm(),true)['elements'][3];
 check(!$optional['expanded'] && $optional['items'][5]['visible']===false && count($optional['items'][5]['items'])===8,'Weitere Batteriegrenzen unsichtbar erhalten');
 
 $m=new InfoCenter();
@@ -613,7 +613,7 @@ $result=$m->TestRule('[]',json_encode($row));
 check(!$m->requests && str_contains($result,'HTTPS') && str_contains($result,'Schlüssel'),'Fehlender Schlüssel und unsichere Sprach-URL blockiert');
 
 $links=[];
-$sections=array_slice($form['elements'],5);
+$sections=array_slice($form['elements'],4);
 array_walk_recursive($sections,function($v,$k) use (&$links){if($k==='onClick' && str_starts_with($v,"echo 'https://")) $links[]=$v;});
 check($links===["echo 'https://developer.lametric.com/';","echo 'https://app.voicemonkey.io/speakers';","echo 'https://voicemonkey.io/pricing';"],'Herstellerlinks ohne Zugangsdaten');
 
@@ -652,8 +652,11 @@ check(str_contains($m->TestOutput(true),'auswählen') && count($m->requests)===6
 $m->settings['VoiceSpeakers']=json_encode(array_map(fn($i)=>['DeviceID'=>'speaker'.$i,'Selected'=>true],range(1,11)));
 check(str_contains($m->TestOutput(true),'1 bis 10') && count($m->requests)===6,'Höchstens zehn Lautsprecher');
 
-$panel=$form['elements'][6]['items'];
-check($form['elements'][5]['caption']==='LaMetric (optional)' && $form['elements'][6]['caption']==='Voice Monkey (optional)' && !in_array('VoiceToken',array_column($form['elements'][5]['items'],'name')) && !in_array('LaMetricKey',array_column($panel,'name')),'Getrennte Ausgabebereiche');
+$channels=$form['elements'][4];
+$panel=$channels['items'][3]['items'];
+check($channels['caption']==='Nachrichtenkanäle' && !$channels['expanded'] && array_column(array_slice($channels['items'],1),'caption')===['Push','LaMetric','Voice Monkey'],'Drei gleichwertige Kanäle am Ende des Formulars');
+check($channels['items'][1]['items'][0]['name']==='Targets' && !str_contains(json_encode($form),'optional'),'Globale Push-Ziele im Push-Bereich und klare Beschriftungen');
+check(!in_array('VoiceToken',array_column($channels['items'][2]['items'],'name')) && !in_array('LaMetricKey',array_column($panel,'name')),'Getrennte Ausgabebereiche');
 $list=array_column(array_filter($panel,fn($f)=>($f['name']??'')==='VoiceSpeakers'),null,'name')['VoiceSpeakers'];
 $columns=array_column($list['columns'],null,'name');
 check($columns['Speaker']['save'] && $columns['DeviceID']['save'],'Lautsprechername und ID bleiben nach Übernehmen erhalten');
@@ -730,10 +733,10 @@ $values[1]=false;
 $m->Tick();
 check(count($m->requests)===5 && $m->requests[4][2]['speech']==='Wieder zu' && $out[2][2]==='OK','Entwarnung pro Ausgabe');
 
-foreach ($form['elements'][1]['columns'] as $col) {
+foreach ($form['elements'][0]['columns'] as $col) {
     if (empty($col['width']) || !array_key_exists('add',$col)) throw new Exception('Ungültige Regelspalte '.$col['name']);
 }
-$names=array_column($form['elements'][1]['columns'],'name');
+$names=array_column($form['elements'][0]['columns'],'name');
 check(count($names)===count(array_unique($names)),'Regelspalten eindeutig mit Breite und Standardwert');
 $m=new InfoCenter();
 $out=[];
@@ -745,7 +748,7 @@ $m->Tick();
 check(count($out)===1 && !$m->tile['tasks'] && str_contains($m->tile['groups'][0]['summary'],'Fenster Ankleide') && str_contains($m->tile['groups'][0]['summary'],'offen'),'Fenster oben mit Namen und Push ohne Quittierung');
 $values[202]=false;
 $m->Tick();
-check(count($out)===2 && !$m->tile['tasks'] && $m->tile['groups'][0]['summary']==='Alle Fenster geschlossen','Fenster schliesst ohne Aufgabe');
+check(count($out)===2 && !$m->tile['tasks'] && $m->tile['groups'][0]['summary']==='Alle Kontakte geschlossen','Fenster schliesst ohne Aufgabe');
 $m=new InfoCenter();
 $m->rules=[];
 foreach ([701,702,703] as $id) {
@@ -816,7 +819,7 @@ function PZST_RuleEditor(int $instance, string $json): string {
 $editorModule=new OutputTest();
 $editorModule->settings=$settings;
 $editorModule->settings['VoiceSpeakers']=json_encode([['DeviceID'=>'office','Speaker'=>'Büro','Selected'=>true]]);
-$script=json_decode($editorModule->GetConfigurationForm(),true,512,JSON_THROW_ON_ERROR)['elements'][1]['form'];
+$script=json_decode($editorModule->GetConfigurationForm(),true,512,JSON_THROW_ON_ERROR)['elements'][0]['form'];
 $open=static function ($Rules) use ($script) {
     $id=32997;
     return array_column(eval($script),null,'name');
@@ -900,8 +903,8 @@ foreach (['Body'=>'Push','DisplayText'=>'Display','SpeechText'=>'Speech'] as $ke
 }
 check(!$editorModule->requests && !$editorModule->tile && $editorModule->history==='{}','Dialogvorschau ohne Versand oder Zustandsänderung');
 $config=$editorModule->GetConfigurationForm();
-preg_match_all('/PZST_Suggest\([^;]+;/',$config,$calls);
-check(count($calls[0])===10 && !array_filter($calls[0],fn($call)=>substr_count($call,',')!==4),'Alle Vorschlagsaktionen mit fünf Symcon-Argumenten');
+preg_match_all('/PZST_Search\([^;]+;/',$config,$calls);
+check(count($calls[0])===11 && !array_filter($calls[0],fn($call)=>substr_count($call,',')!==6),'Alle Suchaktionen mit sieben Symcon-Argumenten');
 
 $speakerHint=$current['SpeakerChoices']['items'][0]['caption'];
 check(str_contains($speakerHint,'Standard (Büro)') && str_contains($speakerHint,'nur an die hier ausgewählten'),'Regel zeigt gespeicherten Standard und erklärt eigene Auswahl');
@@ -914,7 +917,7 @@ $editorModule->rules=[
     ['Source'=>202,'AutoPush'=>false,'ToLaMetric'=>true,'DisplayText'=>'Anzeige {wert}'],
     ['Source'=>202,'AutoPush'=>false,'ToVoiceMonkey'=>true,'SpeechText'=>'Ansage {wert}']
 ];
-$table=json_decode($editorModule->GetConfigurationForm(),true)['elements'][1];
+$table=json_decode($editorModule->GetConfigurationForm(),true)['elements'][0];
 $cols=array_column($table['columns'],null,'name');
 check(!$cols['Body']['visible'] && !$cols['MessagePreview']['save'] && $cols['MessagePreview']['width']==='420px','Breite Nachrichtenspalte ohne gespeicherte Vorschau');
 check(array_column($table['values'],'MessagePreview')===['Kontakt Fenster Ankleide · Offen','Anzeige Offen','Ansage Offen'],'Aufgelöste Vorschau pro Kanal in der Liste');
@@ -926,7 +929,7 @@ foreach (['onAdd','onEdit'] as $event) {
     check($editorModule->fields['Rules']==='Neu '.$event.' Offen','Vorschau ohne offene Suche bei '.$event);
 }
 $values[202]=false;
-$newTable=json_decode($editorModule->GetConfigurationForm(),true)['elements'][1];
+$newTable=json_decode($editorModule->GetConfigurationForm(),true)['elements'][0];
 check(str_contains($newTable['values'][0]['MessagePreview'],'Geschlossen'),'Neue Messwerte beim Öffnen der Liste');
 check(!$editorModule->requests && !$editorModule->tile && $editorModule->history==='{}','Tabellenvorschau sendet nichts');
 
@@ -948,21 +951,26 @@ $m->Suggest('[]',913);
 check($m->fields['Rules'][0]['Op']==='Ein' && $m->fields['Rules'][0]['AutoPush'],'LOW_BAT true als Warnung vorschlagen');
 $existing=['Enabled'=>true,'Source'=>911,'BatteryMode'=>'Volt','CellType'=>'V3','GroupName'=>'Batterien','Title'=>'Batterie','Priority'=>'Warnung','Op'=>'<','Limit'=>'2.58','Body'=>'Eigener Text {zustand}','VoiceTarget1'=>'office','SpeechText'=>'Meine Ansage'];
 $m->rules=[$existing,['Source'=>921,'Enabled'=>false]+$existing,['Source'=>931]+$existing];
-$formRows=json_decode($m->GetConfigurationForm(),true)['elements'][1]['values'];
-check(array_column($formRows,'Source')===[913,922,931] && !$formRows[1]['Enabled'] && $formRows[1]['BatteryMode']==='Prozent','Auch bestehende Regeln wechseln Quelle und Vergleich, Aktivierung bleibt erhalten');
+$formRows=json_decode($m->GetConfigurationForm(),true)['elements'][0]['values'];
+check(array_column($formRows,'Source')===[911,921,931] && !$formRows[1]['Enabled'] && $formRows[1]['BatteryMode']==='Volt','Bestehende Quellen und Vergleich unverändert');
 check($formRows[0]['Body']===$existing['Body'] && $formRows[0]['VoiceTarget1']==='office' && $formRows[0]['SpeechText']==='Meine Ansage','Kanaltexte und Lautsprecher erhalten');
 $m->Suggest(json_encode($formRows),0);
 check(!array_intersect([911,912,913,921,922,931],array_column($m->fields['Suggestions'],'ID')),'Keine weiteren Quellen für bereits überwachte Geräte vorschlagen');
 $m->rules=[$existing];
+$m->ApplyChanges();
+check(isset($m->watch[911]) && !isset($m->watch[913]),'Bestehende Regeln behalten ihre Quelle zur Laufzeit');
+$m=new InfoCenter();
+$m->Suggest('[]',913);
+$m->rules=[['Enabled'=>true,'Body'=>'Eigener Text {zustand}']+$m->fields['Rules'][0]];
 $out=[];
 $m->ApplyChanges();
 $m->Tick();
-check(isset($m->watch[913]) && !isset($m->watch[911]) && !$out && !$m->tile['groups'][0]['items'],'LOW_BAT OK unterdrückt niedrige Spannung vor dem Speichern');
+check(isset($m->watch[913]) && !isset($m->watch[911]) && !$out && !$m->tile['groups'][0]['items'],'Neue Suche wählt LOW_BAT');
 $values[913]=true;
 $m->Tick();
 $m->Tick();
 check(count($out)===1 && $out[0][1]==='Warnung – Batterie wechseln' && $out[0][2]==='Eigener Text Batterie wechseln','LOW_BAT meldet genau einmal');
-$m->rules=[$formRows[0]];
+$m->rules[0]['Enabled']=true;
 $m->ApplyChanges();
 $m->Tick();
 check(count($out)===1,'Keine doppelte Warnung beim Speichern der umgestellten Regel');
@@ -975,21 +983,82 @@ $out=[];
 $values[913]=false;
 $samples[913]['VariableUpdated']=0;
 $values[912]=4;
-$m->rules=[$existing];
+$m->Suggest('[]',912);
+$m->rules=[['Enabled'=>true]+$m->fields['Rules'][0]];
 $m->ApplyChanges();
 $m->Tick();
 check(isset($m->watch[912]) && count($out)===1 && $out[0][1]==='Alarm – Batterie leer','Prozent statt Volt mit aktiver Leerwarnung');
 $samples[913]['VariableUpdated']=1;
 $m->ApplyChanges();
 $m->Tick();
-check(isset($m->watch[913]) && count($out)===1 && !$m->tile['tasks'] && !$m->tile['groups'][0]['items'],'LOW_BAT OK löst frühere Aufgabe bei der Umstellung auf');
-$m->rules=[['Source'=>912,'BatteryMode'=>'Prozent']+$existing];
-check(json_decode($m->GetConfigurationForm(),true)['elements'][1]['values'][0]['Source']===913,'Bestehende Prozentregel nutzt LOW_BAT');
+check(isset($m->watch[912]) && count($out)===1,'Später verfügbarer Status ersetzt keine gespeicherte Regel');
 $m->rules=[['BatteryMode'=>'Manuell']+$existing];
-check(json_decode($m->GetConfigurationForm(),true)['elements'][1]['values'][0]['Source']===911,'Manuelle Vergleichsregel unverändert');
+check(json_decode($m->GetConfigurationForm(),true)['elements'][0]['values'][0]['Source']===911,'Manuelle Vergleichsregel unverändert');
 $batteryDevices[901][]=914;
 $samples[914]=$samples[913];
 $values[914]=false;
 $fixture[914]=['ObjectName'=>'LOWBAT','ObjectIdent'=>'LOWBAT','ParentID'=>901];
 $m->rules=[$existing];
-check(json_decode($m->GetConfigurationForm(),true)['elements'][1]['values'][0]['Source']===911,'Mehrdeutige Geräteinstanz nicht automatisch umstellen');
+check(json_decode($m->GetConfigurationForm(),true)['elements'][0]['values'][0]['Source']===911,'Mehrdeutige Geräteinstanz nicht automatisch umstellen');
+
+function PZST_Search(int $id,string $rows,int $selection,string $picked,bool $ignore,bool $extended,string $shown): void {
+    $GLOBALS['smart']->Search($rows,$selection,$picked,$ignore,$extended,$shown);
+}
+$smart=new InfoCenter();
+$smart->terms=['WindowNames'=>'Dachluke','ApplianceNames'=>'WM'];
+$fixture[1001]=['ObjectName'=>'Dachluke\Kontakt','ObjectIdent'=>'CONTACT'];
+$fixture[1002]=['ObjectName'=>'Dachluke\Signalstärke','ObjectIdent'=>'RSSI'];
+$fixture[1003]=['ObjectName'=>'WM\Power','ParentID'=>1000];
+$fixture[1004]=['ObjectName'=>'WM\Status','ParentID'=>1000];
+$fixture[1005]=['ObjectName'=>'Lager\WM\Power'];
+$batteryDevices[1000]=[1003,1004];
+$samples[1001]=$samples[1002]=['VariableType'=>0];
+$samples[1003]=$samples[1005]=['VariableType'=>2,'VariablePresentation'=>['SUFFIX'=>' W']];
+$samples[1004]=['VariableType'=>1,'VariableProfile'=>'Program'];
+$panel=json_decode($smart->GetConfigurationForm(),true)['elements'][2]['items'];
+$panelMap=array_column($panel,null,'name');
+$runEditor($panel[1]['onClick'],['Rules'=>[],'ExtendedSearch'=>false]);
+$smartList=array_column($smart->fields['Suggestions'],null,'ID');
+check(isset($smartList[1001],$smartList[1004],$smartList[1005]) && !isset($smartList[1002]) && !isset($smartList[1003]),'Eigene Namen, Programmstatus vor Leistung und keine Funkstärke');
+check($smartList[301]['GroupLabel']==='Kontakte' && $smartList[306]['GroupLabel']==='Kontakte' && isset($smartList[202]),'Fenster, Türen und Zustände ohne festen Gerätenamen erkennen');
+check(isset($smartList[302],$smartList[303]) && !isset($smartList[304]) && !isset($smartList[104]),'Standardansicht enthält nur eindeutige Melder');
+$runEditor($panelMap['ExtendedSearch']['onChange'],['Rules'=>[],'ExtendedSearch'=>true]);
+check(in_array(304,array_column($smart->fields['Suggestions'],'ID')),'Erweiterte Suche zeigt auch Sammelstatus');
+for ($i=2000;$i<2100;$i++) {
+    $samples[$i]=$samples[301];
+    $fixture[$i]=['ObjectName'=>'Fenster '.$i,'ObjectIdent'=>'STATE'];
+}
+$runEditor($panel[1]['onClick'],['Rules'=>[],'ExtendedSearch'=>false]);
+$page=$smart->fields['Suggestions'];
+check(count($page)===20 && $smart->fields['MoreSuggestionsVisible'],'Auch bei hundert Kontakten nur 20 Vorschläge');
+check(count(array_unique(array_column($page,'GroupLabel')))===4,'Alle vier Gruppen trotz hundert Fenster auf der ersten Seite');
+$page[4]['Picked']=true;
+$runEditor($panelMap['MoreSuggestions']['onClick'],['Rules'=>[],'Suggestions'=>$page,'ExtendedSearch'=>false]);
+$more=$smart->fields['Suggestions'];
+check(count($more)===40 && array_column($more,null,'ID')[$page[4]['ID']]['Picked'],'Weitere 20 unter Beibehaltung der Auswahl');
+$runEditor($panel[3]['items'][0]['onClick'],['Rules'=>[],'Suggestions'=>$more,'ExtendedSearch'=>false]);
+check(count($smart->fields['Rules'])===1 && $smart->fields['Rules'][0]['Source']==$page[4]['ID'],'Nachladen übernimmt nur die Auswahl');
+
+$editorModule=new OutputTest();
+$editorModule->settings=$settings;
+$baseRow=['Source'=>700,'Op'=>'<=','Limit'=>'5','GroupName'=>'Fertigmelder','Body'=>'Push {wert}','DisplayText'=>'Uhr {wert}','SpeechText'=>'Stimme {wert}','ToLaMetric'=>true,'ToVoiceMonkey'=>true];
+$d=$open($baseRow);
+check(array_column($d['GroupName']['options'],'value')===['','Kontakte','Sensoren','Batterien','Fertigmelder','Eigene Gruppe'],'Vier Hauptgruppen und eigene Gruppe');
+check(array_search('GroupName',array_keys($d))<array_search('Op',array_keys($d)) && $d['FinishMinutes']['visible'] && !$d['BatteryMode']['visible'] && !$d['SensorKind']['visible'],'Gruppenauswahl vor den passenden Feldern');
+$runEditor($d['GroupName']['onChange'],['GroupName'=>'Sensoren']+$baseRow);
+check($editorModule->fields['SensorKindVisible'] && !$editorModule->fields['FinishMinutesVisible'] && !$editorModule->fields['BatteryModeVisible'],'Wechsel zu Sensoren zeigt Sensortyp');
+check(str_contains($editorModule->fields['PreviewPush'],'Push ') && str_contains($editorModule->fields['PreviewDisplay'],'Uhr ') && str_contains($editorModule->fields['PreviewSpeech'],'Stimme '),'Gruppenwechsel erhält alle drei eigenen Kanaltexte');
+$runEditor($d['GroupName']['onChange'],['GroupName'=>'Batterien','Source'=>911]+$baseRow);
+check($editorModule->fields['BatteryModeVisible'] && $editorModule->fields['CellTypeVisible'] && !$editorModule->fields['OpVisible'] && !$editorModule->fields['SensorKindVisible'],'Erkannte Batteriespannung mit passender Gruppe');
+$runEditor($d['BatteryMode']['onChange'],['GroupName'=>'Batterien','Source'=>911,'BatteryMode'=>'Batteriestufen']+$baseRow);
+check($editorModule->fields['StageEmptyVisible'] && $editorModule->fields['LimitVisible'] && !$editorModule->fields['CellTypeVisible'],'Batteriestufen ohne Spannungseinstellungen');
+$runEditor($d['Source']['onChange'],['Source'=>913]+$baseRow);
+check(!$editorModule->fields['BatteryModeVisible'] && $editorModule->fields['OpVisible'] && !$editorModule->fields['StageEmptyVisible'],'LOW_BAT ohne unnötige Schwellenwerte');
+$runEditor($d['GroupName']['onChange'],['GroupName'=>'Kontakte','Source'=>202,'Op'=>'Ein']+$baseRow);
+check(!$editorModule->fields['SensorKindVisible'] && !$editorModule->fields['FinishMinutesVisible'] && !$editorModule->fields['LimitVisible'] && $editorModule->fields['OpVisible'],'Kontakt mit Zustand ohne Messgrenzen');
+$runEditor($d['Source']['onChange'],['Source'=>303]+$baseRow);
+check($editorModule->fields['SensorKindVisible'] && $editorModule->fields['Priority']==='Alarm','Feuchtigkeit als Sensor mit Alarm');
+check(!$editorModule->requests && !$editorModule->tile,'Konfigurationswechsel versendet keine Nachrichten');
+$values[306]=1;
+$door=$open(['Source'=>306,'Op'=>'Status 1','GroupName'=>'Kontakte','Title'=>'Kontakt']);
+check(str_contains($door['PreviewPush']['caption'],'Tür geöffnet'),'Türen behalten beim Zusammenfassen die passende Benennung');

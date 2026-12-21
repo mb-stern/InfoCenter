@@ -7,26 +7,31 @@ Das InfoCenter bündelt Meldungen, Alarme und offene Aufgaben in einer IP-Symcon
 Das InfoCenter hiess bisher PushZentrale. Bibliotheks-ID, Modul-ID und Funktionspräfix `PZST` bleiben gleich. Für den aktuellen Entwicklungsstand wähle den Branch `development`.
 
 1. Öffne in der Symcon-Verwaltungskonsole **Module Control** und füge die Bibliothek über `https://github.com/mb-stern/InfoCenter.git` hinzu. Bei einem privaten Repository benötigt der Symcon-Server Lesezugriff. Alternativ den entpackten Quellordner mit library.json als lokale Bibliothek verwenden.
-2. Lege eine Instanz **InfoCenter** an. Füge unter **Globale Ziel-Visus für alle Regeln** über **+** eine oder mehrere Kachel- oder WebFront-Visualisierungen hinzu. Für Push müssen die Endgeräte registriert und die Symcon-Subskription gültig sein.
-3. Füge unter **Melder und Regeln** eine Zeile hinzu. Wähle Variable, Meldungsart und Ton. Jede globale Visu erreicht alle ihr zugeordneten Geräte.
+2. Lege eine Instanz **InfoCenter** an. Öffne unten **Nachrichtenkanäle** und richte die gewünschten Ausgaben ein. Für Push wählst du unter **Push → Visualisierungen für Push-Benachrichtigungen** über **+** eine oder mehrere Kachel- oder WebFront-Visualisierungen. Die Endgeräte müssen für Push registriert und die Symcon-Subskription gültig sein.
+3. Füge unter **Melder und Regeln** eine Zeile hinzu und wähle Variable und Gruppe. Aktiviere die gewünschten Ausgaben. Meldungsart und Ton gehören zu Push. Jede ausgewählte Visualisierung erreicht alle ihr zugeordneten Geräte.
 4. Stelle die Bedingung ein. Titel und Nachricht kannst du bei Bedarf anpassen. Lass die Regel zunächst deaktiviert, falls du noch keinen Versand möchtest. **Aktiv** einschalten und übernehmen startet die Überwachung. Bereits erfüllte Bedingungen können sofort eine Nachricht auslösen.
 5. **Gespeicherte Regeln prüfen** prüft aktive Zeilen ohne eigenen Versand. Bei Fehlern bleiben die übrigen gültigen Regeln aktiv.
 
 ## Gruppen in der Kachel
 
-Alle Melder stehen in derselben Liste. Wähle pro Zeile **Variable**, **Melden bei** und optional **Gruppe**. Fenster, Türen und Wassersensoren sind vorgegeben. Über **+ Eigene Gruppe** legst du einen Namen fest. Nach dem Speichern steht er in der Auswahl weiterer Melder. Eine Gruppe braucht keine eigene Instanz.
+Wähle eine Variable und die passende Gruppe. Die Felder darunter passen sich an die Auswahl an. Über **+ Eigene Gruppe** kannst du weitere Gruppen anlegen. Die Ausgabe bleibt für alle Gruppen gleich aufgebaut.
+
+- **Kontakte** zeigt den Auslösezustand von Fenstern und Türen.
+- **Sensoren** bietet Messwert oder Status, Wasser und Feuchtigkeit an.
+- **Batterien** zeigt je nach Variable den Gerätestatus oder die Auswertung für Prozent, Volt und Batteriestufen.
+- **Fertigmelder** bietet bei einer Leistungsgrenze zusätzlich die Wartezeit an.
 
 | Variable | Melden bei | Gruppe | Automatisch Push senden |
 |---|---|---|---|
-| Fenster Bad | Offen | Fenster | Aus |
-| Fenster Küche | Offen | Fenster | Aus |
-| Wassersensor Keller | Wasser erkannt | Wassersensoren | Ein, Meldungsart Alarm |
+| Fenster Bad | Offen | Kontakte | Aus |
+| Fenster Küche | Offen | Kontakte | Aus |
+| Wassersensor Keller | Wasser erkannt | Sensoren | Ein, Meldungsart Alarm |
 
 Die Analyse zeigt Gruppe und Versandart je Vorschlag an. Auch beim Wechsel der Variable im Regeldialog werden passende Voreinstellungen gesetzt. Prüfe sie vor dem Aktivieren. Fenster und Türen werden zunächst nur angezeigt. Bei eindeutiger Batteriewarnung ist ein Warn-Push voreingestellt. Wasser und erkannte Feuchtigkeit lösen jeweils einen Alarm mit Alarmton aus. Melden beide Signale, können zwei Pushs eintreffen. Der Sammelstatus bleibt auf „Nur Liste“. Einstellungen lassen sich je Melder ändern. Bestehende Regeln werden nicht automatisch umgestellt.
 
-Unter **Melder finden und gruppieren → Variablen analysieren** erscheinen für eindeutige Fenster-, Tür- und Wassertreffer Schaltflächen mit Anzahl. Die Sammelübernahme bereitet alle passenden Melder dieser Gruppe als aktive Regeln vor. Sie berücksichtigt bereits konfigurierte und ignorierte Variablen, aber nicht den Textfilter. Erst beim Speichern starten die Regeln. Bei Wasser oder Feuchtigkeit kann dann sofort ein Alarm ausgelöst werden. Einzelübernahmen bleiben deaktiviert.
+Unter **Melder finden und gruppieren → Variablen analysieren** erscheinen für eindeutige Fenster-, Tür- und Wassertreffer Schaltflächen mit Anzahl. Die Sammelübernahme bereitet alle geladenen eindeutigen Melder dieser Gruppe als aktive Regeln vor. Sie berücksichtigt bereits konfigurierte und ignorierte Variablen, aber nicht den Textfilter. Erst beim Speichern starten die Regeln. Bei Wasser oder Feuchtigkeit kann dann sofort ein Alarm ausgelöst werden. Einzelübernahmen bleiben deaktiviert.
 
-Die Liste zeigt für jede Gruppe eine Zusammenfassung. Sind alle überwachten Kontakte als geschlossen gemeldet, erscheint eine einzige Zeile „Alle Fenster geschlossen“. Für Türen und Wassersensoren gilt das gleiche Prinzip. Unbekannte Zustände oder fehlende Werte ergeben keine pauschale Entwarnung. Ein Tipp auf die Zeile öffnet die Gruppe. Grundlage sind die letzten Symcon-Werte der aktiven Regeln. Die Kachel zeigt gelöschte Variablen mit der zuletzt gespeicherten Bezeichnung und ID, fehlende Erstwerte, Instanzfehler und gemeldete Nichterreichbarkeit. Ohne Gruppe erscheinen diese Hinweise unter **Kommunikation**. Bei HomeMatic wird auch UNREACH auf Kanal 0 derselben Geräteadresse und Verbindung geprüft. Ohne Statussignal ist eine Funkstörung nicht zuverlässig erkennbar. Ein unveränderter Zustand allein gilt nicht als Fehler.
+Die Liste zeigt für jede Gruppe eine Zusammenfassung. Sind alle überwachten Kontakte als geschlossen gemeldet, erscheint eine einzige Zeile „Alle Kontakte geschlossen“. Bei offenen Kontakten erscheinen die betroffenen Fenster und Türen mit Namen. Unbekannte Zustände oder fehlende Werte ergeben keine pauschale Entwarnung. Ein Tipp auf die Zeile öffnet die Gruppe. Grundlage sind die letzten Symcon-Werte der aktiven Regeln. Die Kachel zeigt gelöschte Variablen mit der zuletzt gespeicherten Bezeichnung und ID, fehlende Erstwerte, Instanzfehler und gemeldete Nichterreichbarkeit. Ohne Gruppe erscheinen diese Hinweise unter **Kommunikation**. Bei HomeMatic wird auch UNREACH auf Kanal 0 derselben Geräteadresse und Verbindung geprüft. Ohne Statussignal ist eine Funkstörung nicht zuverlässig erkennbar. Ein unveränderter Zustand allein gilt nicht als Fehler.
 
 Ein Tipp auf die Gruppe klappt die aktiven Melder direkt in der Liste auf und wieder zu. Eine offene Meldung steht dann beim zugehörigen Melder und entfällt unten. Der Haken erledigt die Meldung. Der Live-Zustand bleibt unabhängig davon sichtbar.
 
@@ -41,7 +46,7 @@ Füge die Instanz **InfoCenter** als eigene Kachel zur gewünschten Visualisieru
 - Die Liste beginnt mit neuen, von Symcon zum Versand angenommenen Regelmeldungen. Alte Pushs werden nicht nachträglich importiert. Tests erzeugen keine Aufgabe.
 - Pro Regel gibt es höchstens eine offene Aufgabe, auch beim Versand an mehrere Visus. Die neueste steht oben. Eine erneute Auslösung aktualisiert den Eintrag. Der Leeralarm ersetzt die vorherige Batteriewarnung.
 - **✓** entfernt die einzelne Aufgabe. **Alle erledigen** verlangt eine Bestätigung und erfasst nur die beim ersten Klick offenen Meldungen. Später eingehende Aufgaben bleiben erhalten.
-- In der Gruppe **Fenster** stehen die offenen Fenster direkt oben mit Namen. Beim Schliessen verschwindet der Hinweis ohne Quittierung. Push, LaMetric und Sprachansagen bleiben unabhängig davon verfügbar.
+- In der Gruppe **Kontakte** stehen offene Fenster und Türen direkt oben mit Namen. Beim Schliessen verschwindet der Hinweis ohne Quittierung. Push, LaMetric und Sprachansagen bleiben unabhängig davon verfügbar.
 - In der Gruppe **Batterien** zählt die Übersicht die aktuell aktiven Melder. Entwarnte Batteriemeldungen verschwinden automatisch. Quittierte, weiterhin aktive Batterien zählen bis zur Erholung des Messwerts weiter.
 - Bei anderen Gruppen bleibt der Eintrag nach Ende der Bedingung als entwarnt sichtbar, bis du ihn erledigst. Bestätigen verändert weder den Gerätewert noch die Push-Historie auf dem Telefon. Eine bereits erledigte Meldung erscheint erst bei einer neuen Auslösung oder einer Eskalation wieder.
 - Die Liste wird in der Instanz gespeichert. Platziere die Kachel nur auf Visus, deren Nutzer alle Meldungen lesen und bestätigen dürfen.
@@ -82,13 +87,17 @@ Die Wartezeit gilt nur für die beiden genannten Vergleiche. 0 Minuten meldet so
 
 Für reine Kachelanzeige behalte die Gruppe **Fertigmelder** und deaktiviere alle Ausgaben. Der Live-Status bleibt bis zum nächsten Lauf sichtbar. **Markierte Regel testen** zeigt den aktuellen Wert, ohne einen Lauf zu simulieren.
 
-## Vorschläge für Batterien und Schalter
+## Melder finden
+
+Zunächst erscheinen höchstens 20 Vorschläge aus den Gruppen Kontakte, Sensoren, Batterien und Fertigmelder. **Bis zu 20 weitere anzeigen** behält die Häkchen beim Nachladen bei. Der Textfilter durchsucht nur die geladenen Treffer. Die **Erweiterte Suche** ergänzt Schalter, Relais, Einstellungen sowie unsichere Treffer.
+
+Die Suche berücksichtigt den Objektpfad und die Zustände einer Variablen. Ein Programm mit „Läuft“ und „Fertig“ kann sie auch ohne bekannten Gerätenamen erkennen. Bei derselben Geräteinstanz hat der Programmstatus Vorrang vor der Leistung. Unter **Eigene Suchbegriffe** kannst du abweichende Bezeichnungen ergänzen, etwa „Dachluke“ oder „WM“. Trenne mehrere Begriffe durch Kommas und speichere sie vor der nächsten Analyse.
 
 Öffne den Bereich **Melder finden und gruppieren** und klicke auf **Variablen analysieren**. Filtere die Tabelle nach Raum, Name, ID oder Art. Hake mehrere Zeilen in der Spalte **Auswahl** an und klicke auf **Auswahl übernehmen** oder **Auswahl ignorieren**. Ohne Häkchen zählt die einzelne markierte Zeile. Die übernommenen Regeln erscheinen als deaktivierte Entwürfe. Prüfe Richtung, Vergleichswert und Text, aktiviere die gewünschte Regel und speichere die Änderungen.
 
 Die lokale Analyse berücksichtigt Namen, Ident, Symbole, Schaltaktionen und Darstellungen, darunter Schalter, Einheiten und Aufzählungen. Die benutzerdefinierte Darstellung hat Vorrang vor der Systemdarstellung. Klassische Profile ergänzen die Erkennung, sind aber keine Voraussetzung. Es werden keine Geräte geschaltet und keine Meldungen gesendet.
 
-- Zuerst erscheinen Kontakte, Wasser- und Fertigmelder, dann Batterien, Geräte wie Pumpen und Steckdosen, Licht und Relais, weitere Schalter und zuletzt Einstellungen wie FTP. Die Zuordnung ist ein Vorschlag. Prüfe insbesondere bei Kontakten, welcher Wert „offen“ bedeutet.
+- Die erste Seite berücksichtigt alle gefundenen Gruppen. Prüfe insbesondere bei Kontakten, welcher Wert „offen“ bedeutet.
 - Auch schaltbare Einstellungen können erscheinen. Variablen ohne erkennbare Merkmale können fehlen. Manuelle Regeln sind weiterhin möglich.
 - Die Analyse vergleicht die Variablen-IDs mit der gespeicherten und der offenen Regelliste. Auch deaktivierte Regeln zählen. Nach dem Löschen einer Regel erst speichern und neu analysieren. Bei eindeutigen Batteriequellen derselben Geräteinstanz zeigt die Suche nur die bevorzugte Quelle an. Ignorierte IDs werden direkt in der Instanz gespeichert. **Ignorierte wieder anzeigen** hebt alle Ausblendungen auf.
 
@@ -98,17 +107,17 @@ Die lokale Analyse berücksichtigt Namen, Ident, Symbole, Schaltaktionen und Dar
 2. **Prozent** wird bevorzugt, wenn kein nutzbares LOW_BAT vorliegt. Für Matter berücksichtigt das Modul halbe Prozentpunkte.
 3. **Spannung** dient als letzte Wahl. Ein niedriger Spannungswert löst keine zusätzliche Warnung aus, wenn LOW_BAT bereits überwacht wird.
 
-Beim Anwenden der Instanzkonfiguration prüft das InfoCenter auch bestehende automatische Batterieregeln. Die bessere Quelle muss zur selben Geräteinstanz gehören und bereits einen Messwert geliefert haben. Bei mehreren gleichartigen Kandidaten bleibt die Zuordnung bestehen. Eigene Texte, Aktivierung und Ausgabekanäle bleiben erhalten. Die neue Zuordnung erscheint im Formular und wird mit **Übernehmen** gespeichert. Regeln mit benannten Batteriestufen behalten ihre Stufen, sofern kein eindeutiges LOW_BAT vorliegt. Manuelle Vergleiche bleiben unverändert.
+Die Reihenfolge gilt für neue Suchvorschläge. Bestehende Regeln behalten ihre Quelle. Für einen neuen Suchlauf nach dem Entfernen von Regeln zuerst **Übernehmen** klicken. Mit **Ignorierte wieder anzeigen** lassen sich zuvor ausgeblendete Treffer einbeziehen. Die Suche vergleicht nur Quellen derselben Geräteinstanz mit vorhandenem Messwert. Bei mehrdeutigen Treffern bleibt die Auswahl dir überlassen.
 
 ## Batteriegrenzen
 
 Die Suche läuft unabhängig von Zusatzmodulen auf der eigenen Symcon-Installation. Sie wertet unter anderem LOWBAT, BATTERY_OK, Batteriestand, Batteriesymbole und Einheiten aus. Umgekehrte Statusmeldungen werden berücksichtigt. Bei Spannungswerten schlägt die Analyse eine Wechselgrenze vor. Für benannte, aufsteigende Stufen schlägt die Suche die niedrigste als leer und ab vier Stufen die zweite als schwach vor. Kontrolliere die Reihenfolge vor dem Aktivieren.
 
-Unter **Batteriegrenzen (optional)** siehst du zwei Stufen. Bei 20 % erfolgt noch keine Meldung, bei 19 % die Wechselwarnung und bei 5 % der Alarm. Direkt darunter stehen 1 × und 2 × 1,5 V Alkali. Die Grenzen weiterer Batterietypen bleiben im Hintergrund erhalten. Die gemessene Gesamtspannung allein belegt weder die Zellzahl noch den Batterietyp. Ein geräteeigener Batteriestatus wie LOW_BAT kann als eigene Regel verwendet werden. Speichere die Werte vor einer neuen Analyse. Automatische Regeln verwenden die globalen Grenzen. Bei einem direkten Sprung auf leer kommt nur der Alarm. Matter-Werte in halben Prozentpunkten werden umgerechnet.
+Unter **Batteriegrenzen** siehst du zwei Stufen. Bei 20 % erfolgt noch keine Meldung, bei 19 % die Wechselwarnung und bei 5 % der Alarm. Direkt darunter stehen 1 × und 2 × 1,5 V Alkali. Die Grenzen weiterer Batterietypen bleiben im Hintergrund erhalten. Die gemessene Gesamtspannung allein belegt weder die Zellzahl noch den Batterietyp. Ein geräteeigener Batteriestatus wie LOW_BAT kann als eigene Regel verwendet werden. Speichere die Werte vor einer neuen Analyse. Automatische Regeln verwenden die globalen Grenzen. Bei einem direkten Sprung auf leer kommt nur der Alarm. Matter-Werte in halben Prozentpunkten werden umgerechnet.
 
 ### Automatische Wechselvorschläge in Volt
 
-Bei **Variablen analysieren** steht der Vorschlag direkt in der Trefferliste, etwa **Wechsel < 1,15 V**. Beim Übernehmen speichert das InfoCenter die ermittelte Spannungsgruppe in der deaktivierten Regel. Der Wert wandert beim Entladen nicht mit. Unter **Batteriegrenzen (optional)** kannst du die beiden Voltwerte jeder Gruppe ändern. Die aktiven Voltregeln verwenden jeweils die gespeicherten Gruppengrenzen.
+Bei **Variablen analysieren** steht der Vorschlag direkt in der Trefferliste, etwa **Wechsel < 1,15 V**. Beim Übernehmen speichert das InfoCenter die ermittelte Spannungsgruppe in der deaktivierten Regel. Der Wert wandert beim Entladen nicht mit. Unter **Batteriegrenzen** kannst du die beiden Voltwerte jeder Gruppe ändern. Die aktiven Voltregeln verwenden jeweils die gespeicherten Gruppengrenzen.
 
 Hinweise im Objektpfad wie CR2032, 2 × AA oder 9 V haben Vorrang. Fehlen sie, schätzt die Suche die Gruppe anhand der gemessenen Spannung. Bei 1,2 V wird beispielsweise eine übliche 1,5-V-Alkalibatterie angenommen. Eine einzelne Messung bestimmt weder Bauform noch Ladezustand eindeutig. Prüfe gekennzeichnete Schätzungen vor dem Aktivieren. Bei unplausiblen Werten bleibt die Regel gesperrt. Die Vorschläge gelten für nicht aufladbare Batterien und Messwerte in Volt.
 
@@ -167,7 +176,7 @@ Die Spalte **Nachricht** zeigt beim Öffnen, Hinzufügen und Bearbeiten den Text
 
 Unter jeder aktivierten Ausgabe erscheint beim Öffnen und Bearbeiten der Regel die Vorschau mit dem aktuellen Variablenwert. Sobald Symcon eine Feldänderung meldet, aktualisiert sich die Vorschau automatisch. Dabei wird nichts verschickt. **Verfügbare Platzhalter** zeigt die Ersetzungen für diesen Kanal. Für LaMetric und Voice Monkey stehen zusätzlich der aufgelöste Push-Titel `{titel}` und der Push-Text `{nachricht}` zur Verfügung. Die Vorschau berücksichtigt die automatische Textbildung, die Zustandsbezeichnungen und die Längenbegrenzung für Push.
 
-Auch die optionale Entwarnung verwendet zur Vorschau den aktuellen Wert. Der spätere Zustand wird nicht simuliert. Die Vorschau sendet nichts und erzeugt keine Aufgabe. Bei einer Änderung am Sensor den Dialog erneut öffnen oder ein Textfeld bearbeiten, um den Wert neu einzulesen.
+Auch die Entwarnung verwendet zur Vorschau den aktuellen Wert. Der spätere Zustand wird nicht simuliert. Die Vorschau sendet nichts und erzeugt keine Aufgabe. Bei einer Änderung am Sensor den Dialog erneut öffnen oder ein Textfeld bearbeiten, um den Wert neu einzulesen.
 
 ## Testversand
 
@@ -179,9 +188,9 @@ Markiere eine Regel und klicke unter der Tabelle auf **Markierte Regel testen**.
 
 Der Test funktioniert auch bei deaktivierten Regeln. Er überspringt die Auslösebedingung und verändert den Versandstatus nicht. Die Rückmeldung zeigt für jede Visu, ob Symcon die Nachricht angenommen hat. Sie bestätigt keine Zustellung am Telefon.
 
-## LaMetric und Voice Monkey (optional)
+## Nachrichtenkanäle
 
-In den getrennten Bereichen **LaMetric (optional)** und **Voice Monkey (optional)** richtest du die Ausgaben einmal ein. Das InfoCenter spricht beide Schnittstellen direkt per HTTP POST mit PHP cURL an. Zusätzliche Symcon-Module sind dafür nicht erforderlich.
+Unten im Menü **Nachrichtenkanäle** richtest du **Push**, **LaMetric** und **Voice Monkey** unabhängig voneinander ein. Wähle je Regel einen, mehrere oder keinen Kanal. Für eine reine Anzeige in der Kachel reicht eine Gruppe. Nur für Push brauchst du eine Visualisierung. Das InfoCenter spricht beide Schnittstellen direkt per HTTP POST mit PHP cURL an. Zusätzliche Symcon-Module sind dafür nicht erforderlich.
 
 1. **LaMetric TIME** — Nur die IP-Adresse des Geräts eingeben, z. B. `192.168.1.50`. Das InfoCenter ergänzt Protokoll, Port und Pfad automatisch. Den API-Schlüssel im separaten Feld eintragen und **Schlüssel prüfen** wählen. Nur in einem vertrauenswürdigen lokalen Netz verwenden, da die Übertragung unverschlüsselt erfolgt. [Lokale LaMetric-API](https://lametric-documentation.readthedocs.io/en/latest/guides/first-steps/first-local-notification.html)
 2. **Voice Monkey** — die voreingestellte URL `https://api-v3.voicemonkey.io/announce` verwenden, API-Token eintragen. Prüfung und Test funktionieren sofort mit den aktuellen Formulareingaben. Mit **Token prüfen und Lautsprecher laden** rufst du die [Geräteliste](https://voicemonkey.io/docs/api/devices) ohne Ansage ab. Hake in der Symcon-Liste bis zu zehn Lautsprecher an und teste die Ansage direkt. Klicke danach auf **Übernehmen**, um die Auswahl für die automatischen Meldungen zu speichern. Sie gilt für alle Sprachregeln ohne eigene Lautsprecherauswahl. Unter **Über Voice Monkey ansagen** kannst du pro Regel bis zu zehn Lautsprecher anhaken. Zur Auswahl stehen alle gespeicherten Geräte. Ohne Häkchen in der Regel verwenden der Regeltest und die automatische Ansage den gespeicherten Standard. Sobald du in der Regel Lautsprecher auswählst, gehen beide ausschließlich an diese Geräte. Beispiel mit **Büro** als Standard und **Wohnzimmer** in der Fensterregel – die Fensteransage hörst du nur im Wohnzimmer. Entfernst du dort das Häkchen, hörst du sie wieder im Büro. **Markierte Regel testen** verwendet die Ziele und Texte der Regel. Fehlt ein ausgewähltes Gerät, bleibt die Ansage aus, bis du die Auswahl korrigierst. Eine bisherige einzelne Geräte-ID wird beim Laden vorausgewählt, sofern sie verfügbar ist. Voice Monkey zählt jeden Lautsprecher als eigene Anfrage. Die Sprachausgabe übermittelt den Meldungstext samt enthaltenen Geräte- und Ortsangaben an Voice Monkey. Nur vertrauenswürdige URLs verwenden. Token gehören ins Passwortfeld, nicht in die URL. [Announcement API](https://voicemonkey.io/docs/api/announcement)
