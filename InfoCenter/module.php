@@ -31,7 +31,6 @@ class InfoCenter extends IPSModuleStrict
         $this->RegisterPropertyString('VoiceURL', 'https://api-v3.voicemonkey.io/announce');
         $this->RegisterPropertyString('VoiceToken', '');
         $this->RegisterPropertyString('VoiceDevice', '');
-        $this->RegisterPropertyString('VoiceV2Devices', '');
         $this->RegisterPropertyString('VoiceSpeakers', '[]');
         $this->RegisterPropertyString('Targets', '[]');
         $this->RegisterPropertyString('Rules', '[]');
@@ -362,10 +361,6 @@ class InfoCenter extends IPSModuleStrict
         if ($estimated) {
             $form['elements'][5]['items'][5]['caption'] .= ' · 3 V (geschätzt) bei ' . count($estimated) . (count($estimated) === 1 ? ' Variable' : ' Variablen');
         }
-        $fields = $this->voiceFields($this->ReadPropertyString('VoiceURL'));
-        foreach ($form['elements'][6]['items'] as &$item) {
-            $item = ($fields[$item['name'] ?? ''] ?? []) + $item;
-        }
         return json_encode($form);
     }
 
@@ -450,8 +445,7 @@ class InfoCenter extends IPSModuleStrict
                 $field['visible'] = $Display || $this->ReadPropertyString('LaMetricURL') !== '';
             }
             if ($field['name'] === 'ToVoiceMonkey') {
-                $field['visible'] = $Speech || ($this->voiceVersion($this->ReadPropertyString('VoiceURL')) === 2
-                    ? trim($this->ReadPropertyString('VoiceV2Devices')) !== '' : $this->speakerIDs() !== []);
+                $field['visible'] = $Speech || $this->speakerIDs() !== [];
             }
             if ($field['name'] === 'CustomGroup') {
                 $field['visible'] = $Group === 'Eigene Gruppe';
@@ -1023,48 +1017,6 @@ class InfoCenter extends IPSModuleStrict
         };
     }
 
-    private function voiceVersion(string $url): int
-    {
-        $parts = parse_url(trim($url));
-        $host = strtolower($parts['host'] ?? '');
-        $path = rtrim($parts['path'] ?? '', '/');
-        if (($parts['scheme'] ?? '') !== 'https' || !$host || isset($parts['query']) || isset($parts['fragment'])) {
-            return 0;
-        }
-        return match (true) {
-            $host === 'api-v2.voicemonkey.io' => in_array($path, ['', '/announcement'], true) ? 2 : 0,
-            $host === 'api-v3.voicemonkey.io' => in_array($path, ['', '/announce'], true) ? 3 : 0,
-            str_ends_with($path, '/announcement') => 2,
-            str_ends_with($path, '/announce') => 3,
-            default => 0
-        };
-    }
-
-    private function voiceFields(string $url): array
-    {
-        $v = $this->voiceVersion($url);
-        return [
-            'VoiceVersion'=>['caption'=>match ($v) {
-                2 => 'V2 – bisherigen Token und Geräte-IDs verwenden. Prüfung nur per Testansage.',
-                3 => 'V3 – Token prüfen und Lautsprecher auswählen.',
-                default => 'URL prüfen – V2 endet auf /announcement, V3 auf /announce.'
-            }],
-            'VoiceV2Devices'=>['visible'=>$v === 2],
-            'VoiceSpeakers'=>['visible'=>$v === 3],
-            'VoiceCheck'=>['visible'=>$v === 3],
-            'VoiceHint'=>['visible'=>$v === 3]
-        ];
-    }
-
-    public function VoiceURLChanged(string $URL): void
-    {
-        foreach ($this->voiceFields($URL) as $name => $properties) {
-            foreach ($properties as $property => $value) {
-                $this->UpdateFormField($name, $property, $value);
-            }
-        }
-    }
-
     private function speakerIDs(?array $current = null): array
     {
         $rows = $current ?? (json_decode($this->ReadPropertyString('VoiceSpeakers'), true) ?: []);
@@ -1100,27 +1052,12 @@ class InfoCenter extends IPSModuleStrict
             if ($token === '' || preg_match('/[\r\n]/', $token)) {
                 throw new RuntimeException('Voice Monkey Token fehlt oder ist ungültig.');
             }
-            $version = $this->voiceVersion($url);
-            if (!$version) {
-                throw new RuntimeException('Voice Monkey URL prüfen. V2 /announcement oder V3 /announce.');
-            }
             $url = rtrim($url, '/');
-            if (!trim(parse_url($url, PHP_URL_PATH) ?? '', '/')) {
-                $url .= $version === 2 ? '/announcement' : '/announce';
-            }
-            if ($version === 2) {
-                if ($check) {
-                    throw new RuntimeException('V2 unterstützt hier nur die Testansage. Keine Geräteabfrage gesendet.');
-                }
-                $devices = $draft ? ($draft['v2'] ?? '') : $this->ReadPropertyString('VoiceV2Devices');
-                $ids = array_values(array_unique(array_filter(array_map('trim', explode(',', $devices)), 'strlen')));
-                if (!$ids || count($ids) > 10) {
-                    throw new RuntimeException('Bitte 1 bis 10 V2-Geräte-IDs eingeben.');
-                }
-                return [$url, ['Accept: application/json'], ['token'=>$token,'device'=>$ids,'text'=>$message]];
+            if (!str_ends_with($url, '/announce') || strtolower($parts['host']) === 'api-v2.voicemonkey.io') {
+                throw new RuntimeException('Bitte die Voice Monkey V3-URL https://api-v3.voicemonkey.io/announce verwenden.');
             }
             if ($check) {
-                return [substr($url, 0, -8) . 'devices', ['Accept: application/json', 'Authorization: Bearer ' . $token], []];
+                return [substr(rtrim($url, '/'), 0, -8) . 'devices', ['Accept: application/json', 'Authorization: Bearer ' . $token], []];
             }
             $ids = $this->speakerIDs($draft['rows'] ?? null);
             foreach ($draft['rows'] ?? [] as $row) {
@@ -1218,29 +1155,7 @@ class InfoCenter extends IPSModuleStrict
 
     private function deliverExternal(int $id, string $message, array $draft = []): string
     {
-        [$url, $headers, $payload] = $this->externalRequest($id, $message, false, $draft);
-        if ($id === self::SPEECH && isset($payload['text'])) {
-            $ids = $payload['device'];
-            $ok = 0;
-            foreach ($ids as $device) {
-                $payload['device'] = $device;
-                try {
-                    $reply = $this->sendJSON($url . '?' . http_build_query($payload, '', '&', PHP_QUERY_RFC3986), $headers, []);
-                    if (($reply['success'] ?? false) === true) {
-                        $ok++;
-                    }
-                } catch (RuntimeException $e) {
-                    if (count($ids) === 1) {
-                        throw $e;
-                    }
-                }
-            }
-            if (!$ok) {
-                throw new RuntimeException('Voice Monkey V2 – keine Bestätigung. Token, Geräte-ID und Verfügbarkeit prüfen.');
-            }
-            return $ok === count($ids) ? '' : 'Voice Monkey V2 – nur ' . $ok . ' von ' . count($ids) . ' Geräten bestätigt.';
-        }
-        $result = $this->sendJSON($url, $headers, $payload);
+        $result = $this->sendJSON(...$this->externalRequest($id, $message, false, $draft));
         if ($id === self::SPEECH && ($result['data'] ?? '') === 'PARTIAL') {
             $ok = count(array_filter($result['devices'] ?? [], static fn($d) => ($d['ok'] ?? false) === true));
             return 'Voice Monkey – nur ' . $ok . ' von ' . count($this->speakerIDs($draft['rows'] ?? null)) . ' Lautsprechern bestätigt.';
@@ -1256,13 +1171,11 @@ class InfoCenter extends IPSModuleStrict
     {
         $id = $Voice ? self::SPEECH : self::DISPLAY;
         try {
-            $draft = json_decode($Draft, true, 512, JSON_THROW_ON_ERROR);
-            $partial = $this->deliverExternal($id, 'Hallo, dies ist eine Testnachricht vom InfoCenter.', $draft);
-            $label = $this->destinationName($id);
+            $partial = $this->deliverExternal($id, 'Hallo, dies ist eine Testnachricht vom InfoCenter.', json_decode($Draft, true, 512, JSON_THROW_ON_ERROR));
             if ($Voice) {
-                $label .= ' V' . $this->voiceVersion($draft['url'] ?? $this->ReadPropertyString('VoiceURL'));
+                return $partial ?: 'Voice Monkey V3 – Auftrag angenommen. Wiedergabe nicht bestätigt. Bleibt es still, bitte Alexa-Routine und Ausgabegerät prüfen.';
             }
-            return $partial ?: $label . ' – Testnachricht angenommen.';
+            return $this->destinationName($id) . ' – Testnachricht angenommen.';
         } catch (Throwable $e) {
             return 'Test fehlgeschlagen – ' . $e->getMessage();
         }

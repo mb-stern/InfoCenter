@@ -1250,13 +1250,7 @@
                 {
                     "type": "ValidationTextBox",
                     "name": "VoiceURL",
-                    "caption": "Voice Monkey URL (HTTPS) – V2 oder V3",
-                    "onChange": "PZST_VoiceURLChanged($id, (string) $VoiceURL);"
-                },
-                {
-                    "type": "Label",
-                    "name": "VoiceVersion",
-                    "caption": "V3 – Lautsprecher aus der Konsole laden"
+                    "caption": "Voice Monkey V3 · https://api-v3.voicemonkey.io/announce"
                 },
                 {
                     "type": "PasswordTextBox",
@@ -1270,16 +1264,9 @@
                     "caption": "Bisherige Geräte-ID"
                 },
                 {
-                    "type": "ValidationTextBox",
-                    "name": "VoiceV2Devices",
-                    "caption": "V2-Geräte-IDs (mit Komma trennen)",
-                    "visible": false
-                },
-                {
                     "type": "Button",
-                    "name": "VoiceCheck",
                     "caption": "Token prüfen und Lautsprecher laden",
-                    "onClick": "$rows = []; foreach (($VoiceSpeakers ?? []) as $entry) { $rows[] = ['Selected'=>(bool) ($entry['Selected'] ?? false), 'DeviceID'=>(string) ($entry['DeviceID'] ?? '')]; } echo PZST_CheckOutput($id, true, json_encode(['url'=>$VoiceURL, 'key'=>$VoiceToken, 'rows'=>$rows, 'v2'=>(string) ($VoiceV2Devices ?? '')], JSON_THROW_ON_ERROR));"
+                    "onClick": "$rows = []; foreach (($VoiceSpeakers ?? []) as $entry) { $rows[] = ['Selected'=>(bool) ($entry['Selected'] ?? false), 'DeviceID'=>(string) ($entry['DeviceID'] ?? '')]; } echo PZST_CheckOutput($id, true, json_encode(['url'=>$VoiceURL, 'key'=>$VoiceToken, 'rows'=>$rows], JSON_THROW_ON_ERROR));"
                 },
                 {
                     "type": "List",
@@ -1316,23 +1303,22 @@
                 },
                 {
                     "type": "Label",
-                    "name": "VoiceHint",
-                    "caption": "Direkt nach der Auswahl testen. Pro Lautsprecher zählt eine Anfrage."
+                    "caption": "Alexa-Routine je Ausgabegerät einrichten. Pro Lautsprecher zählt eine Anfrage."
                 },
                 {
                     "type": "Button",
                     "caption": "Testansage senden",
                     "confirm": "Testansage auf allen aktuell ausgewählten Lautsprechern abspielen?",
-                    "onClick": "$rows = []; foreach (($VoiceSpeakers ?? []) as $entry) { $rows[] = ['Selected'=>(bool) ($entry['Selected'] ?? false), 'DeviceID'=>(string) ($entry['DeviceID'] ?? '')]; } echo PZST_TestOutput($id, true, json_encode(['url'=>$VoiceURL, 'key'=>$VoiceToken, 'rows'=>$rows, 'v2'=>(string) ($VoiceV2Devices ?? '')], JSON_THROW_ON_ERROR));"
+                    "onClick": "$rows = []; foreach (($VoiceSpeakers ?? []) as $entry) { $rows[] = ['Selected'=>(bool) ($entry['Selected'] ?? false), 'DeviceID'=>(string) ($entry['DeviceID'] ?? '')]; } echo PZST_TestOutput($id, true, json_encode(['url'=>$VoiceURL, 'key'=>$VoiceToken, 'rows'=>$rows], JSON_THROW_ON_ERROR));"
                 },
                 {
                     "type": "RowLayout",
                     "items": [
                         {
                             "type": "Button",
-                            "caption": "Voice Monkey · Konsole",
+                            "caption": "Voice Monkey · Lautsprecher",
                             "link": true,
-                            "onClick": "echo 'https://app.voicemonkey.io/';"
+                            "onClick": "echo 'https://app.voicemonkey.io/speakers';"
                         },
                         {
                             "type": "Button",

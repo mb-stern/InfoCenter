@@ -596,7 +596,7 @@ check(!$m->requests && str_contains($result,'HTTPS') && str_contains($result,'Sc
 
 $links=[];
 array_walk_recursive($form['elements'][6],function($v,$k) use (&$links){if($k==='onClick' && str_starts_with($v,"echo 'https://")) $links[]=$v;});
-check($links===["echo 'https://developer.lametric.com/';","echo 'https://app.voicemonkey.io/';","echo 'https://voicemonkey.io/pricing';"],'Herstellerlinks ohne Zugangsdaten');
+check($links===["echo 'https://developer.lametric.com/';","echo 'https://app.voicemonkey.io/speakers';","echo 'https://voicemonkey.io/pricing';"],'Herstellerlinks ohne Zugangsdaten');
 
 class SpeakerTest extends OutputTest {
     public array $reply=[];
@@ -655,30 +655,6 @@ check(str_starts_with($m->requests[2][0],'http://new.local:8080/') && in_array('
 $m->TestOutput(true);
 check($m->requests[3][2]['device']==='kitchen','Test überschreibt gespeichertes Ziel nicht');
 
-$m=new SpeakerTest();
-$v2='https://api-v2.voicemonkey.io/announcement';
-$m->settings=$settings;
-$m->reply=['success'=>true,'data'=>'OK'];
-$m->VoiceURLChanged($v2);
-check($m->fields['VoiceV2DevicesVisible'] && !$m->fields['VoiceSpeakersVisible'] && !$m->fields['VoiceCheckVisible'],'V2-Felder beim Wechsel der URL');
-$draft=['url'=>$v2,'key'=>'demo&token','v2'=>'echo-a, echo-b,echo-a','rows'=>[['Selected'=>true,'DeviceID'=>'wrong']]];
-check(str_contains($m->TestOutput(true,json_encode($draft)),'V2') && count($m->requests)===2,'V2 vor Übernehmen mit eindeutigen Zielen');
-parse_str(parse_url($m->requests[0][0],PHP_URL_QUERY),$query);
-check($query['token']==='demo&token' && $query['device']==='echo-a' && isset($query['text']) && !isset($query['speech']) && !$m->requests[0][2],'V2 GET mit korrekt kodierten Parametern');
-check(str_contains($m->CheckOutput(true,json_encode($draft)),'Testansage') && count($m->requests)===2,'V2 fragt keine V3-Geräte ab');
-$draft['url']='https://api-v2.voicemonkey.io/announce';
-check(str_contains($m->TestOutput(true,json_encode($draft)),'URL prüfen') && count($m->requests)===2,'Widersprüchlicher Endpunkt blockiert');
-$m->settings['VoiceURL']='https://api-v2.voicemonkey.io/';
-$m->settings['VoiceV2Devices']='living-room';
-$cfg=array_column(json_decode($m->GetConfigurationForm(),true)['elements'][6]['items'],null,'name');
-check($cfg['VoiceV2Devices']['visible'] && !$cfg['VoiceSpeakers']['visible'],'Gespeicherte V2-URL im Editor');
-$m->rules=[['Source'=>1,'Enabled'=>true,'AutoPush'=>false,'ToVoiceMonkey'=>true,'Body'=>'Wäsche & Küche']];
-$values[1]=true;
-$m->ApplyChanges();
-$m->Tick();
-$m->Tick();
-check(count($m->requests)===3 && str_starts_with($m->requests[2][0],$v2.'?') && str_contains($m->requests[2][0],'device=living-room') && str_contains($m->requests[2][0],'W%C3%A4sche%20%26%20K%C3%BCche'),'Automatische V2-Ansage nur einmal');
-$m->VoiceURLChanged($settings['VoiceURL']);
-$m->settings['VoiceURL']=$settings['VoiceURL'];
-$m->TestOutput(true);
-check(!$m->fields['VoiceV2DevicesVisible'] && $m->fields['VoiceSpeakersVisible'] && $m->requests[3][2]['device']==='kitchen' && isset($m->requests[3][2]['speech']),'Zurück zu V3 mit bisheriger Auswahl');
+$draft=['url'=>'https://api-v2.voicemonkey.io/announcement','key'=>'demo','rows'=>[['Selected'=>true,'DeviceID'=>'demo']]];
+$before=count($m->requests);
+check(str_contains($m->TestOutput(true,json_encode($draft)),'V3-URL') && count($m->requests)===$before,'Nur Voice Monkey V3 senden');
