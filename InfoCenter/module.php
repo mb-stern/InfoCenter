@@ -1047,7 +1047,7 @@ class InfoCenter extends IPSModuleStrict
         if (!filter_var($url, FILTER_VALIDATE_URL) || empty($parts['host']) ||
             !in_array($parts['scheme'], $voice ? ['https'] : ['http','https'], true) ||
             array_intersect(['user','pass','fragment','query'], array_keys($parts)) || str_contains($url, '\\')) {
-            throw new RuntimeException($voice ? 'Voice Monkey benötigt eine gültige HTTPS-URL.' : 'Bitte die LaMetric-IP oder Geräte-URL prüfen.');
+            throw new RuntimeException($voice ? 'Voice Monkey benötigt eine gültige HTTPS-URL.' : 'Bitte die IP-Adresse der LaMetric TIME prüfen.');
         }
         $headers = ['Content-Type: application/json', 'Accept: application/json'];
         if ($voice) {
