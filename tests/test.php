@@ -897,3 +897,6 @@ check(!$editorModule->requests && !$editorModule->tile && $editorModule->history
 $config=$editorModule->GetConfigurationForm();
 preg_match_all('/PZST_Suggest\([^;]+;/',$config,$calls);
 check(count($calls[0])===10 && !array_filter($calls[0],fn($call)=>substr_count($call,',')!==4),'Alle Vorschlagsaktionen mit fünf Symcon-Argumenten');
+
+$speakerHint=$current['SpeakerChoices']['items'][0]['caption'];
+check(str_contains($speakerHint,'Standard (Büro)') && str_contains($speakerHint,'nur an die hier ausgewählten'),'Regel zeigt gespeicherten Standard und erklärt eigene Auswahl');

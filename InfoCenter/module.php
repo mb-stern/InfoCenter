@@ -537,7 +537,7 @@ class InfoCenter extends IPSModuleStrict
         $buttons = [
             'Clear'=>['Push', 'Push testen', $Push, 'Testnachricht an die gespeicherten Ziel-Visus senden?'],
             'DisplayClear'=>['Display', 'LaMetric testen', $Display, 'Testnachricht auf LaMetric anzeigen?'],
-            'SpeechClear'=>['Speech', 'Testansage senden', $Speech, 'Ansage auf den ausgewählten Lautsprechern abspielen? Ohne Häkchen gilt die globale Auswahl.']
+            'SpeechClear'=>['Speech', 'Testansage senden', $Speech, 'Testansage für diese Regel senden? Ohne eigene Auswahl gilt der gespeicherte Standard.']
         ];
         $initial = json_decode($Draft, true) ?: [];
         $initial += ['Source'=>$Source, 'Op'=>$Op, 'BatteryMode'=>$Mode, 'Limit'=>$Limit, 'GroupName'=>$Group,
@@ -694,7 +694,12 @@ class InfoCenter extends IPSModuleStrict
                 $devices[$id] ??= ['caption'=>$id.' (nicht verfügbar)', 'value'=>$id];
             }
         }
-        $boxes = [['type'=>'Label','caption'=>'Lautsprecher · ohne Häkchen gilt die globale Auswahl']];
+        $defaults = array_map(static fn($id) => $devices[$id]['caption'] ?? $id, $this->speakerIDs());
+        $hint = $defaults
+            ? 'Ohne Häkchen gilt der gespeicherte Standard (' . implode(', ', $defaults) . ').'
+            : 'Kein Standard gespeichert. Wähle hier mindestens einen Lautsprecher aus.';
+        $boxes = [['type'=>'Label','caption'=>$hint . PHP_EOL .
+            'Mit Häkchen gehen Test und Ansage nur an die hier ausgewählten Lautsprecher.']];
         $args = [];
         foreach ($devices as $option) {
             $id = $option['value'];
