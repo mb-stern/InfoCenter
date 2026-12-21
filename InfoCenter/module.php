@@ -184,9 +184,14 @@ class InfoCenter extends IPSModuleStrict
                 if (!$condition[0] || isset($groups[$name]['items'][$id])) {
                     continue;
                 }
+                if ($rule['Finish']) {
+                    $rule['Timing'] = $history[$this->keyFor($rule)];
+                }
                 [, , $device, $reading] = $this->message($rule, $value, $rule['Body']);
-                if ($rule['Finish'] && strcasecmp($reading, 'Fertig') !== 0) {
-                    $reading = 'Fertig · ' . $reading;
+                if ($rule['Finish']) {
+                    [$times] = $this->finishTimes($rule);
+                    $reading = 'Fertig' . ($times['{endzeit}'] === '–' ? '' : ' um ' . $times['{endzeit}'] . ' Uhr')
+                        . ($times['{laufzeit}'] === '–' ? '' : ' · Laufzeit ' . $times['{laufzeit}']);
                 }
                 $identity = $rule;
                 unset($identity['Target']);
@@ -550,7 +555,7 @@ class InfoCenter extends IPSModuleStrict
         $change = ' PZST_UpdatePreview($id, json_encode([' . implode(', ', $values) . '], JSON_THROW_ON_ERROR));';
         $result = [];
         foreach ($form as $field) {
-            if (in_array($field['name'], ['Source','Op','Limit','GroupName','CustomGroup','Priority','Title','Body','Clear',
+            if (in_array($field['name'], ['Source','DeviceLabel','Op','Limit','GroupName','CustomGroup','Priority','Title','Body','Clear',
                 'DisplayText','DisplayClear','SpeechText','SpeechClear','BatteryMode','StageEmpty','CellType',
                 'AutoPush','ToLaMetric','ToVoiceMonkey'], true)) {
                 $field['onChange'] = ($field['onChange'] ?? '') . $change;
@@ -736,7 +741,7 @@ class InfoCenter extends IPSModuleStrict
         $this->PushChanged($draft['AutoPush'], $Display, $Speech);
         if (in_array($draft['Op'], array_column($options, 'value'), true)) {
             $this->UpdateFormField('Op', 'value', $draft['Op']);
-            $this->ConditionChanged($draft['Op']);
+            $this->ConditionChanged($draft['Op'], $draft['GroupName']);
             $this->UpdateFormField('Limit', 'value', $draft['Limit']);
         }
         if (($draft['BatteryMode'] ?? 'Manuell') !== 'Manuell' && ($draft['CellType'] ?? '') !== 'Unknown') {
@@ -924,6 +929,42 @@ class InfoCenter extends IPSModuleStrict
         return array_column($form['elements'][1]['columns'], 'add', 'name');
     }
 
+    private function finishDraft(array $v, string $path, string $name, string $unit): ?array
+    {
+        if (!preg_match('/waschmaschine|waschtrockner|tumbler|trockner|geschirrsp[üu]ler|spülmaschine|backofen|3d[ -]?(drucker|printer)|ladegerät|ladestation|wallbox|washing machine|dishwasher|dryer|charger/iu', $path)) {
+            return null;
+        }
+        $name = basename(str_replace('\\', '/', $name));
+        $type = $v['VariableType'];
+        $limit = '';
+        $op = '';
+        if (in_array($type, [1,2], true) && in_array(strtolower(trim($unit)), ['', 'w', 'kw', 'watt'], true)
+            && preg_match('/^(wirkleistung|leistung|aktuelle leistung|leistungsaufnahme|ladeleistung|power|active[ _]?power|current power)(\s*[\[(]?k?w[\])]?)?$/iu', $name)) {
+            $op = '<=';
+            $limit = stripos($unit . $name, 'kw') !== false ? '0.005' : '5';
+            $condition = '≤ 5 W · 2 min';
+        } else {
+            foreach ($this->labelsFor($v) as $code => $label) {
+                if (preg_match('/^(programmende|fertig|beendet|abgeschlossen|finished|complete[d]?|done)$/iu', trim($label))) {
+                    $limit = (string) $code;
+                    $op = $type === 0 ? ($code ? 'Ein' : 'Aus') : 'Status ' . $limit;
+                    $condition = $label;
+                    break;
+                }
+            }
+            if (!$op && $type === 0 && preg_match('/^(fertig|programmende|finished|done|läuft|in betrieb|running)$/iu', $name)) {
+                $op = preg_match('/läuft|betrieb|running/iu', $name) ? 'Aus' : 'Ein';
+                $condition = $name . ' → ' . $op;
+            }
+        }
+        if (!$op) {
+            return null;
+        }
+        return [['Source'=>$v['VariableID'], 'GroupName'=>'Fertigmelder', 'AutoPush'=>true, 'Priority'=>'Info',
+            'Sound'=>'bell', 'Op'=>$op, 'Limit'=>$limit, 'FinishMinutes'=>2, 'Body'=>'{meldung}'],
+            ['Kind'=>'Fertigmelder', 'Condition'=>$condition, 'Hint'=>'Programmende prüfen']];
+    }
+
     private function classify(array $v, array $obj, array $profile): ?array
     {
         $p = ($v['VariableCustomPresentation'] ?? []) ?: ($v['VariablePresentation'] ?? []);
@@ -943,6 +984,10 @@ class InfoCenter extends IPSModuleStrict
             ($profile['ProfileName'] ?? '') . ' ' . json_encode($options, JSON_UNESCAPED_UNICODE);
         $battery = preg_match('/batter|akku|low[_ -]?bat|bat(t)?[_ -]?(level|low|state|volt|charge|pct)|(^|[^a-z])batt?([^a-z]|$)/iu', $meta);
         $path = IPS_GetLocation($v['VariableID']);
+        $finish = $this->finishDraft($v, $path, $name, $p['SUFFIX'] ?? $profile['Suffix'] ?? '');
+        if ($finish) {
+            return $finish;
+        }
         $profileName = $profile['ProfileName'] ?? '';
         $rawId = $obj['ObjectIdent'] ?? '';
         $battery = $battery || preg_match('/BatPercentRemaining|BatReplacementNeeded|Operating_?Voltage$/i', $rawId);
@@ -1077,11 +1122,12 @@ class InfoCenter extends IPSModuleStrict
             default => 'Schalter'
         };
         $rule['GroupName'] ??= $group;
+        $rule['Body'] = '{meldung}';
         $rule['AutoPush'] ??= $kind === 'Batterie' && !in_array($item['Condition'], ['Wert festlegen','Messwert prüfen'], true)
             && $item['Hint'] !== 'Wert und Richtung prüfen';
         $item['Delivery'] = $rule['AutoPush'] ? 'Push · ' . $rule['Priority'] : 'Nur Liste';
         $item['GroupLabel'] = $rule['GroupName'];
-        if ($kind !== 'Batterie' && $kind !== 'Wasser') {
+        if (!in_array($kind, ['Batterie','Wasser','Fertigmelder'], true)) {
             $labels = $this->labelsFor(IPS_GetVariable($rule['Source']));
             $key = match ($rule['Op']) {
                 'Ein'=>1, 'Aus'=>0, default=>$rule['Limit']
@@ -1179,7 +1225,7 @@ class InfoCenter extends IPSModuleStrict
             $this->UpdateFormField('Import' . abs($code), 'caption', $name . ' übernehmen (' . $counts[$name] . ')');
             $this->UpdateFormField('Import' . abs($code), 'visible', $counts[$name] > 0);
         }
-        $rank = array_flip(['Kontakt', 'Wasser', 'Batterie', 'Gerät', 'Licht / Relais', 'Schalter', 'Einstellung']);
+        $rank = array_flip(['Kontakt', 'Wasser', 'Fertigmelder', 'Batterie', 'Gerät', 'Licht / Relais', 'Schalter', 'Einstellung']);
         usort($items, static fn($a, $b) => [$rank[$a['Kind']], $a['Path']] <=> [$rank[$b['Kind']], $b['Path']]);
         $this->UpdateFormField('DetectionStatus', 'caption', count($items) . ' lokale Vorschläge');
         if ($added) {
@@ -1574,10 +1620,7 @@ class InfoCenter extends IPSModuleStrict
             if ($r['Finish']) {
                 $source = (int) $r['Source'];
                 if (!isset($keep[$key]['armed']) && $this->communicationError($source, $this->reachabilityMap([$source])) === '') {
-                    $keep[$key]['armed'] = !$this->matches($r, GetValue($source));
-                }
-                if (empty($keep[$key]['ready'])) {
-                    unset($keep[$key]['belowSince']);
+                    $keep[$key]['armed'] = $this->runningState($r, GetValue($source));
                 }
             }
             if ($r['Target'] > 0) {
@@ -1628,7 +1671,10 @@ class InfoCenter extends IPSModuleStrict
 
     private function keyFor(array $r): string
     {
-        unset($r['GroupName'], $r['CustomGroup'], $r['AutoPush'], $r['DisplayText'], $r['DisplayClear'], $r['SpeechText'], $r['SpeechClear']);
+        unset($r['DeviceLabel'], $r['Timing'], $r['GroupName'], $r['CustomGroup'], $r['AutoPush'], $r['DisplayText'], $r['DisplayClear'], $r['SpeechText'], $r['SpeechClear']);
+        if (($r['Body'] ?? '') === '{meldung}') {
+            $r['Body'] = '{name} meldet {wert}';
+        }
         // Routing changes must not create another task or restart an active rule.
         for ($i = 1; $i <= 10; $i++) {
             unset($r['VoiceTarget'.$i]);
@@ -1739,6 +1785,19 @@ class InfoCenter extends IPSModuleStrict
         return [$active, $empty];
     }
 
+    private function runningState(array $r, mixed $value): bool
+    {
+        if ($this->matches($r, $value)) {
+            return false;
+        }
+        if ($r['Op'] !== '=') {
+            return true;
+        }
+        $labels = $this->labelsFor(IPS_GetVariable((int) $r['Source']));
+        $running = preg_grep('/^(läuft|aktiv|in betrieb|running|in progress|gestartet)$/iu', $labels);
+        return !$running || isset($running[(string) $value]);
+    }
+
     private function step(array $r, array &$s, mixed $value, int $now, array &$tasks): void
     {
         $condition = $this->condition($r, $value);
@@ -1748,7 +1807,17 @@ class InfoCenter extends IPSModuleStrict
         [$active, $empty] = $condition;
         if ($r['Finish']) {
             if (!$active) {
-                $s['armed'] = true;
+                $running = $this->runningState($r, $value);
+                if ($running && (empty($s['armed']) || !empty($s['ready']))) {
+                    $s['started'] = $now;
+                    unset($s['ended']);
+                }
+                if ($running || !empty($s['ready'])) {
+                    $s['armed'] = $running;
+                    if (!$running) {
+                        unset($s['started'], $s['ended']);
+                    }
+                }
                 unset($s['belowSince'], $s['ready']);
             } elseif (empty($s['armed'])) {
                 return;
@@ -1758,6 +1827,7 @@ class InfoCenter extends IPSModuleStrict
                 if ($now - $s['belowSince'] < $delay) {
                     return;
                 }
+                $s['ended'] ??= $s['belowSince'];
                 $s['ready'] = true;
             }
             if (!$r['AutoPush']) {
@@ -1767,6 +1837,9 @@ class InfoCenter extends IPSModuleStrict
         $identity = $r;
         unset($identity['Target']);
         $taskKey = $this->keyFor($identity);
+        if ($r['Finish']) {
+            $r['Timing'] = $s;
+        }
         if (!$active) {
             if (isset($tasks[$taskKey]['item'])) {
                 $tasks[$taskKey]['active'] = false;
@@ -1816,9 +1889,12 @@ class InfoCenter extends IPSModuleStrict
         if (!$parent) {
             return $leaf ?: IPS_GetName($id);
         }
-        $generic = '/^(status|state|kontakt|zustand|batterie|battery|lowbat|akku|batteriestand|batteriespannung|spannung|feuchtigkeit|wasser|alarm|schalter|wert)$/iu';
+        $generic = '/^(status|state|kontakt|zustand|batterie|battery|lowbat|akku|batteriestand|batteriespannung|spannung|feuchtigkeit|wasser|alarm|schalter|wert|leistung|wirkleistung|power|programmstatus|fertig|läuft|running|finished)$/iu';
         $device = $parent;
-        if (!$parts && !preg_match($generic, $leaf)) {
+        if (preg_match('/^(Fenster|Türen|Wassersensoren)$/iu', $parent) && !preg_match($generic, $leaf)) {
+            $device = ['Fenster'=>'Fenster ', 'Türen'=>'Tür ', 'Wassersensoren'=>'Wassersensor '][$parent] ?? '';
+            $device .= $leaf;
+        } elseif (!$parts && !preg_match($generic, $leaf)) {
             $device = $leaf;
             $parts[] = $parent;
         } elseif (preg_match('/^(status|kanal\s*\d+|channel\s*\d+|batterie|messwerte)$/iu', $parent) && $parts) {
@@ -1863,6 +1939,154 @@ class InfoCenter extends IPSModuleStrict
         return is_bool($value) ? ($value ? 'Ein' : 'Aus') : $raw;
     }
 
+    private function finishTimes(array $r): array
+    {
+        $state = $r['Timing'] ?? null;
+        if ($state === null) {
+            $history = json_decode($this->ReadAttributeString('History'), true) ?: [];
+            foreach ($this->rules() as $saved) {
+                if ($saved['Finish'] && (int) $saved['Source'] === (int) $r['Source']
+                    && $saved['Op'] === $r['Op'] && $saved['Limit'] === $r['Limit']) {
+                    $state = $history[$this->keyFor($saved)] ?? [];
+                    break;
+                }
+            }
+        }
+        $start = $state['started'] ?? null;
+        $end = $state['ended'] ?? null;
+        $seconds = $start ? max(0, ($end ?? $state['belowSince'] ?? time()) - $start) : null;
+        $spoken = [];
+        if ($seconds !== null) {
+            $hours = intdiv($seconds, 3600);
+            $minutes = intdiv($seconds % 3600, 60);
+            if ($hours) {
+                $spoken[] = $hours === 1 ? 'eine Stunde' : $hours . ' Stunden';
+            }
+            if ($minutes) {
+                $spoken[] = $minutes === 1 ? 'eine Minute' : $minutes . ' Minuten';
+            }
+            if (!$spoken) {
+                $spoken[] = $seconds === 1 ? 'eine Sekunde' : $seconds . ' Sekunden';
+            }
+        }
+        return [[
+            '{startzeit}'=>$start ? date('H:i', $start) : '–',
+            '{endzeit}'=>$end ? date('H:i', $end) : '–',
+            '{laufzeit}'=>$seconds === null ? '–' : sprintf('%d:%02d:%02d', $hours, $minutes, $seconds % 60)
+        ], implode(' und ', $spoken)];
+    }
+
+    private function automaticTexts(array $r, mixed $value, string $device, string $reading, array $labels): array
+    {
+        $id = (int) $r['Source'];
+        $path = explode('\\', IPS_GetLocation($id));
+        array_pop($path);
+        $short = explode(' · ', $device)[0];
+        $label = trim($r['DeviceLabel'] ?? '') ?: preg_replace('/:\d+$/', '', $short);
+        if ($path && (end($path) === $short || str_starts_with(end($path), 'Fensterschalter '))) {
+            array_pop($path);
+        }
+        if ($path && preg_match('/^(Fenster|Türen|Wassersensoren)$/iu', end($path))) {
+            array_pop($path);
+        }
+        $floor = $room = '';
+        foreach ($path as $part) {
+            if (preg_match('/^(erdgeschoss|obergeschoss|dachgeschoss|untergeschoss|[eodu]g|keller)$/iu', $part)) {
+                $floor = $part;
+            } elseif (!preg_match('/homematic|automationen|^kanal|^status$/iu', $part)) {
+                $room = $part;
+            }
+        }
+        if (!$room && preg_match('/^keller$/i', $floor)) {
+            $room = $floor;
+        }
+        $unit = preg_match('/^[+-]?[\d.,]+\s*([^\d.,\s].*)$/u', $reading, $m) ? $m[1] : '';
+        if ($unit === '' && is_numeric($value) && !$labels) {
+            $variable = IPS_GetVariable($id);
+            $presentation = ($variable['VariableCustomPresentation'] ?? []) ?: ($variable['VariablePresentation'] ?? []);
+            $unit = trim($presentation['SUFFIX'] ?? '');
+            if ($unit !== '' && is_numeric($reading)) {
+                $reading .= ' ' . $unit;
+            }
+        }
+        $group = $r['GroupName'];
+        $active = $this->condition($r, $value);
+        $state = $reading;
+        $message = $compact = $speech = $reset = '';
+        $times = [];
+        if ($r['Finish']) {
+            [$times, $duration] = $this->finishTimes($r);
+            $article = match (true) {
+                preg_match('/^(waschmaschine|spülmaschine|ladestation)/iu', $label) === 1 => 'Die ',
+                preg_match('/^ladegerät/iu', $label) === 1 => 'Das ',
+                preg_match('/^(tumbler|.*trockner|geschirrspüler|backofen|3d[ -]?drucker)/iu', $label) === 1 => 'Der ',
+                default => ''
+            };
+            $reset = !empty($times['{startzeit}']) && $times['{startzeit}'] !== '–' ? $label . ' läuft wieder.' : $label . ' meldet ' . $reading;
+            if ($times['{endzeit}'] !== '–' && $active[0]) {
+                $state = 'Fertig';
+                $message = $compact = $label . ' fertig';
+                $speech = $article . $label . ' ist fertig.';
+                if ($duration !== '') {
+                    $message .= "\n" . $times['{startzeit}'] . '–' . $times['{endzeit}'] . ' Uhr · Laufzeit ' . $times['{laufzeit}'];
+                    $speech .= ' Das Programm hat ' . $duration . ' gedauert.';
+                } else {
+                    $message .= ' um ' . $times['{endzeit}'] . ' Uhr';
+                }
+            }
+        } elseif ($r['BatteryMode'] !== 'Manuell' || $group === 'Batterien' || $r['Title'] === 'Batterie') {
+            $state = match (true) {
+                $active === null => 'Messwert ungültig',
+                $active[1] => 'Batterie leer',
+                $active[0] => 'Batterie wechseln',
+                default => 'Batterie in Ordnung'
+            };
+            $compact = $label . ' · ' . $state;
+            $message = $compact . ' (' . $reading . ')';
+            $speech = $active && $active[0] ? ($active[1] ? 'Batterie leer. ' : '') . 'Bitte die Batterie wechseln bei ' . $label . '.' : $compact . '.';
+            $reset = $label . ' · Batterie wieder in Ordnung';
+        } elseif (in_array($group, ['Fenster','Türen'], true)) {
+            $noun = $group === 'Fenster' ? 'Fenster' : 'Tür';
+            $state = match (true) {
+                preg_match('/^(offen|geöffnet|open|opened)$/iu', $reading) === 1 => 'geöffnet',
+                preg_match('/^(geschlossen|zu|closed|shut)$/iu', $reading) === 1 => 'geschlossen',
+                preg_match('/^(gekippt|tilted)$/iu', $reading) === 1 => 'gekippt',
+                !$labels && is_bool($value) => $value ? 'geöffnet' : 'geschlossen',
+                default => $reading
+            };
+            $place = trim(preg_replace('/^(fenster|tür)(kontakt)?\s*/iu', '', $label)) ?: $room;
+            $where = preg_match('/^(ankleide|küche|garage|werkstatt|waschküche|diele)$/iu', $place) ? ' in der ' : ' im ';
+            $subject = preg_match('/^(fenster|tür)(kontakt)?(\s|$)/iu', $label)
+                ? ($noun === 'Fenster' ? 'Das Fenster' : 'Die Tür') . ($place ? $where . $place : '') : $label;
+            $message = $compact = ($label === $noun && $room ? $label . ' ' . $room : $label) . ' ' . $state;
+            $speech = $subject . (in_array($state, ['geöffnet','geschlossen','gekippt'], true) ? ' wurde ' : ' meldet ') . $state . '.';
+            $reset = $speech;
+        } elseif (in_array($group, ['Wassersensoren','Feuchtigkeit'], true) || in_array($r['Title'], ['Wasser erkannt','Feuchtigkeit erkannt'], true)) {
+            $water = $r['Title'] === 'Feuchtigkeit erkannt' || $group === 'Feuchtigkeit' ? 'Feuchtigkeit' : 'Wasser';
+            $state = $active[0] ? $water . ' erkannt' : 'trocken';
+            $reset = $label . ' ist wieder trocken.';
+            $message = $active[0] ? $label . ' hat ' . $state : $reset;
+            $compact = $label . ' · ' . $state;
+            $speech = $active[0] ? 'Achtung! ' . $message . '.' : $reset;
+            if ($active[0] && $room && preg_match('/^Wassersensor (Waschmaschine|Spülmaschine|Wärmepumpe)$/iu', $label, $match)) {
+                $where = preg_match('/^(küche|garage|waschküche)$/iu', $room) ? 'In der ' : 'Im ';
+                $speech = 'Achtung! ' . $where . $room . ' wurde bei der ' . $match[1] . ' ' . $state . '.';
+            }
+        }
+        if (in_array($group, ['Schalter','Licht und Relais'], true) && in_array($state, ['Ein','Aus'], true)) {
+            $state = $state === 'Ein' ? 'eingeschaltet' : 'ausgeschaltet';
+            $message = $compact = $label . ' ' . $state;
+            $speech = $label . ' wurde ' . $state . '.';
+        }
+        $message = $message ?: $label . ' meldet ' . $state;
+        return $times + [
+            '{gerät}'=>$label, '{standort}'=>$device, '{raum}'=>$room, '{etage}'=>$floor,
+            '{zustand}'=>$state, '{messwert}'=>$reading, '{einheit}'=>$unit, '{datum}'=>date('d.m.Y'),
+            '{meldung}'=>$message, '{entwarnung}'=>$reset ?: $message,
+            '{kurztext}'=>$compact ?: $label . ' · ' . $state, '{ansage}'=>$speech ?: $message . '.'
+        ];
+    }
+
     private function message(array $r, mixed $value, string $body, bool $clear = false, ?array &$tokens = null): array
     {
         $id = (int) $r['Source'];
@@ -1872,8 +2096,12 @@ class InfoCenter extends IPSModuleStrict
         $device = $this->deviceLabel($id);
         $mode = $r['BatteryMode'];
         $manualValue = str_starts_with($mode, 'Matter') ? (string) ($value / 2) : ($labels[$raw] ?? (is_bool($value) ? ($value ? 'Ein' : 'Aus') : $raw));
-        $vars = ['{name}'=>IPS_GetName($id), '{gerät}'=>$device, '{anzeige}'=>$reading,
+        $vars = ['{name}'=>IPS_GetName($id), '{anzeige}'=>$reading,
             '{wert}'=>$manualValue, '{roh}'=>$raw, '{zeit}'=>date('H:i')];
+        $vars += $this->automaticTexts($r, $value, $device, $reading, $labels);
+        if (trim($r['DeviceLabel'] ?? '') !== '') {
+            $device = $vars['{gerät}'];
+        }
         $tokens = $vars;
         $title = strtr($r['Title'], $vars);
         $text = strtr($body, $vars);
@@ -1893,7 +2121,7 @@ class InfoCenter extends IPSModuleStrict
                 $title = ($r['Test'] ?? false) ? 'Fertigmelder' : 'Fertig';
             }
             if (in_array($body, $defaults, true)) {
-                $text = $device . "\n" . IPS_GetName($id) . ': ' . $reading;
+                $text = $vars['{meldung}'];
             }
             return [$title, $text, $device, $reading];
         }
@@ -1910,12 +2138,7 @@ class InfoCenter extends IPSModuleStrict
             $detail = isset($labels[$raw]) ? $reading : '';
             $reading = $heading;
         } elseif (in_array($group, ['Fenster', 'Türen'], true)) {
-            $state = match (true) {
-                preg_match('/^(offen|geöffnet|open|opened)$/iu', $reading) === 1 => 'geöffnet',
-                preg_match('/^(geschlossen|zu|closed|shut)$/iu', $reading) === 1 => 'geschlossen',
-                default => $reading
-            };
-            $heading = ($group === 'Fenster' ? 'Fenster ' : 'Tür ') . $state;
+            $heading = ($group === 'Fenster' ? 'Fenster ' : 'Tür ') . $vars['{zustand}'];
             $detail = '';
         } elseif ($title === 'Symcon') {
             $heading = IPS_GetName($id);
@@ -1924,8 +2147,9 @@ class InfoCenter extends IPSModuleStrict
             $title = $heading;
         }
         if (in_array($body, $defaults, true)) {
-            $text = $device . ($detail !== '' ? "\n" . $detail : '');
-        } elseif ($condition[1] ?? false) {
+            $text = $mode !== 'Manuell' || $group === 'Batterien' || $r['Title'] === 'Batterie'
+                ? $device . ($detail !== '' ? "\n" . $detail : '') : $vars['{meldung}'];
+        } elseif (($condition[1] ?? false) && !str_contains($text, 'Batterie leer')) {
             $text = 'Batterie leer – ' . $text;
         }
         return [$title, $text, $device, $reading];
@@ -1939,12 +2163,12 @@ class InfoCenter extends IPSModuleStrict
         $message = '';
         if ($r['Target'] < 0) {
             $template = $clear ? $body : trim($r[$r['Target'] === self::SPEECH ? 'SpeechText' : 'DisplayText']);
-            $tokens['{meldung}'] = $clear ? $text : trim($title . '. ' . $text);
+            $fallback = $r['Target'] === self::SPEECH ? '{ansage}' : '{kurztext}';
             $tokens['{titel}'] = $title;
             $tokens['{nachricht}'] = $text;
-            $message = trim(preg_replace('/\s+/u', ' ', strtr($template === '' ? '{meldung}' : $template, $tokens)));
+            $message = trim(preg_replace('/\s+/u', ' ', strtr($template === '' ? $fallback : $template, $tokens)));
             if (!empty($r['Problem'])) {
-                $message = $tokens['{meldung}'];
+                $message = trim($title . '. ' . $text);
             }
         }
         return [$title, $text, $this->shorten($prefix . ' – ' . $title, 32), $message, $tokens];

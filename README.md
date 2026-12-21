@@ -59,6 +59,18 @@ Wähle eine beliebige Variable im Objektbaum. Unter **Melden bei** erscheinen di
 
 ## Fertigmelder
 
+Die Suche schlägt unter anderem Waschmaschinen, Tumbler, Geschirrspüler, Backöfen, 3D-Drucker und Ladegeräte vor, wenn der Objektpfad zum Gerät passt. Sie berücksichtigt Leistung, beschriftete Programmzustände und boolesche Lauf- oder Fertigsignale. Übernimm den passenden Vorschlag und prüfe ihn vor dem Aktivieren. Für Leistung sind höchstens 5 W (0,005 kW) über zwei Minuten voreingestellt. Bei unbekannter Einheit prüfe bitte besonders den Grenzwert.
+
+Die Laufzeit beginnt mit dem erkannten Start. Bei einem Status mit einer Beschriftung wie „Läuft“ wartet das InfoCenter auf diesen Zustand. Bei Leistung endet die Messung mit dem ersten Wert der bestätigten Ruhephase. Eine kürzere Pause unterbricht den Lauf nicht. Die Wartezeit zählt nicht zur Laufzeit. Läuft das Gerät schon beim Einrichten, bleibt der Start unbekannt. Die Vorschau kennzeichnet fehlende Zeiten mit „–“. Automatische Texte lassen unbekannte Zeiten weg.
+
+| Platzhalter | Beispiel |
+| --- | --- |
+| `{startzeit}` | 08:15 |
+| `{endzeit}` | 09:57 |
+| `{laufzeit}` | 1:42:00 |
+
+Beispiel für eine eigene Meldung — `{gerät} ist fertig. Von {startzeit} bis {endzeit} Uhr, Dauer {laufzeit}.` Die automatische Ansage lautet beispielsweise „Die Waschmaschine ist fertig. Das Programm hat eine Stunde und 42 Minuten gedauert.“
+
 Wähle in einer Regel zuerst die Variable und die Bedingung unter **Melden bei**. Wähle dann unter **Gruppe** den Eintrag **Fertigmelder**. Bei „Kleiner als“ oder „Kleiner oder gleich“ erscheint darunter die Wartezeit. Eine bereits erfüllte Bedingung beim Einrichten löst keine Meldung aus. Erst wenn die Bedingung zunächst nicht erfüllt ist und danach zutrifft, erscheint die Fertigmeldung.
 
 - **Programmstatus** — wähle beispielsweise „Fertig“ aus den Zustandsbezeichnungen oder bei einer Laufvariable „Aus“. Auch ein Textvergleich mit „Fertig“ ist möglich.
@@ -66,7 +78,7 @@ Wähle in einer Regel zuerst die Variable und die Bedingung unter **Melden bei**
 
 Bisher per Schalter aktivierte Fertigmelder behalten ihre Funktion, bis du die Gruppe neu auswählst.
 
-Die Wartezeit gilt nur für die beiden genannten Vergleiche. 0 Minuten meldet sofort. Die Überprüfung läuft auch ohne Wertänderung alle 15 Sekunden. Beim Übernehmen der Konfiguration beginnt eine noch laufende Wartezeit neu. Passe die Grenze an die Einheit und den Standby-Verbrauch an. Wähle eine längere Wartezeit als die normalen Programmpausen. Ein einzelner Leistungsmesswert oberhalb der Grenze kann bereits als Lauf zählen.
+Die Wartezeit gilt nur für die beiden genannten Vergleiche. 0 Minuten meldet sofort. Die Überprüfung läuft auch ohne Wertänderung alle 15 Sekunden. Bei unveränderter Regel bleibt eine laufende Wartezeit beim Übernehmen erhalten. Passe die Grenze an die Einheit und den Standby-Verbrauch an. Wähle eine längere Wartezeit als die normalen Programmpausen. Ein einzelner Leistungsmesswert oberhalb der Grenze kann bereits als Lauf zählen.
 
 Für reine Kachelanzeige behalte die Gruppe **Fertigmelder** und deaktiviere alle Ausgaben. Der Live-Status bleibt bis zum nächsten Lauf sichtbar. **Markierte Regel testen** zeigt den aktuellen Wert, ohne einen Lauf zu simulieren.
 
@@ -111,7 +123,7 @@ Die Startwerte sind aus den [DG65-Spannungskurven](https://github.com/DG65/Batte
 
 Jeder Schalter blendet die passenden Felder direkt darunter ein. Nur Push hat eine Meldungsart und einen Ton. LaMetric und Voice Monkey haben je einen eigenen Text und eine optionale Entwarnung. Ohne Entwarnungstext bleibt der jeweilige Kanal bei Rückkehr in den Normalzustand still.
 
-Der Vorschlag `{titel}. {nachricht}` übernimmt Titel und Nachricht ohne die Push-Stufe. Ein leeres Feld oder `{meldung}` verwendet ebenfalls diesen Standard. Du kannst die Vorlage ganz ersetzen, etwa mit `Fenster Büro · {anzeige}` für LaMetric und `Das Fenster im Büro ist {anzeige}.` für Voice Monkey. Die Kachel behält den bisherigen Meldungstext.
+Jeder Kanal hat eigene editierbare Felder. Neue Regeln verwenden für Push `{meldung}`, für LaMetric `{kurztext}` und für Voice Monkey `{ansage}`. Du kannst jede Vorlage mit eigenem Text kombinieren oder ganz ersetzen. Bereits eingetragene Vorlagen wie `{titel}. {nachricht}` übernehmen weiterhin den Push-Text ohne Meldungsart. Für die neuen Texte ersetze diese Vorlage durch den gewünschten Platzhalter. Eine leere Entwarnung bleibt stumm.
 
 ## Automatische Meldungen
 
@@ -125,11 +137,25 @@ Beispiel für einen Test bei voller Batterie
 
 Bei Unterschreiten der Wechselgrenze lautet der automatische Titel „Batterie wechseln“, an der Leergrenze „Batterie leer“. Fenster und Türen verwenden ihre Zustandsbezeichnungen. Beim Test eines trockenen Wassersensors erscheint kein aktiver Wasseralarm. Bei Kommunikationsproblemen zeigt der Test die Störung an.
 
-Auch bereits gespeicherte Standardvorlagen werden automatisch ausgewertet. Eigene Texte können `{gerät}` für Gerät und Standort und `{anzeige}` für den formatierten Wert mit Einheit oder Zustandsbezeichnung verwenden. Bereits gespeicherte Aufgaben behalten ihren ursprünglichen Text.
+Unter **Gerätebezeichnung** kannst du den automatisch aus dem Objektpfad ermittelten Namen überschreiben. Bereits gespeicherte Aufgaben behalten ihren Text.
 
 ## Live-Vorschau und Platzhalter
 
-Unter jeder aktivierten Ausgabe erscheint beim Öffnen und Bearbeiten der Regel die Vorschau mit dem aktuellen Variablenwert. **Verfügbare Platzhalter** zeigt die Ersetzungen für diesen Kanal. Für LaMetric und Voice Monkey stehen zusätzlich `{titel}`, `{nachricht}` und `{meldung}` zur Verfügung. Die Vorschau berücksichtigt die automatische Textbildung, die Zustandsbezeichnungen und die Längenbegrenzung für Push.
+| Platzhalter | Beispiel oder Bedeutung |
+| --- | --- |
+| `{meldung}` | Fenster Ankleide geöffnet |
+| `{kurztext}` | Waschmaschine fertig |
+| `{ansage}` | Das Fenster in der Ankleide wurde geöffnet. |
+| `{entwarnung}` | Wassersensor Keller ist wieder trocken. |
+| `{gerät}` | Kurzer Gerätename. Für die bisherige Angabe mit Ort verwende `{standort}`. |
+| `{raum}`, `{etage}` | Aus dem Objektpfad geschätzt, gegebenenfalls leer |
+| `{zustand}` | Zum Beispiel geöffnet oder eingeschaltet |
+| `{name}`, `{wert}`, `{roh}` | Variablenname, Wert mit Zustandsbezeichnung, Rohwert |
+| `{messwert}`, `{anzeige}`, `{einheit}` | Formatierter Wert wie 12 %, Anzeige und Einheit |
+| `{datum}`, `{zeit}` | Aktuelles Datum und Uhrzeit |
+| `{startzeit}`, `{endzeit}`, `{laufzeit}` | Zeiten bei Fertigmeldern |
+
+Unter jeder aktivierten Ausgabe erscheint beim Öffnen und Bearbeiten der Regel die Vorschau mit dem aktuellen Variablenwert. **Verfügbare Platzhalter** zeigt die Ersetzungen für diesen Kanal. Für LaMetric und Voice Monkey stehen zusätzlich der aufgelöste Push-Titel `{titel}` und der Push-Text `{nachricht}` zur Verfügung. Die Vorschau berücksichtigt die automatische Textbildung, die Zustandsbezeichnungen und die Längenbegrenzung für Push.
 
 Auch die optionale Entwarnung verwendet zur Vorschau den aktuellen Wert. Der spätere Zustand wird nicht simuliert. Die Vorschau sendet nichts und erzeugt keine Aufgabe. Bei einer Änderung am Sensor den Dialog erneut öffnen oder ein Textfeld bearbeiten, um den Wert neu einzulesen.
 

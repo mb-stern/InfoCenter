@@ -48,7 +48,7 @@ function IPS_GetVariable($id) {return $GLOBALS['samples'][$id] ?? ['VariableType
 function IPS_GetInstance($id) {return ['ModuleInfo'=>['ModuleID'=>$id]];}
 function IPS_GetModule($id) {return ['Prefix'=>$id===2?'VISU':'WFC'];}
 function IPS_GetName($id) {return 'Tür';}
-function GetValue($id) {return $GLOBALS['values'][$id];}
+function GetValue($id) {return $GLOBALS['values'][$id] ?? null;}
 function VISU_PostNotificationEx(...$args) {$GLOBALS['out'][]=$args;return 123;}
 function WFC_PushNotification(...$args) {$GLOBALS['out'][]=$args;return true;}
 function check($ok,$name) {
@@ -72,7 +72,7 @@ $m->MessageSink(0,1,VM_UPDATE,[true,true]);
 $m->Tick();
 $m->ApplyChanges();
 $m->Tick();
-check($out===[[2,'Alarm – Tür',"Raum / 1\nEin",'','siren',0]],'Kachel, Ton, Alarm, keine Duplikate');
+check($out===[[2,'Alarm – Tür',"Raum / 1 meldet Ein",'','siren',0]],'Kachel, Ton, Alarm, keine Duplikate');
 $values[1]=false;
 $m->Tick();
 check(count($out)===2 && $out[1][2]==='Zu','Entwarnung');
@@ -81,7 +81,7 @@ $m->rules=[['Enabled'=>true,'Source'=>4,'Op'=>'>','Limit'=>'-15,0','Priority'=>'
 $m->ApplyChanges();
 $m->Tick();
 check(count($out)===3 && !isset($m->watch[1]) && !isset($m->watch[5]),'Alte Anwesenheitsfilter entfallen');
-check($out[2]===[3,'Warnung – Tür',"Raum / 4\n-14.5",'bell',0],'WebFront und Grenzwert');
+check($out[2]===[3,'Warnung – Tür',"Raum / 4 meldet -14.5",'bell',0],'WebFront und Grenzwert');
 $m->targets=[['VisuID'=>2]];
 $m->rules=[['Source'=>1,'Enabled'=>true,'Delay'=>1,'Repeat'=>2,'Cooldown'=>3]];
 $m->ApplyChanges();
@@ -487,7 +487,7 @@ $m->Tick();
 check($out[2][1]==='Alarm – Batterie leer','Leere Batterie eskaliert ohne doppelten Hinweis');
 $values[600]=100;
 $m->TestRule('[2]',json_encode(['Title'=>'Mein Titel','Body'=>'{gerät} / {anzeige} / {wert}']+$bat));
-check($out[3][1]==='TEST – Mein Titel' && $out[3][2]==='Fenster Bett · Schlafzimmer · Obergeschoss / 100 % / 100','Eigene Texte mit formatiertem und einfachem Wert');
+check($out[3][1]==='TEST – Mein Titel' && $out[3][2]==='Fenster Bett / 100 % / 100','Eigene Texte mit formatiertem und einfachem Wert');
 
 $values[202]=false;
 $m->TestRule('[2]',json_encode(['Source'=>202,'Title'=>'Kontakt','GroupName'=>'Fenster','Op'=>'Ein']));
@@ -534,7 +534,7 @@ $m->rules=[['Source'=>201,'Op'=>'Status 3']+$finish];
 $values[201]=3;
 $m->ApplyChanges();
 foreach ([3,2,3,3] as $values[201]) $m->Tick();
-check(count($out)===4 && str_contains($out[3][2],'Fertig'),'Fertig über Statusassoziation');
+check(count($out)===4 && str_contains($out[3][2],'fertig'),'Fertig über Statusassoziation');
 $m->rules=[['Source'=>1,'Op'=>'Aus','AutoPush'=>false]+$finish];
 $values[1]=false;
 $m->ApplyChanges();
@@ -589,7 +589,7 @@ for ($mask=1;$mask<=7;$mask++) {
 }
 [$clock,$speaker]=$m->requests;
 check($clock[0]==='http://clock.local:8080/api/v2/device/notifications' && in_array('Authorization: Basic '.base64_encode('dev:test-key'),$clock[1]) && isset($clock[2]['model']['frames'][0]['text']),'Lokale LaMetric-API');
-check($speaker[0]===$settings['VoiceURL'] && $speaker[2]['token']==='test-secret' && $speaker[2]['device']==='kitchen' && $speaker[2]['speech']===$clock[2]['model']['frames'][0]['text'],'Voice Monkey v3 mit identischem Meldungstext');
+check($speaker[0]===$settings['VoiceURL'] && $speaker[2]['token']==='test-secret' && $speaker[2]['device']==='kitchen' && str_contains($speaker[2]['speech'],'Ein') && str_contains($clock[2]['model']['frames'][0]['text'],'Ein'),'Voice Monkey v3 und LaMetric mit aktuellem Zustand');
 check(!str_contains(json_encode($m->tile).$m->history,'test-secret'),'Keine Zugangsdaten in Kachel oder Verlauf');
 $m->requests=$out=[];
 $result=$m->TestRule('[2,3,2]',json_encode($row));
@@ -604,7 +604,8 @@ $result=$m->TestRule('[]',json_encode($row));
 check(!$m->requests && str_contains($result,'HTTPS') && str_contains($result,'Schlüssel'),'Fehlender Schlüssel und unsichere Sprach-URL blockiert');
 
 $links=[];
-array_walk_recursive(array_slice($form['elements'],5),function($v,$k) use (&$links){if($k==='onClick' && str_starts_with($v,"echo 'https://")) $links[]=$v;});
+$sections=array_slice($form['elements'],5);
+array_walk_recursive($sections,function($v,$k) use (&$links){if($k==='onClick' && str_starts_with($v,"echo 'https://")) $links[]=$v;});
 check($links===["echo 'https://developer.lametric.com/';","echo 'https://app.voicemonkey.io/speakers';","echo 'https://voicemonkey.io/pricing';"],'Herstellerlinks ohne Zugangsdaten');
 
 class SpeakerTest extends OutputTest {
@@ -817,3 +818,56 @@ $values[202]=true;
 $current=$open(['Source'=>202,'Op'=>'Status 1','Limit'=>'1','GroupName'=>'Fenster','AutoPush'=>true,'ToVoiceMonkey'=>true,'VoiceTarget1'=>'office','SpeechText'=>'Büro {wert}']);
 check(str_contains($current['PreviewSpeech']['caption'],'Büro Offen') && $current['SpeakerChoices']['items'][1]['value'],'Generierter Formularaufruf mit Fenster, Vorschau und Lautsprecher');
 check((new ReflectionMethod(InfoCenter::class,'RuleForm'))->getNumberOfParameters()===10 && (new ReflectionMethod(InfoCenter::class,'RuleEditor'))->getNumberOfParameters()===1,'Symcon-Signaturen für alten und neuen Dialog');
+
+$m=new OutputTest();
+$m->settings=$settings;
+$m->targets=[['VisuID'=>2]];
+$out=[];
+$fixture[701]=['ObjectName'=>'Küche\Geschirrspüler\Programmstatus'];
+$samples[701]=$samples[201];
+$fixture[702]=['ObjectName'=>'Keller\Tumbler\Läuft'];
+$samples[702]=['VariableType'=>0];
+$fixture[703]=['ObjectName'=>'Keller\Waschmaschine\Energieverbrauch'];
+$samples[703]=['VariableType'=>2,'VariablePresentation'=>['SUFFIX'=>' kWh']];
+$fixture[704]=['ObjectName'=>'Garage\Wallbox\Ladeleistung'];
+$samples[704]=['VariableType'=>2,'VariablePresentation'=>['SUFFIX'=>' kW']];
+$m->Suggest('[]',0,'[700,701,702,703,704]');
+$found=array_column($m->fields['Rules'],null,'Source');
+check($found[700]['GroupName']==='Fertigmelder' && $found[700]['Op']==='<=' && $found[700]['Limit']==='5' && !$found[700]['Enabled'],'Waschmaschine als inaktiver Vorschlag');
+check($found[701]['Op']==='Status 3' && $found[702]['Op']==='Aus','Status und Laufvariable');
+check(!isset($found[703]) && $found[704]['Limit']==='0.005','Keine Energiesumme und Umrechnung kW');
+$values[700]=0;
+$m->rules=[['Enabled'=>true,'ToLaMetric'=>true,'ToVoiceMonkey'=>true]+$found[700]];
+$m->ApplyChanges();
+foreach ([100,2,400,1] as $values[700]) $m->Tick();
+$hist=json_decode($m->history,true);
+$end=time()-130;
+foreach ($hist as &$entry) {
+    $entry['started']=$end-6120;
+    $entry['belowSince']=$end;
+}
+unset($entry);
+$m->history=json_encode($hist);
+$m->ApplyChanges();
+$m->Tick();
+$m->Tick();
+check(count($out)===1 && str_contains($out[0][2],date('H:i',$end-6120).'–'.date('H:i',$end)) && str_contains($out[0][2],'1:42:00'),'Start, Ende und Laufzeit ohne Bestätigungszeit');
+check($m->requests[0][2]['model']['frames'][0]['text']==='Waschmaschine fertig' && $m->requests[1][2]['speech']==='Die Waschmaschine ist fertig. Das Programm hat eine Stunde und 42 Minuten gedauert.','Kurze Anzeige und gesprochene Dauer');
+check(str_contains($m->tile['groups'][0]['items'][0]['value'],'1:42:00'),'Laufzeit in der Kachel');
+$values[701]=0;
+$m->rules=[['Enabled'=>true]+$found[701]];
+$m->ApplyChanges();
+foreach ([0,3] as $values[701]) $m->Tick();
+check(count($out)===1,'Bereit ohne Lauf ergibt keine Fertigmeldung');
+foreach ([2,3] as $values[701]) $m->Tick();
+check(count($out)===2,'Programmstatus läuft und fertig');
+$fixture[202]=['ObjectName'=>'Obergeschoss\Büro\Fenster Ankleide\Status'];
+$values[202]=true;
+$row=['Source'=>202,'GroupName'=>'Fenster','Op'=>'Ein','ToVoiceMonkey'=>true,'ToLaMetric'=>true];
+$preview=fn($r)=>array_column(json_decode($m->RuleEditor(json_encode($r)),true),null,'name');
+$editor=$preview($row);
+check(str_contains($editor['PreviewPush']['caption'],'Fenster Ankleide geöffnet') && str_contains($editor['PreviewSpeech']['caption'],'Das Fenster in der Ankleide wurde geöffnet.'),'Fenster mit natürlicher Ansage');
+$editor=$preview(['DeviceLabel'=>'Mein Fenster','Body'=>'{gerät} {raum} {etage}','SpeechText'=>'Stimme {zustand}','DisplayText'=>'Uhr {wert}']+$row);
+check(str_contains($editor['PreviewPush']['caption'],'Mein Fenster Büro Obergeschoss') && str_contains($editor['PreviewSpeech']['caption'],'Stimme geöffnet') && str_contains($editor['PreviewDisplay']['caption'],'Uhr Offen'),'Drei frei editierte Vorlagen und eigener Gerätename');
+$editor=$preview(['DeviceLabel'=>'Wassersensor Keller','GroupName'=>'Wassersensoren']+$row);
+check(str_contains($editor['PreviewPush']['caption'],'Wassersensor Keller hat Wasser erkannt'),'Wassermeldung');
