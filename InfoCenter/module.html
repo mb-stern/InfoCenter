@@ -13,6 +13,9 @@ button:focus-visible{outline:2px solid var(--accent-color,currentColor);outline-
 article,.group,.actions,footer,.meta{display:flex;align-items:center;gap:.55em}
 .group,article,footer{border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent);padding:.65em 0}
 .group{width:100%;text-align:left;min-height:44px}
+.group-lines{display:grid;gap:.4em;text-align:left}
+.group-line{display:flex;align-items:baseline;gap:.55em}
+.group-line>span:first-child{flex:0 0 .9em;text-align:center}
 .group:after{content:"›";opacity:.65;font-size:1.3em}
 .group[aria-expanded=true]:after{transform:rotate(90deg)}
 .content{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -87,7 +90,14 @@ function render(){
         const ok=group.ok===true && !group.invalid && !group.items.length;
         const running=group.machines?.some(m=>m.phase!=='idle');
         const mark=group.invalid?'!':ok?'✓':group.items.length?'●':running?'▶':'–';
-        btn.append(node('span',mark,group.invalid?'issue':ok?'clear':''),node('span',group.summary||group.name,'content'));
+        const lines=group.lines?.length?group.lines:[group.summary||group.name];
+        const summary=node('span',undefined,'content group-lines');
+        for(const line of open?[group.name]:lines){
+            const entry=node('span',undefined,'group-line');
+            entry.append(node('span',mark,group.invalid?'issue':ok?'clear':''),node('span',line,'content'));
+            summary.append(entry);
+        }
+        btn.append(summary);
         btn.onclick=()=>{active=open?'':group.name;byId('confirm').hidden=true;render();};
         list.append(btn);
         if(!open)continue;

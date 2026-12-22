@@ -45,6 +45,8 @@ Die erste Meldung folgt nach einem vollständigen Intervall. Ist die Zusatzbedin
 3. In der gewünschten Regel **Per SMS senden** aktivieren und die Empfänger einzeln einschalten. Die Schalter zeigen den Namen und die letzten vier Ziffern. Eine neue oder geänderte Nummer muss ausdrücklich ausgewählt werden.
 4. Den vorgeschlagenen Kurztext anpassen und bei Bedarf eine Entwarnung hinterlegen. Die Vorschau zeigt den auf 160 Zeichen begrenzten Text. **SMS testen** sendet nach Bestätigung eine echte SMS mit dem Zusatz TEST an jeden eingeschalteten Empfänger.
 
+Falls Umlaute auf dem Telefon falsch erscheinen, aktiviere unter **Nachrichtenkanäle → SMS** die Option **Umlaute in SMS umschreiben** und übernimm die Einstellung. Aus „Tür geöffnet“ wird „Tuer geoeffnet“. Die Umschreibung greift nach dem Ersetzen der Platzhalter und vor der Begrenzung auf 160 Zeichen. Sie gilt für Vorschau, Test, Meldung und Entwarnung. Standardmässig bleibt der Text unverändert.
+
 Jede SMS kann Kosten verursachen. Bei Intervallmeldungen fällt der Versand pro Empfänger für jedes Intervall an. Ein erfolgreicher Aufruf von [SMS_Send](https://www.symcon.de/de/service/dokumentation/modulreferenz/benachrichtigungen/sms/sms-send/) bestätigt die Annahme durch das Modul. Die Zustellung am Telefon wird nicht geprüft.
 
 ## E-Mail über Symcon
@@ -82,6 +84,10 @@ Ein Tipp auf die Gruppe klappt die aktiven Melder direkt in der Liste auf und wi
 - Die Kachel ist gemeinsam. Wer sie bedienen darf, kann auch Gruppenalarme an die eingerichteten Ziel-Visus auslösen.
 
 ## Aufgaben in der Kachel-Visualisierung
+
+Oben steht der aktuelle Zustand der Gruppen. Mehrere Meldungen erscheinen jeweils in einer eigenen Zeile. Die Gruppe **Fertigmelder** mit Waschmaschine, Tumbler und weiteren Geräten steht immer am Ende der Gruppen. Beim Aufklappen ersetzt die Detailansicht die Kurzmeldungen dieser Gruppe.
+
+Darunter stehen offene Aufgaben zum Quittieren, zum Beispiel versendete Batteriewarnungen, Sensoralarme oder Fertigmeldungen. Beim Öffnen der zugehörigen Gruppe erscheint eine aktive Aufgabe direkt beim Gerät. Kontakte und Intervallmeldungen erzeugen keine Aufgaben.
 
 Füge die Instanz **InfoCenter** als eigene Kachel zur gewünschten Visualisierung hinzu. Die HTML-SDK-Kachel übernimmt Schrift, Abstände und Farben vom Symcon-Theme. Alle Visualisierungen derselben Instanz teilen sich die Liste und den Erledigt-Status.
 

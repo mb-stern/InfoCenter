@@ -39,6 +39,7 @@ class InfoCenter extends IPSModuleStrict
         $this->RegisterPropertyString('Targets', '[]');
         $this->RegisterPropertyString('MailTargets', '[]');
         $this->RegisterPropertyInteger('SMSInstance', 0);
+        $this->RegisterPropertyBoolean('SMSPlainGerman', false);
         $this->RegisterPropertyString('SMSRecipients', '[]');
         $this->RegisterPropertyString('Rules', '[]');
         $this->RegisterAttributeString('SourceNames', '{}');
@@ -242,6 +243,18 @@ class InfoCenter extends IPSModuleStrict
             $group['total'] = count($readings);
             $group['summary'] = $this->groupSummary($group, $readings, $ok);
             $group['ok'] = $ok;
+            $group['lines'] = explode("\n", $group['summary']);
+            if (!in_array($group['name'], ['Kontakte','Fertigmelder','Intervallmeldungen'], true)) {
+                foreach ($group['items'] as $item) {
+                    $group['lines'][] = $item['device'] . ' · ' . $item['value'];
+                }
+            }
+        }
+        unset($group);
+        if (isset($groups['Fertigmelder'])) {
+            $machines = $groups['Fertigmelder'];
+            unset($groups['Fertigmelder']);
+            $groups['Fertigmelder'] = $machines;
         }
         return array_values($groups);
     }
@@ -252,9 +265,12 @@ class InfoCenter extends IPSModuleStrict
         $name = $group['name'];
         $count = count($group['items']);
         $total = $group['total'];
-        if ($name === 'Intervallmeldungen' && !$group['invalid']) {
+        if ($name === 'Intervallmeldungen' && $count) {
             $items = array_map(static fn($item) => $item['device'] . ' · ' . $item['value'], $group['items']);
-            return $name . ' · ' . implode(' / ', $items);
+            if ($group['invalid']) {
+                $items[] = $group['invalid'] . ' nicht verfügbar';
+            }
+            return $name . (count($items) === 1 ? ' · ' : "\n") . implode("\n", $items);
         }
         if ($name === 'Kontakte' && $count) {
             $labels = [];
@@ -262,8 +278,8 @@ class InfoCenter extends IPSModuleStrict
                 $state = preg_match('/^(offen|geöffnet|open|opened)$/iu', trim($item['value'])) ? 'offen' : $item['value'];
                 $labels[] = $item['device'] . ' · ' . $state;
             }
-            return implode(' / ', $labels)
-                . ($group['invalid'] ? ' · ' . $group['invalid'] . ' nicht verfügbar' : '');
+            return implode("\n", $labels)
+                . ($group['invalid'] ? "\n" . $group['invalid'] . ' nicht verfügbar' : '');
         }
         if ($name === 'Fertigmelder') {
             $lines = [];
@@ -275,7 +291,7 @@ class InfoCenter extends IPSModuleStrict
             if ($group['invalid']) {
                 $lines[] = 'Fertigmelder · ' . $group['invalid'] . ' nicht verfügbar';
             }
-            return $lines ? implode(' / ', $lines) : 'Keine Geräte in Betrieb';
+            return $lines ? implode("\n", $lines) : 'Keine Geräte in Betrieb';
         }
         if ($group['invalid']) {
             return $name . ' · ' . $count . ' aktiv · ' . $group['invalid'] . ' nicht verfügbar';
@@ -3281,6 +3297,13 @@ class InfoCenter extends IPSModuleStrict
             $tokens['{nachricht}'] = $text;
             $sms = !empty($r['Problem']) ? $title . ' ' . $text : strtr($clear ? $body : $r['SMSText'], $tokens);
             $sms = trim($sms);
+            if ($this->ReadPropertyBoolean('SMSPlainGerman')) {
+                $sms = strtr($sms, [
+                    'ä'=>'ae','ö'=>'oe','ü'=>'ue','Ä'=>'Ae','Ö'=>'Oe','Ü'=>'Ue','ß'=>'ss','ẞ'=>'SS',
+                    "a\u{0308}"=>'ae',"o\u{0308}"=>'oe',"u\u{0308}"=>'ue',
+                    "A\u{0308}"=>'Ae',"O\u{0308}"=>'Oe',"U\u{0308}"=>'Ue'
+                ]);
+            }
             if ($sms !== '' && !empty($r['Test'])) {
                 $sms = 'TEST ' . $sms;
             }

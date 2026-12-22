@@ -30,6 +30,8 @@ class IPSModuleStrict {
             if ($k==='Volt'.$cell.$suffix) return $limits[$i];
         throw new Exception($k);
     }
+    public bool $smsPlain=false;
+    function ReadPropertyBoolean($k) {return $k==='SMSPlainGerman' && $this->smsPlain;}
     function ReadPropertyInteger($k) {return $this->limits[$k] ?? 0;}
     function ReadAttributeString($k) {if ($k==='SourceNames') return $this->names; if ($k==='Tasks') return $this->tasks; return $k==='Ignored' ? $this->ignored : $this->history;}
     function WriteAttributeString($k,$v) {if ($k==='SourceNames') $this->names=$v; elseif ($k==='Tasks') $this->tasks=$v; elseif ($k==='Ignored') $this->ignored=$v; else $this->history=$v;}
@@ -776,6 +778,7 @@ check(count($m->tile['tasks'])===3,'Drei aktive Batterien');
 $values[701]=80;
 $m->Tick();
 check(count($m->tile['tasks'])===2 && $m->tile['groups'][0]['summary']==='Batterien · 2 von 3 aktiv','Entwarnte Batterie verschwindet aus der Aufgabenliste');
+check(count($m->tile['groups'][0]['lines'])===3,'Batteriezähler und zwei getrennte Batteriezeilen');
 
 $m=new OutputTest();
 $m->settings=$settings;
@@ -1148,6 +1151,7 @@ $m->Tick();
 $group=$m->tile['groups'][0];
 $done=$group['items'][0];
 check(str_contains($group['summary'],'Waschmaschine fertig um '.date('H:i',$end).' Uhr') && str_contains($group['summary'],'Tumbler läuft') && count($out)===1,'Fertige und laufende Geräte gleichzeitig');
+check(count($group['lines'])===2 && str_contains($group['lines'][0],'Waschmaschine') && str_contains($group['lines'][1],'Tumbler'),'Geräte in getrennten Zeilen');
 check($done['start']===date('H:i',$start) && $done['end']===date('H:i',$end) && $done['duration']==='0:40:00','Aufgeklappte Zeitangaben ohne Wartezeit');
 $m->RequestAction('CompleteTasks', json_encode([$done['taskId']]));
 check(!$m->tile['tasks'] && count($m->tile['groups'][0]['items'])===1,'Quittierung erhält die Endzeit');
@@ -1575,3 +1579,38 @@ $d=$open(['Source'=>1,'AutoPush'=>false]);
 foreach (['Push','Display','Speech','Mail','SMS'] as $key) {
     check(!$d['Channel'.$key]['visible'],'Nicht eingerichtetes Panel ausblenden '.$key);
 }
+
+$m=new InfoCenter();
+$values[1]=$values[202]=true;
+$samples[202]=['VariableType'=>0,'VariableUpdated'=>time()];
+$fixture[1]=['ObjectName'=>'Erdgeschoss\\Fenster Bad\\Status'];
+$values[700]=0;
+$m->rules=[
+    ['Enabled'=>true,'Source'=>700,'Op'=>'<=','Limit'=>'5','GroupName'=>'Fertigmelder','AutoPush'=>false],
+    ['Enabled'=>true,'Source'=>202,'Op'=>'Ein','GroupName'=>'Kontakte','AutoPush'=>false],
+    ['Enabled'=>true,'Source'=>1,'Op'=>'Ein','GroupName'=>'Kontakte','AutoPush'=>false],
+    ['Enabled'=>true,'Source'=>950,'Op'=>'Intervall','GroupName'=>'Intervallmeldungen','AutoPush'=>false],
+    ['Enabled'=>true,'Source'=>4,'Op'=>'Intervall','GroupName'=>'Intervallmeldungen','AutoPush'=>false]
+];
+$values[4]=500;
+$m->ApplyChanges();
+$m->Tick();
+check(array_column($m->tile['groups'],'name')===['Kontakte','Intervallmeldungen','Fertigmelder'],'Fertigmelder immer als letzte Gruppe');
+check(count($m->tile['groups'][0]['lines'])===2 && !str_contains($m->tile['groups'][0]['summary'],' / '),'Jeder offene Kontakt hat eine Zeile');
+check(count($m->tile['groups'][1]['lines'])===3,'Intervallmessungen getrennt untereinander');
+
+$smsOut=[];
+$smsResult='accepted';
+$m=new OutputTest();
+$m->limits['SMSInstance']=93;
+$m->settings['SMSRecipients']=json_encode($recipients);
+$testSMS=['SMSText'=>'{name} geöffnet · ÄÖÜ äöü ß','SMSClear'=>'Tür zu','Source'=>1]+$one;
+$m->TestChannel('SMS',json_encode($testSMS));
+check($smsOut[0][2]==='TEST Tür geöffnet · ÄÖÜ äöü ß','SMS_Send erhält standardmässig alle deutschen Umlaute unverändert');
+$m->smsPlain=true;
+$m->TestChannel('SMS',json_encode($testSMS));
+check($smsOut[1][2]==='TEST Tuer geoeffnet · AeOeUe aeoeue ss','Umschreibung für SMS inklusive Platzhalter');
+$d=array_column(editorFields(json_decode($m->RuleEditor(json_encode($testSMS)),true)),null,'name');
+check(str_contains($d['PreviewSMS']['caption'],'Tuer geoeffnet') && str_contains($d['ClearPreviewSMS']['caption'],'Tuer zu'),'SMS-Vorschau und Entwarnung stimmen überein');
+$m->TestChannel('SMS',json_encode(['SMSText'=>str_repeat('ü',160)]+$testSMS));
+check(strlen($smsOut[2][2])===160,'SMS-Länge nach der Umschreibung begrenzen');
