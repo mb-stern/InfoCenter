@@ -59,7 +59,8 @@ Aktiviere **Per E-Mail senden** in den gewünschten Regeln. Direkt darunter hat 
 
 Wähle eine Variable und die passende Gruppe. Die Felder darunter passen sich an die Auswahl an. Über **+ Eigene Gruppe** kannst du weitere Gruppen anlegen. Die Ausgabe bleibt für alle Gruppen gleich aufgebaut.
 
-- **Kontakte** zeigt den Auslösezustand von Fenstern und Türen.
+- **Tür-/Fensterkontakte** zeigt den Auslösezustand von Fenstern und Türen. Bestehende Regeln der Gruppe „Kontakte“ bleiben erhalten.
+- **Warnmeldungen** bündelt frei wählbare Warnzustände. Bisherige Gruppen namens „Warnmeldung“ oder „Warnmeldungen“ werden automatisch zugeordnet. Auslöser und Nachrichtenkanäle bleiben unverändert.
 - **Sensoren** bietet Messwert oder Status, Wasser und Feuchtigkeit an.
 - **Batterien** zeigt je nach Variable den Gerätestatus oder die Auswertung für Prozent, Volt und Batteriestufen.
 - **Fertigmelder** bietet bei einer Leistungsgrenze zusätzlich die Wartezeit an.
@@ -67,15 +68,15 @@ Wähle eine Variable und die passende Gruppe. Die Felder darunter passen sich an
 
 | Variable | Melden bei | Gruppe | Automatisch Push senden |
 |---|---|---|---|
-| Fenster Bad | Offen | Kontakte | Aus |
-| Fenster Küche | Offen | Kontakte | Aus |
+| Fenster Bad | Offen | Tür-/Fensterkontakte | Aus |
+| Fenster Küche | Offen | Tür-/Fensterkontakte | Aus |
 | Wassersensor Keller | Wasser erkannt | Sensoren | Ein, Meldungsart Alarm |
 
 Die Analyse zeigt Gruppe und Versandart je Vorschlag an. Auch beim Wechsel der Variable im Regeldialog werden passende Voreinstellungen gesetzt. Prüfe sie vor dem Aktivieren. Fenster und Türen werden zunächst nur angezeigt. Bei eindeutiger Batteriewarnung ist ein Warn-Push voreingestellt. Wasser und erkannte Feuchtigkeit lösen jeweils einen Alarm mit Alarmton aus. Melden beide Signale, können zwei Pushs eintreffen. Der Sammelstatus bleibt auf „Nur Liste“. Einstellungen lassen sich je Melder ändern. Bestehende Regeln werden nicht automatisch umgestellt.
 
 Unter **Melder finden und gruppieren → Variablen analysieren** erscheinen für eindeutige Fenster-, Tür- und Wassertreffer Schaltflächen mit Anzahl. Die Sammelübernahme bereitet alle geladenen eindeutigen Melder dieser Gruppe als aktive Regeln vor. Sie berücksichtigt bereits konfigurierte und ignorierte Variablen, aber nicht den Textfilter. Erst beim Speichern starten die Regeln. Bei Wasser oder Feuchtigkeit kann dann sofort ein Alarm ausgelöst werden. Einzelübernahmen bleiben deaktiviert.
 
-Die Liste zeigt für jede Gruppe eine Zusammenfassung. Sind alle überwachten Kontakte als geschlossen gemeldet, erscheint eine einzige Zeile „Alle Kontakte geschlossen“. Bei offenen Kontakten erscheinen die betroffenen Fenster und Türen mit Namen. Unbekannte Zustände oder fehlende Werte ergeben keine pauschale Entwarnung. Ein Tipp auf die Zeile öffnet die Gruppe. Grundlage sind die letzten Symcon-Werte der aktiven Regeln. Die Kachel zeigt gelöschte Variablen mit der zuletzt gespeicherten Bezeichnung und ID, fehlende Erstwerte, Instanzfehler und gemeldete Nichterreichbarkeit. Ohne Gruppe erscheinen diese Hinweise unter **Kommunikation**. Bei HomeMatic wird auch UNREACH auf Kanal 0 derselben Geräteadresse und Verbindung geprüft. Ohne Statussignal ist eine Funkstörung nicht zuverlässig erkennbar. Ein unveränderter Zustand allein gilt nicht als Fehler.
+Die Liste zeigt für jede Gruppe eine Zusammenfassung. Sind alle überwachten Kontakte als geschlossen gemeldet, erscheint eine einzige Zeile „Alle Tür-/Fensterkontakte geschlossen“. Bei offenen Kontakten erscheinen die betroffenen Fenster und Türen mit Namen. Unbekannte Zustände oder fehlende Werte ergeben keine pauschale Entwarnung. Ein Tipp auf die Zeile öffnet die Gruppe. Grundlage sind die letzten Symcon-Werte der aktiven Regeln. Die Kachel zeigt gelöschte Variablen mit der zuletzt gespeicherten Bezeichnung und ID, fehlende Erstwerte, Instanzfehler und gemeldete Nichterreichbarkeit. Ohne Gruppe erscheinen diese Hinweise unter **Kommunikation**. Bei HomeMatic wird auch UNREACH auf Kanal 0 derselben Geräteadresse und Verbindung geprüft. Ohne Statussignal ist eine Funkstörung nicht zuverlässig erkennbar. Ein unveränderter Zustand allein gilt nicht als Fehler.
 
 Ein Tipp auf die Gruppe blendet zusätzliche Details ein oder aus. Alle aktuellen Meldungen stehen direkt unter der jeweiligen Rubrik.
 
@@ -88,7 +89,7 @@ Ein Tipp auf die Gruppe blendet zusätzliche Details ein oder aus. Alle aktuelle
 Füge die Instanz **InfoCenter** als eigene Kachel zur gewünschten Visualisierung hinzu. Sie übernimmt Schrift und Farben des Symcon-Themes.
 
 - Jede aktive Meldung erscheint genau einmal unter ihrer Rubrik. Bei normalem Zustand verschwindet sie automatisch. Ein grüner Haken zeigt an, dass alles in Ordnung ist. Störungen und fehlende Messwerte bleiben sichtbar.
-- Aktive Regeln ohne eigene Gruppe erscheinen unter **Meldungen**. Bei **Kontakte** siehst du nur offene Fenster und Türen. **Batterien** zeigt die betroffenen Geräte mit dem aktuellen Wert.
+- Aktive Regeln ohne eigene Gruppe erscheinen unter **Meldungen**. Bei **Tür-/Fensterkontakte** siehst du nur offene Fenster und Türen. **Batterien** zeigt die betroffenen Geräte mit dem aktuellen Wert.
 - Am Ende der Kachel hat jeder aktive Fertigmelder eine eigene aufklappbare Zeile ohne gemeinsame Überschrift. Die Reihenfolge bleibt beim Starten und Beenden eines Geräts gleich.
 - Tippe auf eine Rubrik für zusätzliche Informationen und den manuellen Gruppenalarm. Der Haken ist eine Statusanzeige. Eine Quittierung ist nicht erforderlich.
 - Beim Update entfällt die bisherige Aufgabenansicht. Bereits versendete Nachrichten bleiben auf dem jeweiligen Endgerät erhalten.
@@ -135,7 +136,7 @@ Tippe auf einen Fertigmelder, um Startzeit, Endzeit und Laufzeit einzublenden. M
 
 ## Melder finden
 
-Zunächst erscheinen höchstens 20 Vorschläge aus den Gruppen Kontakte, Sensoren, Batterien und Fertigmelder. **Bis zu 20 weitere anzeigen** behält die Häkchen beim Nachladen bei. Der Textfilter durchsucht nur die geladenen Treffer. Die **Erweiterte Suche** ergänzt Schalter, Relais, Einstellungen sowie unsichere Treffer.
+Zunächst erscheinen höchstens 20 Vorschläge aus den Gruppen Tür-/Fensterkontakte, Sensoren, Batterien und Fertigmelder. **Bis zu 20 weitere anzeigen** behält die Häkchen beim Nachladen bei. Der Textfilter durchsucht nur die geladenen Treffer. Die **Erweiterte Suche** ergänzt Schalter, Relais, Einstellungen sowie unsichere Treffer.
 
 Die Suche berücksichtigt den Objektpfad und die Zustände einer Variablen. Ein Programm mit „Läuft“ und „Fertig“ kann sie auch ohne bekannten Gerätenamen erkennen. Bei derselben Geräteinstanz hat der Programmstatus Vorrang vor der Leistung. Unter **Eigene Suchbegriffe** kannst du abweichende Bezeichnungen ergänzen, etwa „Dachluke“ oder „WM“. Trenne mehrere Begriffe durch Kommas und speichere sie vor der nächsten Analyse.
 

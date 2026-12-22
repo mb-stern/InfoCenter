@@ -118,7 +118,7 @@ class InfoCenter extends IPSModuleStrict
         $names = json_decode($this->ReadAttributeString('SourceNames'), true) ?: [];
         $map = json_decode($this->GetBuffer('Reachability'), true) ?: [];
         foreach ($this->rules() as $index => $rule) {
-            $name = in_array($rule['GroupName'], self::CONTACT_GROUPS, true) ? 'Kontakte' : $rule['GroupName'];
+            $name = in_array($rule['GroupName'], self::CONTACT_GROUPS, true) ? 'Tür-/Fensterkontakte' : $rule['GroupName'];
             if (isset($seen[$index])) {
                 continue;
             }
@@ -165,7 +165,7 @@ class InfoCenter extends IPSModuleStrict
                 if (str_starts_with($rule['BatteryMode'], 'Matter')) {
                     $display = ($value / 2) . ' %';
                 }
-                if ($name === 'Kontakte' && !$labels && is_bool($value)) {
+                if ($name === 'Tür-/Fensterkontakte' && !$labels && is_bool($value)) {
                     $display = $value ? 'Offen' : 'Geschlossen';
                 }
                 $states[$name][$id] = match (true) {
@@ -202,7 +202,7 @@ class InfoCenter extends IPSModuleStrict
                     $device = $tokens['{gerät}'];
                     $reading = $tokens['{messwert}'];
                 }
-                if ($name === 'Kontakte') {
+                if ($name === 'Tür-/Fensterkontakte') {
                     $reading = $display;
                 }
                 if ($rule['Finish']) {
@@ -255,7 +255,7 @@ class InfoCenter extends IPSModuleStrict
             }
             return $name . (count($items) === 1 ? ' · ' : "\n") . implode("\n", $items);
         }
-        if ($name === 'Kontakte' && $count) {
+        if ($name === 'Tür-/Fensterkontakte' && $count) {
             $labels = [];
             foreach ($group['items'] as $item) {
                 $state = preg_match('/^(offen|geöffnet|open|opened)$/iu', trim($item['value'])) ? 'offen' : $item['value'];
@@ -284,13 +284,13 @@ class InfoCenter extends IPSModuleStrict
             $ok = true;
             return 'Alle Batterien in Ordnung';
         }
-        if (!$count && $total > 0 && preg_match('/^Warnmeldung(en)?$/iu', $name)) {
+        if (!$count && $total > 0 && $name === 'Warnmeldungen') {
             $ok = true;
             return 'Keine aktiven Warnmeldungen';
         }
-        if ($name === 'Kontakte' && !$count && !array_diff($states, ['closed'])) {
+        if ($name === 'Tür-/Fensterkontakte' && !$count && !array_diff($states, ['closed'])) {
             $ok = true;
-            return 'Alle Kontakte geschlossen';
+            return 'Alle Tür-/Fensterkontakte geschlossen';
         }
         if ($name === 'Sensoren' && !$count && !array_diff($states, ['ok','inactive'])) {
             $ok = true;
@@ -385,6 +385,12 @@ class InfoCenter extends IPSModuleStrict
         ];
         $changed = false;
         foreach ($rows as &$row) {
+            $group = $this->groupName($row);
+            if (in_array($group, ['Tür-/Fensterkontakte', 'Warnmeldungen'], true) && $row['GroupName'] !== $group) {
+                $row['GroupName'] = $group;
+                $row['CustomGroup'] = '';
+                $changed = true;
+            }
             if (in_array($row['Body'] ?? '', self::OLD_BATTERY_TEXTS, true)) {
                 $row['Body'] = '{meldung}';
                 $changed = true;
@@ -1208,7 +1214,8 @@ class InfoCenter extends IPSModuleStrict
         $levels = $battery && $mode === 'Batteriestufen';
         $finished = $group === 'Fertigmelder';
         $caption = match ($group) {
-            'Kontakte' => 'Kontakt melden bei',
+            'Tür-/Fensterkontakte' => 'Kontakt melden bei',
+            'Warnmeldungen' => 'Warnen bei',
             'Sensoren' => 'Sensor melden bei',
             'Batterien' => 'Batteriewarnung bei',
             'Fertigmelder' => 'Fertig bei',
@@ -1732,7 +1739,7 @@ class InfoCenter extends IPSModuleStrict
         $kind = $item['Kind'];
         $group = match ($kind) {
             'Batterie' => 'Batterien',
-            'Kontakt' => 'Kontakte',
+            'Kontakt' => 'Tür-/Fensterkontakte',
             default => 'Sensoren'
         };
         $rule['GroupName'] ??= $group;
@@ -1759,8 +1766,8 @@ class InfoCenter extends IPSModuleStrict
         return [$rule, $item];
     }
 
-    private const CONTACT_GROUPS = ['Kontakte', 'Fenster', 'Türen'];
-    private const GROUP_IMPORT = [-2=>'Kontakte', -4=>'Sensoren'];
+    private const CONTACT_GROUPS = ['Tür-/Fensterkontakte', 'Fenster', 'Türen'];
+    private const GROUP_IMPORT = [-2=>'Tür-/Fensterkontakte', -4=>'Sensoren'];
 
     // Negative sensor IDs are ignored, -1 clears exclusions, -2 to -4 import groups.
     public function Suggest(string $Rows, int $Selection, string $Picked = '[]', bool $Ignore = false): void
@@ -1790,7 +1797,7 @@ class InfoCenter extends IPSModuleStrict
         if ($item['Kind'] === 'Wasser') {
             return $rule['AutoPush'] && $rule['GroupName'] === 'Sensoren';
         }
-        if ($item['Kind'] !== 'Kontakt' || $rule['GroupName'] !== 'Kontakte'
+        if ($item['Kind'] !== 'Kontakt' || $rule['GroupName'] !== 'Tür-/Fensterkontakte'
             || (($v['VariableCustomAction'] ?? 0) ?: ($v['VariableAction'] ?? 0)) > 1) {
             return false;
         }
@@ -1983,7 +1990,11 @@ class InfoCenter extends IPSModuleStrict
 
     private function groupName(array $row): string
     {
-        return trim((string) (($row['GroupName'] ?? '') === 'Eigene Gruppe' ? ($row['CustomGroup'] ?? '') : ($row['GroupName'] ?? '')));
+        $name = trim((string) (($row['GroupName'] ?? '') === 'Eigene Gruppe' ? ($row['CustomGroup'] ?? '') : ($row['GroupName'] ?? '')));
+        if (preg_match('/^Warnmeldung(en)?$/iu', $name)) {
+            return 'Warnmeldungen';
+        }
+        return $name === 'Kontakte' ? 'Tür-/Fensterkontakte' : $name;
     }
 
     private const PUSH_FIELDS = ['Priority', 'Sound', 'Title', 'Body', 'Clear'];

@@ -368,10 +368,10 @@ check(!$out && $m->tile['groups'][0]['items'][0]['value']==='Offen','Nur offene 
 $values[5]=true;
 $m->Tick();
 check(count($out)===2 && !isset($m->tile['tasks']) && count($m->tile['groups'][1]['items'])===1,'Alarm und Anzeige ohne Mehrfacheintrag');
-$m->RequestAction('GroupAlarm','Kontakte');
-check(count($out)===4 && $out[2][1]==='Alarm – Kontakte' && str_contains($out[2][2],'Offen'),'Sammelalarm an eindeutige Visus');
+$m->RequestAction('GroupAlarm','Tür-/Fensterkontakte');
+check(count($out)===4 && $out[2][1]==='Alarm – Tür-/Fensterkontakte' && str_contains($out[2][2],'Offen'),'Sammelalarm an eindeutige Visus');
 $values[202]=false;
-$m->RequestAction('GroupAlarm','Kontakte');
+$m->RequestAction('GroupAlarm','Tür-/Fensterkontakte');
 $m->RequestAction('GroupAlarm','Unbekannt');
 check(count($out)===4 && !$m->tile['groups'][0]['items'],'Keine Meldung für inaktive oder unbekannte Gruppe');
 $m->targets=[];
@@ -379,7 +379,7 @@ $m->rules=[$m->rules[0]];
 $m->ApplyChanges();
 check($m->status===102 && isset($m->watch[202]),'Reine Gruppenanzeige ohne Pushziel');
 $dialog=editor(202,'Ein');
-check(in_array('Kontakte',array_column($dialog['GroupName']['options'],'value')),'Gruppenauswahl');
+check(in_array('Tür-/Fensterkontakte',array_column($dialog['GroupName']['options'],'value')),'Gruppenauswahl');
 
 $m->PushChanged(false);
 check($m->fields['SoundVisible']===false && $m->fields['BodyVisible']===false,'Nur Anzeige blendet Pushfelder aus');
@@ -393,7 +393,7 @@ foreach ([302=>'WATERLEVEL_DETECTED',303=>'MOISTURE_DETECTED',304=>'ALARMSTATE']
 $m=new InfoCenter();
 $m->Suggest('[]',0);
 $list=array_column($m->fields['Suggestions'],null,'ID');
-check($list[301]['GroupLabel']==='Kontakte' && $list[301]['Delivery']==='Nur Liste' && $list[301]['Condition']==='Geöffnet','Offene Fenster nur anzeigen');
+check($list[301]['GroupLabel']==='Tür-/Fensterkontakte' && $list[301]['Delivery']==='Nur Liste' && $list[301]['Condition']==='Geöffnet','Offene Fenster nur anzeigen');
 check($list[302]['Delivery']==='Push · Alarm' && $list[302]['GroupLabel']==='Sensoren','Wasseraustritt mit Alarm');
 check($list[303]['Delivery']==='Push · Alarm' && $list[304]['Delivery']==='Nur Liste','Feuchtigkeit mit Alarm, Sammelstatus ohne Push');
 check($list[102]['Delivery']==='Push · Warnung' && $list[107]['GroupLabel']==='Batterien','Batterien mit Warnung');
@@ -409,7 +409,7 @@ $m->Search('[]',-2,'[]',false,false,json_encode([301=>false,305=>false,306=>fals
 $draft=$m->fields['Rules'];
 check(array_column($draft,'Source')===[301,306,305] && $draft[0]['Enabled'] && !$draft[1]['AutoPush'],'Nur sichere Kontakte gesammelt übernehmen');
 
-check(count($draft)===3 && $draft[1]['GroupName']==='Kontakte','Tür und Fenster gemeinsam gruppieren');
+check(count($draft)===3 && $draft[1]['GroupName']==='Tür-/Fensterkontakte','Tür und Fenster gemeinsam gruppieren');
 $m->Suggest(json_encode($draft),-4);
 $draft=$m->fields['Rules'];
 check(count($draft)===5 && $draft[3]['Source']===302 && $draft[4]['Source']===303 && $draft[4]['AutoPush'],'Wasser und Feuchtigkeit als Alarm übernehmen');
@@ -433,7 +433,7 @@ foreach ([301,305,306,302] as $id) $values[$id]=0;
 $values[302]=false;
 $m->ApplyChanges();
 $summary=array_column($m->tile['groups'],'summary','name');
-check($summary['Kontakte']==='Alle Kontakte geschlossen' && count($summary)===2,'Geschlossene Kontakte zusammengefasst');
+check($summary['Tür-/Fensterkontakte']==='Alle Tür-/Fensterkontakte geschlossen' && count($summary)===2,'Geschlossene Kontakte zusammengefasst');
 check($summary['Sensoren']==='Alle Sensoren in Ordnung','Wasserstatus ohne Alarm');
 $values[305]=1;
 $m->Tick();
@@ -458,7 +458,7 @@ $m->Tick();
 check(str_contains($m->tile['groups'][0]['issues'][0],'nicht erreichbar'),'Kommunikation gestört');
 $values[5]=false;
 $m->Tick();
-check($m->tile['groups'][0]['summary']==='Alle Kontakte geschlossen','Erreichbarkeit wiederhergestellt');
+check($m->tile['groups'][0]['summary']==='Alle Tür-/Fensterkontakte geschlossen','Erreichbarkeit wiederhergestellt');
 unset($samples[305]);
 $m->Tick();
 check(str_contains($m->tile['groups'][0]['issues'][0],'Küche Fenster (#305)') && str_contains($m->tile['groups'][0]['issues'][0],'gelöscht'),'Gelöschte Variable mit Name und ID');
@@ -743,7 +743,7 @@ $m->Tick();
 check(count($out)===1 && !isset($m->tile['tasks']) && str_contains($m->tile['groups'][0]['summary'],'Fenster Ankleide') && str_contains($m->tile['groups'][0]['summary'],'offen'),'Fenster oben mit Namen und Push ohne Quittierung');
 $values[202]=false;
 $m->Tick();
-check(count($out)===2 && !isset($m->tile['tasks']) && $m->tile['groups'][0]['summary']==='Alle Kontakte geschlossen','Fenster schliesst ohne Gruppenzeile');
+check(count($out)===2 && !isset($m->tile['tasks']) && $m->tile['groups'][0]['summary']==='Alle Tür-/Fensterkontakte geschlossen','Fenster schliesst ohne Gruppenzeile');
 $m=new InfoCenter();
 $m->rules=[];
 foreach ([701,702,703] as $id) {
@@ -921,7 +921,7 @@ check($table['values'][0]['Body']==='Kontakt {gerät} · {wert}','Originalvorlag
 check(!$cols['AutoPush']['visible'] && !$cols['ChannelPreview']['save'] && array_column($table['values'],'ChannelPreview')===['Push','LaMetric','Voice Monkey'],'Nachrichtenkanäle je Melder statt einzelner Push-Spalte');
 $channelTest=new OutputTest();
 $channelTest->rules=[
-    ['Source'=>202,'AutoPush'=>false,'GroupName'=>'Kontakte'],
+    ['Source'=>202,'AutoPush'=>false,'GroupName'=>'Tür-/Fensterkontakte'],
     ['Source'=>202,'AutoPush'=>false,'ToMail'=>true],
     ['Source'=>202,'AutoPush'=>true,'ToMail'=>true,'ToLaMetric'=>true,'ToVoiceMonkey'=>true],
     ['Source'=>202,'AutoPush'=>false]
@@ -1030,7 +1030,7 @@ $panelMap=array_column($panel,null,'name');
 $runEditor($panel[1]['onClick'],['Rules'=>[],'ExtendedSearch'=>false]);
 $smartList=array_column($smart->fields['Suggestions'],null,'ID');
 check(isset($smartList[1001],$smartList[1004],$smartList[1005]) && !isset($smartList[1002]) && !isset($smartList[1003]),'Eigene Namen, Programmstatus vor Leistung und keine Funkstärke');
-check($smartList[301]['GroupLabel']==='Kontakte' && $smartList[306]['GroupLabel']==='Kontakte' && isset($smartList[202]),'Fenster, Türen und Zustände ohne festen Gerätenamen erkennen');
+check($smartList[301]['GroupLabel']==='Tür-/Fensterkontakte' && $smartList[306]['GroupLabel']==='Tür-/Fensterkontakte' && isset($smartList[202]),'Fenster, Türen und Zustände ohne festen Gerätenamen erkennen');
 check(isset($smartList[302],$smartList[303]) && !isset($smartList[304]) && !isset($smartList[104]),'Standardansicht enthält nur eindeutige Melder');
 $runEditor($panelMap['ExtendedSearch']['onChange'],['Rules'=>[],'ExtendedSearch'=>true]);
 check(in_array(304,array_column($smart->fields['Suggestions'],'ID')),'Erweiterte Suche zeigt auch Sammelstatus');
@@ -1053,7 +1053,7 @@ $editorModule=new OutputTest();
 $editorModule->settings=$settings;
 $baseRow=['Source'=>700,'Op'=>'<=','Limit'=>'5','GroupName'=>'Fertigmelder','Body'=>'Push {wert}','DisplayText'=>'Uhr {wert}','SpeechText'=>'Stimme {wert}','ToLaMetric'=>true,'ToVoiceMonkey'=>true];
 $d=$open($baseRow);
-check(array_column($d['GroupName']['options'],'value')===['','Kontakte','Sensoren','Batterien','Fertigmelder','Intervallmeldungen','Eigene Gruppe'],'Fünf Hauptgruppen und eigene Gruppe');
+check(array_column($d['GroupName']['options'],'value')===['','Tür-/Fensterkontakte','Warnmeldungen','Sensoren','Batterien','Fertigmelder','Intervallmeldungen','Eigene Gruppe'],'Fünf Hauptgruppen und eigene Gruppe');
 check(array_search('GroupName',array_keys($d))<array_search('Op',array_keys($d)) && $d['FinishMinutes']['visible'] && !$d['BatteryMode']['visible'] && !$d['SensorKind']['visible'],'Gruppenauswahl vor den passenden Feldern');
 $runEditor($d['GroupName']['onChange'],['GroupName'=>'Sensoren']+$baseRow);
 check($editorModule->fields['SensorKindVisible'] && !$editorModule->fields['FinishMinutesVisible'] && !$editorModule->fields['BatteryModeVisible'],'Wechsel zu Sensoren zeigt Sensortyp');
@@ -1064,13 +1064,13 @@ $runEditor($d['BatteryMode']['onChange'],['GroupName'=>'Batterien','Source'=>911
 check($editorModule->fields['StageEmptyVisible'] && $editorModule->fields['LimitVisible'] && !$editorModule->fields['CellTypeVisible'],'Batteriestufen ohne Spannungseinstellungen');
 $runEditor($d['Source']['onChange'],['Source'=>913]+$baseRow);
 check(!$editorModule->fields['BatteryModeVisible'] && $editorModule->fields['OpVisible'] && !$editorModule->fields['StageEmptyVisible'],'LOW_BAT ohne unnötige Schwellenwerte');
-$runEditor($d['GroupName']['onChange'],['GroupName'=>'Kontakte','Source'=>202,'Op'=>'Ein']+$baseRow);
+$runEditor($d['GroupName']['onChange'],['GroupName'=>'Tür-/Fensterkontakte','Source'=>202,'Op'=>'Ein']+$baseRow);
 check(!$editorModule->fields['SensorKindVisible'] && !$editorModule->fields['FinishMinutesVisible'] && !$editorModule->fields['LimitVisible'] && $editorModule->fields['OpVisible'],'Kontakt mit Zustand ohne Messgrenzen');
 $runEditor($d['Source']['onChange'],['Source'=>303]+$baseRow);
 check($editorModule->fields['SensorKindVisible'] && $editorModule->fields['Priority']==='Alarm','Feuchtigkeit als Sensor mit Alarm');
 check(!$editorModule->requests && !$editorModule->tile,'Konfigurationswechsel versendet keine Nachrichten');
 $values[306]=1;
-$door=$open(['Source'=>306,'Op'=>'Status 1','GroupName'=>'Kontakte','Title'=>'Kontakt']);
+$door=$open(['Source'=>306,'Op'=>'Status 1','GroupName'=>'Tür-/Fensterkontakte','Title'=>'Kontakt']);
 check(str_contains($door['PreviewPush']['caption'],'Tür geöffnet'),'Türen behalten beim Zusammenfassen die passende Benennung');
 
 $m=new InfoCenter();
@@ -1082,6 +1082,21 @@ $m->rules=[['Source'=>600,'Enabled'=>true,'GroupName'=>'Batterien','BatteryMode'
 $m->ApplyChanges();
 [$b,$w]=$m->tile['groups'];
 check($b['ok'] && $b['summary']==='Alle Batterien in Ordnung' && $w['ok'] && $w['summary']==='Keine aktiven Warnmeldungen','Haken für Batterien und Warnmeldung');
+check($w['name']==='Warnmeldungen','Eigene Warnmeldung wird der festen Gruppe zugeordnet');
+$legacyGroups=new InfoCenter();
+$legacyGroups->rules=[
+    ['Source'=>202,'GroupName'=>'Eigene Gruppe','CustomGroup'=>'Warnmeldung','Op'=>'Status 0'],
+    ['Source'=>301,'GroupName'=>'Warnmeldung','Op'=>'Aus'],
+    ['Source'=>306,'GroupName'=>'Warnmeldung','Op'=>'Aus'],
+    ['Source'=>305,'GroupName'=>'Warnmeldung','Op'=>'Aus'],
+    ['Source'=>1,'GroupName'=>'Kontakte','Op'=>'Ein'],
+    ['Source'=>5,'GroupName'=>'Eigene Gruppe','CustomGroup'=>'Wasser','Op'=>'Ein']
+];
+$converted=json_decode($legacyGroups->GetConfigurationForm(),true)['elements'][0];
+check(!$converted['loadValuesFromConfiguration'] && array_column($converted['values'],'GroupName')===[
+    'Warnmeldungen','Warnmeldungen','Warnmeldungen','Warnmeldungen','Tür-/Fensterkontakte','Eigene Gruppe'
+] && $converted['values'][5]['CustomGroup']==='Wasser','Vier Warnmelder und alte Kontakte im Formular zuordnen, andere Gruppen erhalten');
+check(array_column($converted['values'],'Op')===array_column($legacyGroups->rules,'Op'),'Auslöser bei Gruppenumbenennung erhalten');
 $values[600]=10;
 $values[202]=false;
 $m->Tick();
@@ -1566,15 +1581,15 @@ $fixture[1]=['ObjectName'=>'Erdgeschoss\\Fenster Bad\\Status'];
 $values[700]=0;
 $m->rules=[
     ['Enabled'=>true,'Source'=>700,'Op'=>'<=','Limit'=>'5','GroupName'=>'Fertigmelder','AutoPush'=>false],
-    ['Enabled'=>true,'Source'=>202,'Op'=>'Ein','GroupName'=>'Kontakte','AutoPush'=>false],
-    ['Enabled'=>true,'Source'=>1,'Op'=>'Ein','GroupName'=>'Kontakte','AutoPush'=>false],
+    ['Enabled'=>true,'Source'=>202,'Op'=>'Ein','GroupName'=>'Tür-/Fensterkontakte','AutoPush'=>false],
+    ['Enabled'=>true,'Source'=>1,'Op'=>'Ein','GroupName'=>'Tür-/Fensterkontakte','AutoPush'=>false],
     ['Enabled'=>true,'Source'=>950,'Op'=>'Intervall','GroupName'=>'Intervallmeldungen','AutoPush'=>false],
     ['Enabled'=>true,'Source'=>4,'Op'=>'Intervall','GroupName'=>'Intervallmeldungen','AutoPush'=>false]
 ];
 $values[4]=500;
 $m->ApplyChanges();
 $m->Tick();
-check(array_column($m->tile['groups'],'name')===['Kontakte','Intervallmeldungen','Fertigmelder'],'Fertigmelder immer als letzte Gruppe');
+check(array_column($m->tile['groups'],'name')===['Tür-/Fensterkontakte','Intervallmeldungen','Fertigmelder'],'Fertigmelder immer als letzte Gruppe');
 check(count($m->tile['groups'][0]['items'])===2,'Beide offenen Kontakte unter Kontakte');
 check(count($m->tile['groups'][1]['items'])===2,'Intervallmessungen getrennt untereinander');
 

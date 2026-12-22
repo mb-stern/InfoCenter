@@ -111,7 +111,7 @@ function render(){
         block.append(btn);
         for(const item of rows){
             let value=item.value;
-            if(group.name==='Kontakte' && /^(geöffnet|offen|opened|open)$/i.test(value))value='offen';
+            if(group.name==='Tür-/Fensterkontakte' && /^(geöffnet|offen|opened|open)$/i.test(value))value='offen';
             block.append(line(mark('●',item.priority),item.device+' · '+value,open && item.source!==item.device?item.source:''));
         }
         showIssues(group,block);

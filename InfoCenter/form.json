@@ -55,7 +55,7 @@
                     "caption": "Gruppe",
                     "add": "",
                     "visible": true,
-                    "width": "115px",
+                    "width": "185px",
                     "edit": {
                         "type": "ValidationTextBox"
                     }
@@ -457,7 +457,8 @@
                     "type": "Select",
                     "options": [
                         {"caption":"Keine Gruppe","value":""},
-                        {"caption":"Kontakte","value":"Kontakte"},
+                        {"caption":"Tür-/Fensterkontakte","value":"Tür-/Fensterkontakte"},
+                        {"caption":"Warnmeldungen","value":"Warnmeldungen"},
                         {"caption":"Sensoren","value":"Sensoren"},
                         {"caption":"Batterien","value":"Batterien"},
                         {"caption":"Fertigmelder","value":"Fertigmelder"},
@@ -787,7 +788,7 @@
                         {
                             "name": "GroupLabel",
                             "caption": "Gruppe",
-                            "width": "140px",
+                            "width": "185px",
                             "quickFilter": true
                         },
                         {
@@ -852,8 +853,8 @@
                             "type": "Button",
                             "name": "Import2",
                             "visible": false,
-                            "caption": "Kontakte übernehmen",
-                            "confirm": "Alle geladenen eindeutigen Treffer der Gruppe „Kontakte“ als aktive Regeln vorbereiten? Nur Anzeige, kein automatischer Push. Der Suchfilter der Liste gilt nicht für die Sammelübernahme.",
+                            "caption": "Tür-/Fensterkontakte übernehmen",
+                            "confirm": "Alle geladenen eindeutigen Treffer der Gruppe „Tür-/Fensterkontakte“ als aktive Regeln vorbereiten? Nur Anzeige, kein automatischer Push. Der Suchfilter der Liste gilt nicht für die Sammelübernahme.",
                             "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Regeltabelle nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } $shown = []; foreach (($Suggestions ?? []) as $entry) { $shown[(int) $entry['ID']] = true; } PZST_Search($id, json_encode($rows), -2, '[]', false, (bool) ($ExtendedSearch ?? false), json_encode($shown));"
                         },
                         {
