@@ -6,7 +6,7 @@ class IPSModuleStrict {
     public int $InstanceID = 10;
     public array $rules = [], $watch = [];
     public array $fields = [];
-    public string $tasks='{}', $names='{}';
+    public string $names='{}';
     public array $tile=[], $buffers=[];
     function GetBuffer($key){return $this->buffers[$key]??'';}
     function SetBuffer($key,$value){$this->buffers[$key]=$value;}
@@ -31,8 +31,8 @@ class IPSModuleStrict {
         throw new Exception($k);
     }
     function ReadPropertyInteger($k) {return $this->limits[$k] ?? 0;}
-    function ReadAttributeString($k) {if ($k==='SourceNames') return $this->names; if ($k==='Tasks') return $this->tasks; return $k==='Ignored' ? $this->ignored : $this->history;}
-    function WriteAttributeString($k,$v) {if ($k==='SourceNames') $this->names=$v; elseif ($k==='Tasks') $this->tasks=$v; elseif ($k==='Ignored') $this->ignored=$v; else $this->history=$v;}
+    function ReadAttributeString($k) {if ($k==='SourceNames') return $this->names; return $k==='Ignored' ? $this->ignored : $this->history;}
+    function WriteAttributeString($k,$v) {if ($k==='SourceNames') $this->names=$v; elseif ($k==='Ignored') $this->ignored=$v; else $this->history=$v;}
     function GetMessageList() {return $this->watch;}
     function GetReferenceList() {return [];}
     function RegisterReference($id) {}
@@ -331,42 +331,26 @@ $row=['Enabled'=>true,'Source'=>1,'Clear'=>'Zu'];
 $m->rules=[$row+['Body'=>'</script>Sensor'],['Enabled'=>true,'Source'=>5]];
 $m->ApplyChanges();
 $m->TestRule('[2]',json_encode($row));
-check(!$m->tile,'Keine Testaufgaben');
 $m->Tick();
-check(count($m->tile)===1 && !str_contains($m->GetVisualizationTile(),'</script>Sensor'),'Eine Aufgabe je Regel mit sicherer Einbettung');
-$first=$m->tile[0]['id'];
-$m->RequestAction('CompleteTasks',json_encode([$first]));
-$m->Tick();
-check(!$m->tile && !str_contains($m->GetVisualizationTile(),$first),'Erledigt trotz anhaltendem Zustand');
+check(count($m->tile['groups'][0]['items'])===1 && !str_contains($m->GetVisualizationTile(),'</script>Sensor'),'Eine Live-Meldung für beide Visus mit sicherer Einbettung');
+check(!isset($m->tile['tasks']) && !str_contains($m->GetVisualizationTile(),'CompleteTasks'),'Keine separate Aufgabenliste');
 $values[1]=false;
 $m->Tick();
-$values[1]=true;
+check(!$m->tile,'Letzte inaktive Meldung ohne Gruppe verschwindet');
+$values[1]=$values[5]=true;
 $m->Tick();
-check(count($m->tile)===1 && $m->tile[0]['id']!==$first,'Neue Auslösung erzeugt neue Aufgabe');
-$batch=array_column($m->tile,'id');
-$values[5]=true;
-$m->Tick();
-check(count($m->tile)===2,'Zwei offene Aufgaben');
-$m->RequestAction('CompleteTasks',json_encode($batch));
-check(count($m->tile)===1 && $m->tile[0]['id']!==$batch[0],'Spätere Meldung bleibt bei Sammelbestätigung offen');
+check(count($m->tile['groups'][0]['items'])===2,'Zwei aktive Meldungen unter gemeinsamer Rubrik');
 $values[5]=false;
 $m->Tick();
-check(count($m->tile)===1 && $m->tile[0]['resolved'],'Entwarnung lässt offene Aufgabe bestehen');
-$values[1]=false;
-$m->Tick();
-$values[1]=true;
-$m->Tick();
-$m->RequestAction('CompleteTasks',json_encode(array_column($m->tile,'id')));
-check(!$m->tile,'Alle Aufgaben erledigen');
-$m->rules=[['Source'=>102,'Enabled'=>true,'BatteryMode'=>'Prozent','Priority'=>'Warnung']];
+check(count($m->tile['groups'][0]['items'])===1,'Entwarnung entfernt die betroffene Meldung');
+$m->rules=[['Source'=>102,'Enabled'=>true,'GroupName'=>'Batterien','BatteryMode'=>'Prozent','Priority'=>'Warnung']];
 $m->ApplyChanges();
 $values[102]=15;
 $m->Tick();
-$warning=$m->tile[0]['id'];
+check($m->tile['groups'][0]['items'][0]['priority']==='Warnung','Aktive Warnung unter Batterien');
 $values[102]=5;
 $m->Tick();
-$m->RequestAction('CompleteTasks',json_encode([$warning]));
-check(count($m->tile)===1 && $m->tile[0]['priority']==='Alarm','Alarm ersetzt Warnung und ist vor alter Bestätigung geschützt');
+check(count($m->tile['groups'][0]['items'])===1 && $m->tile['groups'][0]['items'][0]['priority']==='Alarm','Alarm ersetzt Warnung ohne zweite Zeile');
 
 $m=new InfoCenter();
 $m->rules=[['Enabled'=>true,'Source'=>202,'Op'=>'Ein','GroupName'=>'Fenster','AutoPush'=>false],
@@ -383,9 +367,7 @@ $m->MessageSink(0,202,VM_UPDATE,[true,true]);
 check(!$out && $m->tile['groups'][0]['items'][0]['value']==='Offen','Nur offene Fenster ohne Push');
 $values[5]=true;
 $m->Tick();
-check(count($out)===2 && count($m->tile['tasks'])===1 && count($m->tile['groups'][1]['items'])===1,'Alarm und Anzeige ohne Mehrfacheintrag');
-$m->RequestAction('CompleteTasks',json_encode(array_column($m->tile['tasks'],'id')));
-check(!$m->tile['tasks'] && count($m->tile['groups'][1]['items'])===1,'Aktiver Sensor bleibt nach Erledigung sichtbar');
+check(count($out)===2 && !isset($m->tile['tasks']) && count($m->tile['groups'][1]['items'])===1,'Alarm und Anzeige ohne Mehrfacheintrag');
 $m->RequestAction('GroupAlarm','Kontakte');
 check(count($out)===4 && $out[2][1]==='Alarm – Kontakte' && str_contains($out[2][2],'Offen'),'Sammelalarm an eindeutige Visus');
 $values[202]=false;
@@ -494,9 +476,8 @@ $m->rules=[$bat];
 $m->ApplyChanges();
 $values[600]=10;
 $m->Tick();
-$task=array_values(array_filter($m->tile['tasks'],fn($t)=>$t['title']==='Batterie wechseln'))[0];
-check($out[1][1]==='Warnung – Batterie wechseln' && $out[1][2]===$task['text'] && str_contains($task['text'],'10 %'),'Push und Aufgabe mit identischem Batterietext');
-check($m->tile['groups'][0]['items'][0]['taskId']===$task['id'],'Gruppeneintrag verweist auf dieselbe Meldung');
+check($out[1][1]==='Warnung – Batterie wechseln' && str_contains($out[1][2],'10 %'),'Push mit aktuellem Batterietext');
+check(!isset($m->tile['groups'][0]['items'][0]['taskId']),'Batterie ohne separate Quittierung');
 check($m->tile['groups'][0]['items'][0]['device']==='Fenster Bett · Schlafzimmer · Obergeschoss','Gerät und Standort in der Live-Gruppe');
 $m->rules=[$bat,['Body'=>'Batterie wechseln – {name} ({wert} V)']+$bat,['Body'=>'Mein eigener Text']+$bat];
 $batteryList=json_decode($m->GetConfigurationForm(),true)['elements'][0];
@@ -504,7 +485,7 @@ check(!$batteryList['loadValuesFromConfiguration'] && array_column($batteryList[
 $m->rules=[$batteryList['values'][0]];
 $m->ApplyChanges();
 $m->Tick();
-check(count($out)===2 && $m->tile['groups'][0]['items'][0]['taskId']===$task['id'],'Vorlagenwechsel erhält die Aufgabe ohne erneuten Versand');
+check(count($out)===2 && count($m->tile['groups'][0]['items'])===1,'Vorlagenwechsel erhält Anzeige ohne erneuten Versand');
 $values[600]=0;
 $m->Tick();
 check($out[2][1]==='Alarm – Batterie leer','Leere Batterie eskaliert ohne doppelten Hinweis');
@@ -608,7 +589,7 @@ for ($mask=1;$mask<=7;$mask++) {
     $values[1]=true;
     $m->Tick();
     $m->Tick();
-    check(count($out)===($push?2:0) && count($m->requests)===(int)$display+(int)$voice && count($m->tile)===1,'Ausgabekombination '.$mask.' mit nur einer Aufgabe');
+    check(count($out)===($push?2:0) && count($m->requests)===(int)$display+(int)$voice && count($m->tile['groups'][0]['items'])===1,'Ausgabekombination '.$mask.' mit nur einer Gruppenzeile');
 }
 [$clock,$speaker]=$m->requests;
 check($clock[0]==='http://clock.local:8080/api/v2/device/notifications' && in_array('Authorization: Basic '.base64_encode('dev:test-key'),$clock[1]) && isset($clock[2]['model']['frames'][0]['text']),'Lokale LaMetric-API');
@@ -723,7 +704,7 @@ $m->rules=[$rule];
 $values[1]=true;
 $m->ApplyChanges();
 $m->Tick();
-check($m->requests[1][2]['device']===['bath','office'] && count($m->tile)===1,'Automatisch nur an beide gewählte Lautsprecher');
+check($m->requests[1][2]['device']===['bath','office'] && count($m->tile['groups'][0]['items'])===1,'Automatisch nur an beide gewählte Lautsprecher');
 $rule['VoiceTarget1']='';
 unset($rule['VoiceTarget2'],$rule['VoiceTarget3']);
 check(str_contains($m->TestRule('[]',json_encode($rule)),'in dieser Regel') && count($m->requests)===2,'Keine Testansage über globale Auswahl bei leerer Regel');
@@ -759,10 +740,10 @@ $values[202]=true;
 $fixture[202]=['ObjectName'=>'Obergeschoss\\Büro\\Fenster Ankleide\\Status'];
 $m->ApplyChanges();
 $m->Tick();
-check(count($out)===1 && !$m->tile['tasks'] && str_contains($m->tile['groups'][0]['summary'],'Fenster Ankleide') && str_contains($m->tile['groups'][0]['summary'],'offen'),'Fenster oben mit Namen und Push ohne Quittierung');
+check(count($out)===1 && !isset($m->tile['tasks']) && str_contains($m->tile['groups'][0]['summary'],'Fenster Ankleide') && str_contains($m->tile['groups'][0]['summary'],'offen'),'Fenster oben mit Namen und Push ohne Quittierung');
 $values[202]=false;
 $m->Tick();
-check(count($out)===2 && !$m->tile['tasks'] && $m->tile['groups'][0]['summary']==='Alle Kontakte geschlossen','Fenster schliesst ohne Aufgabe');
+check(count($out)===2 && !isset($m->tile['tasks']) && $m->tile['groups'][0]['summary']==='Alle Kontakte geschlossen','Fenster schliesst ohne Gruppenzeile');
 $m=new InfoCenter();
 $m->rules=[];
 foreach ([701,702,703] as $id) {
@@ -772,11 +753,11 @@ foreach ([701,702,703] as $id) {
 }
 $m->ApplyChanges();
 $m->Tick();
-check(count($m->tile['tasks'])===3,'Drei aktive Batterien');
+check(count($m->tile['groups'][0]['items'])===3,'Drei aktive Batterien');
 $values[701]=80;
 $m->Tick();
-check(count($m->tile['tasks'])===2 && $m->tile['groups'][0]['summary']==='Batterien · 2 von 3 aktiv','Entwarnte Batterie verschwindet aus der Aufgabenliste');
-check(count($m->tile['groups'][0]['lines'])===3,'Batteriezähler und zwei getrennte Batteriezeilen');
+check(count($m->tile['groups'][0]['items'])===2 && $m->tile['groups'][0]['summary']==='Batterien · 2 von 3 aktiv','Entwarnte Batterie verschwindet aus der Gruppe');
+check(count($m->tile['groups'][0]['items'])===2,'Je aktiver Batterie eine Zeile');
 
 $m=new OutputTest();
 $m->settings=$settings;
@@ -1005,7 +986,7 @@ $m->Tick();
 check(count($out)===1,'Keine doppelte Warnung beim Speichern der umgestellten Regel');
 $values[913]=false;
 $m->Tick();
-check(!$m->tile['tasks'] && !$m->tile['groups'][0]['items'],'LOW_BAT OK entfernt die Warnung ohne Quittieren');
+check(!isset($m->tile['tasks']) && !$m->tile['groups'][0]['items'],'LOW_BAT OK entfernt die Warnung ohne Quittieren');
 
 $m=new InfoCenter();
 $out=[];
@@ -1120,7 +1101,7 @@ $values[700]=$values[705]=1;
 $m->rules=[$finish,['Source'=>705,'AutoPush'=>false]+$finish,['Source'=>1,'Enabled'=>false]+$finish];
 $m->ApplyChanges();
 $group=$m->tile['groups'][0];
-check($group['summary']==='Keine Geräte in Betrieb' && count($group['machines'])===2 && !$group['items'],'Nur aktivierte Geräte in der ruhenden Gruppe');
+check($group['ok'] && $group['summary']==='Keine Geräte in Betrieb' && count($group['machines'])===2 && !$group['items'],'Nur aktivierte Geräte in der ruhenden Gruppe');
 $values[700]=120;
 $m->Tick();
 $hist=json_decode($m->history,true);
@@ -1149,10 +1130,9 @@ $m->Tick();
 $group=$m->tile['groups'][0];
 $done=$group['items'][0];
 check(str_contains($group['summary'],'Waschmaschine fertig um '.date('H:i',$end).' Uhr') && str_contains($group['summary'],'Tumbler läuft') && count($out)===1,'Fertige und laufende Geräte gleichzeitig');
-check(count($group['lines'])===2 && str_contains($group['lines'][0],'Waschmaschine') && str_contains($group['lines'][1],'Tumbler'),'Geräte in getrennten Zeilen');
+check(count($group['items'])+count($group['machines'])===2 && str_contains($group['items'][0]['device'],'Waschmaschine') && str_contains($group['machines'][0]['device'],'Tumbler'),'Geräte in getrennten Zeilen');
 check($done['start']===date('H:i',$start) && $done['end']===date('H:i',$end) && $done['duration']==='0:40:00','Aufgeklappte Zeitangaben ohne Wartezeit');
-$m->RequestAction('CompleteTasks', json_encode([$done['taskId']]));
-check(!$m->tile['tasks'] && count($m->tile['groups'][0]['items'])===1,'Quittierung erhält die Endzeit');
+check(!isset($done['taskId']) && !$group['ok'],'Fertiges Gerät und laufendes Gerät ohne Quittierung');
 $values[700]=100;
 $m->Tick();
 check(!$m->tile['groups'][0]['items'] && count($m->tile['groups'][0]['machines'])===2 && !str_contains($m->tile['groups'][0]['summary'],'fertig um'),'Neuer Lauf ersetzt die letzte Fertigmeldung');
@@ -1188,7 +1168,7 @@ check($m->status===102 && isset($m->watch[201]) && !$mailOut && !$out && !$m->ti
 $values[201]=3;
 $m->MessageSink(time(),201,VM_UPDATE,[3,true]);
 $m->Tick();
-check($mailOut===[[91,'Hinweis Tür','Status Ein']] && count($out)===1 && count($m->tile['tasks'])===1,'Statuswechsel öffnet Bedingung, eine Mail und ein Push');
+check($mailOut===[[91,'Hinweis Tür','Status Ein']] && count($out)===1 && count($m->tile['groups'][0]['items'])===1,'Statuswechsel öffnet Bedingung, eine Mail und ein Push');
 $values[201]=1;
 $m->MessageSink(time(),201,VM_UPDATE,[1,true]);
 check(count($mailOut)===1 && !$m->tile,'Bei gesperrter Bedingung keine Entwarnung und keine Aufgabe sichtbar');
@@ -1245,7 +1225,7 @@ $m->history=json_encode($hist);
 $m->ApplyChanges();
 $m->Tick();
 $m->Tick();
-check($mailOut===[[91,'PV','Solarleistung aktuell 1234 W']] && !$m->tile['tasks'],'Beim Termin aktuellen Wert einmalig ohne Aufgabe senden');
+check($mailOut===[[91,'PV','Solarleistung aktuell 1234 W']] && !isset($m->tile['tasks']),'Beim Termin aktuellen Wert einmalig ohne Gruppenzeile senden');
 $values[4]=0;
 $m->Tick();
 check(!current(json_decode($m->history,true)) && !$m->tile,'Intervall beim Sperren zurücksetzen');
@@ -1287,7 +1267,7 @@ $m->ApplyChanges();
 $m->Tick();
 $m->ApplyChanges();
 $m->Tick();
-check(count($out)===1 && count($m->requests)===2 && count($mailOut)===1 && count($m->tile)===1,'Alle vier Kanäle und eine Aufgabe, keine Wiederholung nach dem Speichern');
+check(count($out)===1 && count($m->requests)===2 && count($mailOut)===1 && count($m->tile['groups'][0]['items'])===1,'Alle vier Kanäle und eine Gruppenzeile, keine Wiederholung nach dem Speichern');
 
 $m=new InfoCenter();
 $m->mailTargets=[['MailID'=>91],['MailID'=>92],['MailID'=>91]];
@@ -1298,7 +1278,7 @@ $m->rules=[$mailRule];
 $m->ApplyChanges();
 $m->Tick();
 $m->Tick();
-check($m->status===102 && array_column($mailOut,0)===[91,92] && count($m->tile)===1,'Zwei globale SMTP-Instanzen ohne Duplikate, alte lokale Auswahl ignoriert');
+check($m->status===102 && array_column($mailOut,0)===[91,92] && count($m->tile['groups'][0]['items'])===1,'Zwei globale SMTP-Instanzen ohne Duplikate, alte lokale Auswahl ignoriert');
 $values[1]=false;
 $m->Tick();
 check(array_column($mailOut,0)===[91,92,91,92] && $mailOut[3][2]==='Wieder OK','Entwarnung an beide SMTP-Instanzen');
@@ -1338,7 +1318,7 @@ $hist[array_key_first($hist)]['next']=time()-2;
 $editorModule->history=json_encode($hist);
 $editorModule->Tick();
 $editorModule->Tick();
-check(count($out)===1 && !$editorModule->tile['tasks'],'Intervallgruppe sendet einmal je Termin ohne Aufgabe');
+check(count($out)===1 && !isset($editorModule->tile['tasks']),'Intervallgruppe sendet einmal je Termin ohne Gruppenzeile');
 
 function PZST_MailChanged(int $id,string $targets): void {
     $GLOBALS['editorModule']->MailChanged($targets);
@@ -1400,7 +1380,7 @@ $m->Tick();
 check(!$out && !$m->tile && isset($m->watch[201],$m->watch[4]),'UND sperrt bei nur einem Treffer und überwacht beide Variablen');
 $values[4]=1;
 $m->MessageSink(time(),4,VM_UPDATE,[1,true]);
-check(count($out)===1 && count($m->tile['tasks'])===1,'UND öffnet bei Änderung der zweiten Zusatzvariable');
+check(count($out)===1 && count($m->tile['groups'][0]['items'])===1,'UND öffnet bei Änderung der zweiten Zusatzvariable');
 $values[201]=1;
 $m->MessageSink(time(),201,VM_UPDATE,[1,true]);
 check(!$m->tile,'Erste Zusatzvariable sperrt die Kachel wieder');
@@ -1424,7 +1404,7 @@ $m->ApplyChanges();
 check($row['GateRows']==='[]' && $m->status===102 && !isset($m->watch[201]) && !isset($m->watch[4]),'Leere Liste entfernt frühere Bedingungen und Überwachung');
 $out=[];
 $m->Tick();
-check(count($out)===1 && count($m->tile['tasks'])===1,'Ohne Zusatzbedingungen gilt der Hauptauslöser sofort');
+check(count($out)===1 && count($m->tile['groups'][0]['items'])===1,'Ohne Zusatzbedingungen gilt der Hauptauslöser sofort');
 $emptyPanel=array_column($open($row)['GatePanel']['items'],null,'name');
 check(!isset($emptyPanel['UseGate']) && $emptyPanel['GateList']['visible'] && !$emptyPanel['GateList']['values'] && !$emptyPanel['GateMode']['visible'] && !isset($emptyPanel['GateSend']),'Leere Liste direkt zum Hinzufügen bereit');
 check(!$editorModule->fields['GateModeVisible'],'Letzte Zeile blendet Zusatzoptionen aus');
@@ -1509,7 +1489,7 @@ $out=$smsOut=[];
 $editorModule->ApplyChanges();
 $editorModule->Tick();
 $editorModule->Tick();
-check($editorModule->status===102 && $smsOut===[[93,'+41790000001','Sensor Ein'],[93,'+41790000002','Sensor Ein']] && !$out && count($editorModule->tile)===1,'Zwei SMS mit einer Aufgabe ohne doppelte Nummer');
+check($editorModule->status===102 && $smsOut===[[93,'+41790000001','Sensor Ein'],[93,'+41790000002','Sensor Ein']] && !$out && count($editorModule->tile['groups'][0]['items'])===1,'Zwei SMS mit einer Gruppenzeile ohne doppelte Nummer');
 $values[1]=false;
 $editorModule->Tick();
 check(count($smsOut)===4 && $smsOut[3][2]==='Alles OK','SMS-Entwarnung an beide Ziele');
@@ -1535,7 +1515,7 @@ $values[1]=true;
 $editorModule->ApplyChanges();
 $editorModule->Tick();
 $editorModule->Tick();
-check(count($smsOut)===1 && count($mailOut)===1 && count($out)===1 && count($editorModule->requests)===2 && count($editorModule->tile)===1,'Alle fünf Kanäle gemeinsam, eine Aufgabe');
+check(count($smsOut)===1 && count($mailOut)===1 && count($out)===1 && count($editorModule->requests)===2 && count($editorModule->tile['groups'][0]['items'])===1,'Alle fünf Kanäle gemeinsam, eine Gruppenzeile');
 
 function PZST_PushChanged(int $id,bool $push,bool $display,bool $speech): void {
     $GLOBALS['editorModule']->PushChanged($push,$display,$speech);
@@ -1594,8 +1574,8 @@ $values[4]=500;
 $m->ApplyChanges();
 $m->Tick();
 check(array_column($m->tile['groups'],'name')===['Kontakte','Intervallmeldungen','Fertigmelder'],'Fertigmelder immer als letzte Gruppe');
-check(count($m->tile['groups'][0]['lines'])===2 && !str_contains($m->tile['groups'][0]['summary'],' / '),'Jeder offene Kontakt hat eine Zeile');
-check(count($m->tile['groups'][1]['lines'])===3,'Intervallmessungen getrennt untereinander');
+check(count($m->tile['groups'][0]['items'])===2,'Beide offenen Kontakte unter Kontakte');
+check(count($m->tile['groups'][1]['items'])===2,'Intervallmessungen getrennt untereinander');
 
 $smsOut=[];
 $smsResult='accepted';
@@ -1619,11 +1599,10 @@ $values[4]=0;
 $m->rules=[['Source'=>4,'Enabled'=>true,'GroupName'=>'Fertigmelder','Op'=>'<=','Limit'=>'5','FinishMinutes'=>0,'AutoPush'=>true]];
 $m->ApplyChanges();
 foreach ([80,0,0] as $values[4]) $m->Tick();
-$previous=$m->tile['tasks'][0]['id'];
-check(count($out)===1 && !$m->tile['tasks'][0]['resolved'],'Offene Fertigmeldung löst keine Wiederholung aus');
+check(count($out)===1 && $m->tile['groups'][0]['ok'] && $m->tile['groups'][0]['items'][0]['phase']==='finished','Fertigmeldung mit grünem Haken ohne Wiederholung');
 $values[4]=80;
 $m->Tick();
-check($m->tile['tasks'][0]['resolved'] && $m->tile['groups'][0]['machines'][0]['phase']==='running','Neuer Lauf markiert offene Fertigmeldung als entwarnt');
+check(!$m->tile['groups'][0]['items'] && $m->tile['groups'][0]['machines'][0]['phase']==='running','Neuer Lauf ersetzt automatisch die fertige Zeile');
 $values[4]=0;
 $m->Tick();
-check(count($out)===2 && count($m->tile['tasks'])===1 && $m->tile['tasks'][0]['id']!==$previous,'Nächstes Ende ersetzt offene Aufgabe und meldet erneut');
+check(count($out)===2 && count($m->tile['groups'][0]['items'])===1 && $m->tile['groups'][0]['ok'],'Zweites Ende meldet erneut ohne Quittierung');

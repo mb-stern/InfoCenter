@@ -42,23 +42,9 @@ class InfoCenter extends IPSModuleStrict
         $this->RegisterPropertyString('SMSRecipients', '[]');
         $this->RegisterPropertyString('Rules', '[]');
         $this->RegisterAttributeString('SourceNames', '{}');
-        $this->RegisterAttributeString('Tasks', '{}');
         $this->RegisterAttributeString('History', '{}');
         $this->RegisterAttributeString('Ignored', '{}');
         $this->RegisterTimer('Check', 0, 'PZST_Tick($_IPS["TARGET"]);');
-    }
-
-
-
-    private function taskList(array $tasks): array
-    {
-        $rows = [];
-        foreach ($tasks as $task) {
-            if (isset($task['item'])) {
-                $rows[] = $task['item'] + ['resolved' => !$task['active']];
-            }
-        }
-        return array_reverse($rows);
     }
 
     private function reachabilityMap(array $ids): array
@@ -146,10 +132,7 @@ class InfoCenter extends IPSModuleStrict
             } catch (Throwable $e) {
                 $problem = 'Status nicht lesbar';
             }
-            if ($name === '' && $problem === '') {
-                continue;
-            }
-            $name = $name ?: 'Kommunikation';
+            $name = $name ?: ($problem === '' ? 'Meldungen' : 'Kommunikation');
             $groups[$name] ??= ['name'=>$name, 'items'=>[], 'invalid'=>0, 'issues'=>[]];
             if ($problem !== '') {
                 $states[$name][$id] = 'unknown';
@@ -157,8 +140,9 @@ class InfoCenter extends IPSModuleStrict
                 continue;
             }
             $states[$name][$id] ??= 'unknown';
-            // The live status is independent of notification delivery and acknowledgement.
+            // Show live conditions independently of notification delivery.
             $rule['AutoPush'] = false;
+            $rule['GroupName'] = $name;
             try {
                 if ($this->errorFor($rule) !== '') {
                     $groups[$name]['invalid']++;
@@ -196,6 +180,7 @@ class InfoCenter extends IPSModuleStrict
                     $rule['Timing'] = $history[$this->keyFor($rule)] ?? [];
                     if ($name === 'Fertigmelder') {
                         $cycle = $this->cycleStatus($rule, $value);
+                        $cycle['order'] = $index;
                         if ($cycle['phase'] !== 'finished') {
                             $groups[$name]['machines'][$id] = $cycle;
                             continue;
@@ -207,7 +192,11 @@ class InfoCenter extends IPSModuleStrict
                 if (!$condition[0] || isset($groups[$name]['items'][$id])) {
                     continue;
                 }
-                [, , $device, $reading] = $this->message($rule, $value, $rule['Body'], false, $tokens);
+                [$title, $text, $device, $reading] = $this->message($rule, $value, $rule['Body'], false, $tokens);
+                if ($name === 'Meldungen') {
+                    $device = $title;
+                    $reading = $text;
+                }
                 if ($name === 'Intervallmeldungen') {
                     $device = $tokens['{gerät}'];
                     $reading = $tokens['{messwert}'];
@@ -220,10 +209,7 @@ class InfoCenter extends IPSModuleStrict
                     $reading = 'Fertig' . ($times['{endzeit}'] === '–' ? '' : ' um ' . $times['{endzeit}'] . ' Uhr')
                         . ($times['{laufzeit}'] === '–' ? '' : ' · Laufzeit ' . $times['{laufzeit}']);
                 }
-                $identity = $rule;
-                unset($identity['Target']);
                 $groups[$name]['items'][$id] = $cycle + [
-                    'key'=>$this->keyFor($identity),
                     'source'=>IPS_GetLocation($id), 'device'=>$device, 'value'=>$reading,
                     'priority'=>$condition[1] ? 'Alarm' : $rule['Priority']
                 ];
@@ -242,14 +228,11 @@ class InfoCenter extends IPSModuleStrict
             $group['total'] = count($readings);
             $group['summary'] = $this->groupSummary($group, $readings, $ok);
             $group['ok'] = $ok;
-            $group['lines'] = explode("\n", $group['summary']);
-            if (!in_array($group['name'], ['Kontakte','Fertigmelder','Intervallmeldungen'], true)) {
-                foreach ($group['items'] as $item) {
-                    $group['lines'][] = $item['device'] . ' · ' . $item['value'];
-                }
-            }
         }
         unset($group);
+        if (isset($groups['Meldungen']) && !$groups['Meldungen']['items'] && !$groups['Meldungen']['invalid']) {
+            unset($groups['Meldungen']);
+        }
         if (isset($groups['Fertigmelder'])) {
             $machines = $groups['Fertigmelder'];
             unset($groups['Fertigmelder']);
@@ -290,6 +273,7 @@ class InfoCenter extends IPSModuleStrict
             if ($group['invalid']) {
                 $lines[] = 'Fertigmelder · ' . $group['invalid'] . ' nicht verfügbar';
             }
+            $ok = !$group['invalid'] && !array_filter($group['machines'], static fn($m) => $m['phase'] !== 'idle');
             return $lines ? implode("\n", $lines) : 'Keine Geräte in Betrieb';
         }
         if ($group['invalid']) {
@@ -319,56 +303,16 @@ class InfoCenter extends IPSModuleStrict
         return $name . ' · ' . ($count ? $count . ' von ' . $total . ' aktiv' : 'Keine aktiven Meldungen');
     }
 
-    private function tileData(array $tasks, array $groups): array
-    {
-        // Filter the view only. Previously stored tasks may predate group metadata.
-        $kinds = [];
-        if ($tasks) {
-            foreach ($this->rules() as $rule) {
-                unset($rule['Target']);
-                $key = $this->keyFor($rule);
-                if (!$this->gateOpen($rule)) {
-                    unset($tasks[$key]);
-                }
-                $kinds[$key] = $rule['GroupName'];
-            }
-        }
-        foreach ($tasks as $key => $task) {
-            $groupName = $kinds[$key] ?? null;
-            $legacy = $groupName === null && in_array($task['item']['title'] ?? '',
-                ['Fenster geöffnet', 'Batterie wechseln', 'Batterie leer'], true);
-            if (in_array($groupName, self::CONTACT_GROUPS, true) || (empty($task['active']) && ($groupName === 'Batterien' || $legacy))) {
-                unset($tasks[$key]);
-            }
-        }
-        foreach ($groups as &$group) {
-            foreach ($group['items'] as &$item) {
-                $task = $tasks[$item['key']] ?? [];
-                if (!empty($task['active']) && isset($task['item'])) {
-                    $item['taskId'] = $task['item']['id'];
-                }
-                unset($item['key']);
-            }
-            unset($item);
-        }
-        unset($group);
-        $list = $this->taskList($tasks);
-        return $groups ? ['tasks'=>$list, 'groups'=>$groups] : $list;
-    }
-
-    private function refreshTile(array $tasks, bool $force = false, string $feedback = ''): void
+    private function refreshTile(bool $force = false, string $feedback = ''): void
     {
         $groups = $this->liveGroups();
-        $data = $this->tileData($tasks, $groups);
+        $data = $groups ? ['groups'=>$groups] : [];
         $signature = hash('sha256', json_encode($data));
         if (!$force && $signature === $this->GetBuffer('GroupState')) {
             return;
         }
         $this->SetBuffer('GroupState', $signature);
         if ($feedback !== '') {
-            if (!$groups) {
-                $data = ['tasks'=>$data, 'groups'=>[]];
-            }
             $data['feedback'] = $feedback;
         }
         $this->UpdateVisualizationValue(json_encode($data, JSON_INVALID_UTF8_SUBSTITUTE));
@@ -404,16 +348,9 @@ class InfoCenter extends IPSModuleStrict
         return 'Keine aktiven Melder in dieser Gruppe.';
     }
 
-    private function storeTasks(array $tasks): void
-    {
-        $this->WriteAttributeString('Tasks', json_encode($tasks, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
-        $this->refreshTile($tasks, true);
-    }
-
     public function GetVisualizationTile(): string
     {
-        $tasks = json_decode($this->ReadAttributeString('Tasks'), true);
-        $json = json_encode($this->tileData($tasks, $this->liveGroups()), JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE);
+        $json = json_encode(['groups'=>$this->liveGroups()], JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE);
         return str_replace('/*INITIAL*/[]', $json, file_get_contents(__DIR__ . '/module.html'));
     }
 
@@ -421,35 +358,7 @@ class InfoCenter extends IPSModuleStrict
     {
         if ($Ident === 'GroupAlarm' && is_string($Value)) {
             $feedback = $this->sendGroupAlarm($Value);
-            $this->refreshTile(json_decode($this->ReadAttributeString('Tasks'), true), true, $feedback);
-            return;
-        }
-        if ($Ident !== 'CompleteTasks' || !is_string($Value)) {
-            return;
-        }
-        $ids = json_decode($Value, true);
-        if (!is_array($ids) || !$ids || count(array_filter($ids, 'is_string')) !== count($ids)) {
-            return;
-        }
-        $lock = 'InfoCenter.' . $this->InstanceID;
-        if (!IPS_SemaphoreEnter($lock, 5000)) {
-            return;
-        }
-        try {
-            $tasks = json_decode($this->ReadAttributeString('Tasks'), true);
-            $selected = array_fill_keys($ids, true);
-            foreach ($tasks as $key => $task) {
-                if (isset($task['item']) && isset($selected[$task['item']['id']])) {
-                    if ($task['active']) {
-                        unset($tasks[$key]['item']);
-                    } else {
-                        unset($tasks[$key]);
-                    }
-                }
-            }
-            $this->storeTasks($tasks);
-        } finally {
-            IPS_SemaphoreLeave($lock);
+            $this->refreshTile(true, $feedback);
         }
     }
 
@@ -2592,8 +2501,6 @@ class InfoCenter extends IPSModuleStrict
         $valid = true;
         $history = json_decode($this->ReadAttributeString('History'), true);
         $keep = [];
-        $activeKeys = [];
-        $taskMoves = [];
         $oldRows = json_decode($this->ReadPropertyString('Rules'), true) ?? [];
         foreach ($this->rules() as $index => $r) {
             if ($this->errorFor($r)) {
@@ -2601,20 +2508,15 @@ class InfoCenter extends IPSModuleStrict
                 continue;
             }
             $key = $this->keyFor($r);
-            $identity = $r;
-            unset($identity['Target']);
-            $activeKeys[$this->keyFor($identity)] = true;
             $legacy = array_intersect_key($oldRows[$index], array_flip(['Delay','Cooldown','Repeat','From','Until','Presence','Away']));
             $keep[$key] = $history[$key] ?? $history[$this->keyFor($r + $legacy)] ?? [];
-            // Preserve pending tasks and sent flags when saving the unified template.
+            // Preserve sent flags when saving the unified template.
             if ($r['Body'] === '{meldung}' && !isset($history[$key])) {
                 foreach (self::OLD_BATTERY_TEXTS as $oldBody) {
                     $old = ['Body'=>$oldBody] + $r;
                     $oldKey = $this->keyFor($old);
                     if (isset($history[$oldKey])) {
                         $keep[$key] = $history[$oldKey];
-                        unset($old['Target']);
-                        $taskMoves[$this->keyFor($old)] = $this->keyFor($identity);
                         break;
                     }
                 }
@@ -2661,32 +2563,7 @@ class InfoCenter extends IPSModuleStrict
         $this->WriteAttributeString('SourceNames', json_encode($configured));
         $this->SetBuffer('Reachability', json_encode($this->reachabilityMap(array_keys($configured))));
         $this->WriteAttributeString('History', json_encode($keep));
-        $lock = 'InfoCenter.' . $this->InstanceID;
-        if (IPS_SemaphoreEnter($lock, 5000)) {
-            try {
-                $tasks = json_decode($this->ReadAttributeString('Tasks'), true);
-                $before = $tasks;
-                foreach ($taskMoves as $from => $to) {
-                    if (isset($tasks[$from]) && !isset($activeKeys[$from]) && !isset($tasks[$to])) {
-                        $tasks[$to] = $tasks[$from];
-                        unset($tasks[$from]);
-                    }
-                }
-                foreach (array_diff_key($tasks, $activeKeys) as $key => $task) {
-                    if (isset($task['item'])) {
-                        $tasks[$key]['active'] = false;
-                    } else {
-                        unset($tasks[$key]);
-                    }
-                }
-                if ($tasks !== $before) {
-                    $this->storeTasks($tasks);
-                }
-            } finally {
-                IPS_SemaphoreLeave($lock);
-            }
-        }
-        $this->refreshTile(json_decode($this->ReadAttributeString('Tasks'), true), true);
+        $this->refreshTile(true);
         $this->SetTimerInterval('Check', $configured ? 15000 : 0);
         $this->SetStatus($valid ? 102 : 201);
         $errors = trim(($valid ? '' : $this->ruleErrors()) . PHP_EOL . $this->smsRecipientErrors());
@@ -2728,7 +2605,7 @@ class InfoCenter extends IPSModuleStrict
         if (($r['Body'] ?? '') === '{meldung}') {
             $r['Body'] = '{name} meldet {wert}';
         }
-        // Routing changes must not create another task or restart an active rule.
+        // Routing changes must not restart an active rule.
         for ($i = 1; $i <= 10; $i++) {
             unset($r['VoiceTarget'.$i]);
         }
@@ -2766,8 +2643,6 @@ class InfoCenter extends IPSModuleStrict
             return;
         }
         try {
-            $tasks = json_decode($this->ReadAttributeString('Tasks'), true);
-            $initialTasks = $tasks;
             $old = $this->ReadAttributeString('History');
             $history = json_decode($old, true);
             foreach ($this->rules() as $i => $r) {
@@ -2789,7 +2664,7 @@ class InfoCenter extends IPSModuleStrict
                         continue;
                     }
                     $current = $sender === $id ? $value : GetValue($id);
-                    $this->step($r, $history[$key], $current, time(), $tasks);
+                    $this->step($r, $history[$key], $current, time());
                 } catch (Throwable $e) {
                     $history[$key]['retry'] = time() + 300;
                     $this->LogMessage('Zeile ' . ($i + 1) . ' / ' . $this->destinationName($r['Target'], $r['MailID'], $r['SMSKey']) . ' – ' . $e->getMessage(), KL_ERROR);
@@ -2799,11 +2674,7 @@ class InfoCenter extends IPSModuleStrict
             if ($old !== $new) {
                 $this->WriteAttributeString('History', $new);
             }
-            if ($initialTasks !== $tasks) {
-                $this->storeTasks($tasks);
-            } else {
-                $this->refreshTile($tasks);
-            }
+            $this->refreshTile();
         } finally {
             IPS_SemaphoreLeave($lock);
         }
@@ -2855,7 +2726,7 @@ class InfoCenter extends IPSModuleStrict
         return !$running || isset($running[(string) $value]);
     }
 
-    private function step(array $r, array &$s, mixed $value, int $now, array &$tasks): void
+    private function step(array $r, array &$s, mixed $value, int $now): void
     {
         if ($r['Op'] === 'Intervall') {
             $seconds = 60 * (int) $r['IntervalMinutes'];
@@ -2877,7 +2748,7 @@ class InfoCenter extends IPSModuleStrict
                 $running = $this->runningState($r, $value);
                 if ($running && (empty($s['armed']) || !empty($s['ready']))) {
                     $s['started'] = $now;
-                    unset($s['ended']);
+                    unset($s['ended'], $s['retry']);
                 }
                 if ($running || !empty($s['ready'])) {
                     $s['armed'] = $running;
@@ -2901,18 +2772,10 @@ class InfoCenter extends IPSModuleStrict
                 return;
             }
         }
-        $identity = $r;
-        unset($identity['Target']);
-        $taskKey = $this->keyFor($identity);
         if ($r['Finish']) {
             $r['Timing'] = $s;
         }
         if (!$active) {
-            if (isset($tasks[$taskKey]['item'])) {
-                $tasks[$taskKey]['active'] = false;
-            } else {
-                unset($tasks[$taskKey]);
-            }
             $clear = match ($r['Target']) {
                 self::DISPLAY => $r['DisplayClear'],
                 self::SPEECH => $r['SpeechClear'],
@@ -2921,7 +2784,10 @@ class InfoCenter extends IPSModuleStrict
                 default => $r['Clear']
             };
             if (!empty($s['sent']) && trim($clear)) {
-                if ($now < ($s['retry'] ?? 0)) {
+                if ($r['Finish']) {
+                    // A failed reset notification must not suppress the next completed cycle.
+                    unset($s['sent'], $s['retry'], $s['empty']);
+                } elseif ($now < ($s['retry'] ?? 0)) {
                     return;
                 }
                 $this->notify($r, $clear, $value, true);
@@ -2936,15 +2802,7 @@ class InfoCenter extends IPSModuleStrict
         if ($empty) {
             $r['Priority'] = 'Alarm';
         }
-        [$title, $text] = $this->notify($r, $r['Body'], $value, false);
-        if (!in_array($r['GroupName'], self::CONTACT_GROUPS, true) && (empty($tasks[$taskKey]['active']) || ($empty && empty($tasks[$taskKey]['empty'])))) {
-            unset($tasks[$taskKey]);
-            $tasks[$taskKey] = [
-                'active'=>true, 'empty'=>$empty,
-                'item'=>['id'=>bin2hex(random_bytes(12)), 'priority'=>$r['Priority'], 'title'=>$title,
-                    'text'=>$text, 'time'=>$now]
-            ];
-        }
+        $this->notify($r, $r['Body'], $value, false);
         $s['empty'] = $empty;
         $s['sent'] = true;
         unset($s['retry']);

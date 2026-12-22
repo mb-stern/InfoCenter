@@ -5,180 +5,127 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:0;background:transparent;color:var(--content-color,inherit);font-size:var(--font-size,1em);line-height:1.4}
-main{height:100vh;display:flex;flex-direction:column;padding:var(--margin-top,.75em) var(--margin-side,.85em) var(--margin-bottom,.75em);container-type:inline-size}
-button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:6px;min-height:40px}
-button:focus-visible{outline:2px solid var(--accent-color,currentColor);outline-offset:-2px}
-#list{overflow:auto;min-height:0;flex:1;scrollbar-width:thin}
-article,.group,.actions,footer,.meta{display:flex;align-items:center;gap:.55em}
-.group,article,footer{border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent);padding:.65em 0}
-.group{width:100%;text-align:left;min-height:44px}
-.group-lines{display:grid;gap:.4em;text-align:left}
-.group-line{display:flex;align-items:baseline;gap:.55em}
-.group-line>span:first-child{flex:0 0 .9em;text-align:center}
-.group:after{content:"›";opacity:.65;font-size:1.3em}
-.group[aria-expanded=true]:after{transform:rotate(90deg)}
+body{margin:0;background:transparent;color:var(--content-color,inherit);font-size:var(--font-size,1em);line-height:1.4}
+main{height:100vh;overflow:auto;scrollbar-width:thin;padding:var(--margin-top,.75em) var(--margin-side,.85em) var(--margin-bottom,.75em)}
+button{font:inherit;color:inherit;background:none;cursor:pointer;border:0;min-height:40px;padding:.35em}
+button:focus-visible{outline:2px solid var(--accent-color,currentColor)}
+section{border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent);padding:.45em 0}
+.heading,.line,.actions{display:flex;align-items:baseline;gap:.55em}
+.heading{align-items:center;width:100%;min-height:34px;text-align:left;padding:0}
+.heading:after{content:"›";opacity:.65;font-size:1.3em}
+.heading[aria-expanded=true]:after{transform:rotate(90deg)}
 .content{flex:1;min-width:0;overflow-wrap:anywhere}
-.meta,time,footer,.actions,#status{font-size:.92em}
-.meta{flex-wrap:wrap}
-time,footer span{opacity:.72}
-.kind,.heading,h2,p{font:inherit;margin:0}
-.kind:before{content:"●";margin-right:.45em;color:var(--accent-color,currentColor)}
-.Warnung:before{color:var(--warning-color,#e0a12e)}
-.Alarm:before,.issue{color:var(--error-color,currentColor)}
-.clear{color:var(--accent-color,currentColor)}
-p{white-space:pre-line;overflow-wrap:anywhere}
-h2{margin:.15em 0}
-.done{border:1px solid color-mix(in srgb,currentColor 25%,transparent);border-radius:50%;width:38px;min-height:38px;font-size:1.2em}
-footer,.actions{justify-content:space-between;border:0;flex-wrap:wrap}
+.mark{flex:0 0 1em;text-align:center}
+.ok{color:var(--success-color,#10bc96)}
+.issue,.Alarm{color:var(--error-color,#e14c44)}
+.Warnung{color:var(--warning-color,#e0a12e)}
+.running{color:var(--accent-color,currentColor)}
+.line{padding:.2em 0 .2em .45em}
+.meta,#status{font-size:.9em;opacity:.8}
+.actions{justify-content:space-between}
 [hidden],#status:empty{display:none}
 #confirm{padding:.5em 0}
-.details{padding-left:.8em}
 </style></head>
 <body>
-<main>
-<section id="confirm" hidden><div id="question"></div><div class="actions"><button id="cancel">Abbrechen</button><button id="yes">Erledigen</button></div></section>
-<section id="list" aria-label="Gruppen und Meldungen"></section>
-<footer id="footer" hidden><span id="count"></span><button id="all">Alle erledigen</button></footer>
-<p id="status" role="status"></p>
+<main id="main">
+<div id="confirm" hidden><div id="question"></div><div class="actions"><button id="cancel">Abbrechen</button><button id="yes">Alarm senden</button></div></div>
+<div id="list" aria-label="Aktuelle Zustände"></div>
+<div id="status" role="status"></div>
 </main>
 <script>
 const byId=id=>document.getElementById(id);
-let items=[], groups=[], active='', selected=[], alarmGroup='', timer;
+let groups=[], active='', alarmGroup='', timer;
 const initial=/*INITIAL*/[];
 function node(tag,text,cls){
-    const n=document.createElement(tag);
-    if(text!==undefined)n.textContent=text;
-    if(cls)n.className=cls;
-    return n;
+    const element=document.createElement(tag);
+    if(text!==undefined)element.textContent=text;
+    if(cls)element.className=cls;
+    return element;
 }
-function doneButton(task){
-    const btn=node('button','✓','done');
-    btn.title='Erledigt';
-    btn.setAttribute('aria-label',task.text+' – erledigen');
-    btn.onclick=()=>submitTasks([task.id]);
-    return btn;
+function mark(symbol,kind=''){
+    return node('span',symbol,'mark '+kind);
 }
-function cycleRow(machine){
-    const row=node('article'), content=node('div',undefined,'content');
-    const title=machine.phase==='idle' ? machine.device+' · Nicht in Betrieb' : machine.device+' '+machine.status;
-    content.append(node('h2',title));
-    if(machine.phase!=='idle'){
-        const times=['Start '+machine.start,'Ende '+machine.end,'Laufzeit '+machine.duration];
-        content.append(node('div',times.join(' · '),'meta'));
-    }
-    row.append(content);
-    return row;
-}
-function taskRow(task){
-    const row=node('article'), content=node('div',undefined,'content'), meta=node('div',undefined,'meta');
-    const date=new Date(task.time*1000);
-    const stamp=node('time',date.toLocaleString('de-CH',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}));
-    meta.append(node('span',task.priority,'kind '+task.priority),stamp);
-    if(task.resolved)meta.append(node('span','Entwarnt'));
-    content.append(meta,node('h2',task.title),node('p',task.text));
-    row.append(content,doneButton(task));
+function line(icon,text,extra){
+    const row=node('div',undefined,'line');
+    const label=node('div',text,'content');
+    if(extra)label.append(node('div',extra,'meta'));
+    row.append(icon,label);
     return row;
 }
 function render(){
-    const list=byId('list'), pos=list.scrollTop, shown=new Set();
+    const list=byId('list'), pos=byId('main').scrollTop;
     list.replaceChildren();
     for(const group of groups){
         const open=active===group.name;
-        const btn=node('button',undefined,'group');
+        const machines=group.name==='Fertigmelder';
+        const rows=[...group.items,...(group.machines||[])];
+        if(machines)rows.sort((a,b)=>a.order-b.order);
+        const block=node('section'), btn=node('button',undefined,'heading');
+        const title=machines?'Geräte':group.name;
+        const label=rows.length||group.invalid?title:group.summary;
+        const icon=group.invalid?mark('!','issue'):group.ok?mark('✓','ok'):machines?mark('▶','running'):mark('●');
         btn.setAttribute('aria-expanded',String(open));
-        const ok=group.ok===true && !group.invalid && !group.items.length;
-        const running=group.machines?.some(m=>m.phase!=='idle');
-        const mark=group.invalid?'!':ok?'✓':group.items.length?'●':running?'▶':'–';
-        const lines=group.lines?.length?group.lines:[group.summary||group.name];
-        const summary=node('span',undefined,'content group-lines');
-        for(const line of open?[group.name]:lines){
-            const entry=node('span',undefined,'group-line');
-            entry.append(node('span',mark,group.invalid?'issue':ok?'clear':''),node('span',line,'content'));
-            summary.append(entry);
-        }
-        btn.append(summary);
-        btn.onclick=()=>{active=open?'':group.name;byId('confirm').hidden=true;render();};
-        list.append(btn);
-        if(!open)continue;
-        const details=node('div',undefined,'details');
-        for(const issue of group.issues||[])details.append(node('article',issue,'issue'));
-        if(!group.items.length&&!group.machines?.length&&!group.issues?.length)details.append(node('article',group.total+' überwacht · Keine aktiven Meldungen'));
-        for(const item of [...group.items,...(group.machines||[])]){
-            const task=items.find(t=>t.id===item.taskId);
+        btn.append(icon,node('span',label,'content'));
+        btn.onclick=()=>{active=open?'':group.name;cancelAlarm();render();};
+        block.append(btn);
+        for(const item of rows){
             if(item.phase){
-                const view=cycleRow(item);
-                if(task){
-                    shown.add(task.id);
-                    view.append(doneButton(task));
-                }
-                details.append(view);
-            }else if(task){
-                shown.add(task.id);
-                const view=taskRow(task);
-                const live=node('div','Aktuell · '+item.value,'meta');
-                if(!task.text.includes(item.value))view.firstChild.append(live);
-                details.append(view);
+                const done=item.phase==='finished'||item.phase==='idle', pending=item.phase==='pending';
+                const times=[];
+                if(item.start && item.start!=='–')times.push('Start '+item.start);
+                if(item.duration && item.duration!=='–')times.push('Laufzeit '+item.duration);
+                block.append(line(done?mark('✓','ok'):mark(pending?'…':'▶','running'),
+                    item.device+' · '+item.status.replace(/^·\s*/,''),open?times.join(' · '):''));
             }else{
-                const row=node('article');
-                row.append(node('span',item.device||item.source,'content'),node('span',item.value));
-                details.append(row);
+                let value=item.value;
+                if(group.name==='Kontakte' && /^(geöffnet|offen|opened|open)$/i.test(value))value='offen';
+                block.append(line(mark('●',item.priority),item.device+' · '+value,open && item.source!==item.device?item.source:''));
             }
         }
-        if(group.items.length){
-            const alarm=node('button','Gruppenalarm senden');
-            alarm.onclick=askAlarm;
-            details.append(alarm);
+        for(const issue of group.issues||[])block.append(line(mark('!','issue'),issue));
+        const missing=group.invalid-(group.issues||[]).length;
+        if(missing>0)block.append(line(mark('!','issue'),missing+' nicht verfügbar'));
+        if(open){
+            block.append(node('div',group.total+' überwacht','meta'));
+            if(group.items.length){
+                const alarm=node('button','Gruppenalarm senden');
+                alarm.onclick=()=>askAlarm(group.name);
+                block.append(alarm);
+            }
         }
-        list.append(details);
+        list.append(block);
     }
-    for(const task of items)if(!shown.has(task.id))list.append(taskRow(task));
-    if(!items.length&&!groups.length)list.append(node('div','Keine offenen Meldungen'));
-    byId('footer').hidden=!items.length||!byId('confirm').hidden;
-    byId('all').hidden=items.length<2;
-    byId('count').textContent=items.length===1?'1 offene Meldung':items.length+' offene Meldungen';
-    list.scrollTop=pos;
+    if(!groups.length)list.append(node('div','Keine aktiven Meldungen'));
+    byId('main').scrollTop=pos;
 }
-function submitTasks(ids){
-    byId('confirm').hidden=true;
-    byId('status').textContent='Speichere …';
-    clearTimeout(timer);
-    timer=setTimeout(()=>{byId('status').textContent='Keine Bestätigung. Bitte erneut versuchen.';},8000);
-    requestAction('CompleteTasks',JSON.stringify(ids));
-}
-function askAlarm(){
-    alarmGroup=active;
-    byId('question').textContent='Alarm für die aktuell aktiven Melder in „'+active+'“ an alle Ziel-Visus senden?';
-    byId('yes').textContent='Alarm senden';
-    byId('confirm').hidden=false;
-    byId('footer').hidden=true;
-};
-byId('all').onclick=()=>{
+function cancelAlarm(){
     alarmGroup='';
-    byId('yes').textContent='Erledigen';
-    selected=items.map(t=>t.id);
-    byId('question').textContent=selected.length===1?'Diese Aufgabe erledigen?':'Alle '+selected.length+' Meldungen erledigen?';
-    byId('confirm').hidden=false;
-    byId('footer').hidden=true;
-};
-byId('cancel').onclick=()=>{byId('confirm').hidden=true;render();};
-byId('yes').onclick=()=>{
-    if(!alarmGroup)return submitTasks(selected);
     byId('confirm').hidden=true;
+}
+function askAlarm(name){
+    alarmGroup=name;
+    byId('question').textContent='Alarm für die aktiven Melder in „'+name+'“ an alle Ziel-Visus senden?';
+    byId('confirm').hidden=false;
+    byId('main').scrollTop=0;
+}
+byId('cancel').onclick=cancelAlarm;
+byId('yes').onclick=()=>{
+    if(!alarmGroup)return;
+    const name=alarmGroup;
+    cancelAlarm();
     byId('status').textContent='Alarm wird gesendet …';
     clearTimeout(timer);
-    timer=setTimeout(()=>{byId('status').textContent='Keine Bestätigung erhalten.'; render();},10000);
-    requestAction('GroupAlarm',alarmGroup);
+    timer=setTimeout(()=>{byId('status').textContent='Keine Bestätigung erhalten.';},10000);
+    requestAction('GroupAlarm',name);
 };
 function handleMessage(data){
     const next=typeof data==='string'?JSON.parse(data):data;
     if(!next)return;
     groups=next.groups||[];
+    if(!groups.some(g=>g.name===active))active='';
+    if(!groups.some(g=>g.name===alarmGroup&&g.items.length))cancelAlarm();
     clearTimeout(timer);
-    byId('status').textContent='';
-    items=Array.isArray(next)?next:next.tasks;
-    if(next.feedback)byId('status').textContent=next.feedback;
-    if(alarmGroup?!groups.some(g=>g.name===alarmGroup&&g.items.length):!items.length)byId('confirm').hidden=true;
+    byId('status').textContent=next.feedback||'';
     render();
 }
 handleMessage(initial);

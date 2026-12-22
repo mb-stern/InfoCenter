@@ -1,6 +1,6 @@
 # InfoCenter
 
-Das InfoCenter bündelt Meldungen, Alarme und offene Aufgaben in einer IP-Symcon-Kachel. Pro Regel wählst du Push, LaMetric, Voice Monkey, E-Mail und SMS einzeln oder zusammen. Auch eine reine Anzeige ist möglich.
+Das InfoCenter bündelt aktive Meldungen, Alarme und Gerätezustände in einer IP-Symcon-Kachel. Pro Regel wählst du Push, LaMetric, Voice Monkey, E-Mail und SMS einzeln oder zusammen. Auch eine reine Anzeige ist möglich.
 
 ## Installation
 
@@ -36,7 +36,7 @@ Zusatzbedingungen gelten immer für die Kachel und alle automatischen Ausgaben. 
 3. Bei Bedarf als Zusatzbedingung **Wechselrichter eingeschaltet** wählen.
 4. Den gewünschten Kanal aktivieren. Mit `Solarleistung aktuell {messwert}` erhältst du etwa „Solarleistung aktuell 1234 W“, wenn die Variable in Symcon die Einheit W hat.
 
-Die erste Meldung folgt nach einem vollständigen Intervall. Ist die Zusatzbedingung nicht mehr erfüllt, stoppt das Intervall. Beim erneuten Einschalten beginnt es von vorn. Die Kachel zeigt den aktuellen Wert ohne zusätzliche Aufgabe. Der Timer prüft alle 15 Sekunden. Verpasste Termine werden nicht gesammelt nachgesendet.
+Die erste Meldung folgt nach einem vollständigen Intervall. Ist die Zusatzbedingung nicht mehr erfüllt, stoppt das Intervall. Beim erneuten Einschalten beginnt es von vorn. Die Kachel zeigt den aktuellen Wert. Der Timer prüft alle 15 Sekunden. Verpasste Termine werden nicht gesammelt nachgesendet.
 
 ## SMS über Symcon
 
@@ -77,27 +77,21 @@ Unter **Melder finden und gruppieren → Variablen analysieren** erscheinen für
 
 Die Liste zeigt für jede Gruppe eine Zusammenfassung. Sind alle überwachten Kontakte als geschlossen gemeldet, erscheint eine einzige Zeile „Alle Kontakte geschlossen“. Bei offenen Kontakten erscheinen die betroffenen Fenster und Türen mit Namen. Unbekannte Zustände oder fehlende Werte ergeben keine pauschale Entwarnung. Ein Tipp auf die Zeile öffnet die Gruppe. Grundlage sind die letzten Symcon-Werte der aktiven Regeln. Die Kachel zeigt gelöschte Variablen mit der zuletzt gespeicherten Bezeichnung und ID, fehlende Erstwerte, Instanzfehler und gemeldete Nichterreichbarkeit. Ohne Gruppe erscheinen diese Hinweise unter **Kommunikation**. Bei HomeMatic wird auch UNREACH auf Kanal 0 derselben Geräteadresse und Verbindung geprüft. Ohne Statussignal ist eine Funkstörung nicht zuverlässig erkennbar. Ein unveränderter Zustand allein gilt nicht als Fehler.
 
-Ein Tipp auf die Gruppe klappt die aktiven Melder direkt in der Liste auf und wieder zu. Eine offene Meldung steht dann beim zugehörigen Melder und entfällt unten. Der Haken erledigt die Meldung. Der Live-Zustand bleibt unabhängig davon sichtbar.
+Ein Tipp auf die Gruppe blendet zusätzliche Details ein oder aus. Alle aktuellen Meldungen stehen direkt unter der jeweiligen Rubrik.
 
 - **Aktiv** muss auch für reine Anzeige eingeschaltet sein. Schalte alle Ausgaben aus, wenn der Melder nur in der Gruppe erscheinen soll. Hierfür ist keine Ziel-Visu erforderlich. Bestehende Regeln bleiben ohne Gruppe mit automatischem Versand erhalten.
-- **Alarm senden** erscheint bei aktiven Meldern. Nach Bestätigung prüft das Modul den aktuellen Stand und sendet je globaler Ziel-Visu einen Sammelalarm mit Alarmton. Dabei werden auch reine Anzeigemelder der Gruppe berücksichtigt. Die Nachricht ist auf 256 Zeichen begrenzt. Der manuelle Alarm erzeugt keine zusätzliche Aufgabe.
+- **Alarm senden** erscheint bei aktiven Meldern. Nach Bestätigung prüft das Modul den aktuellen Stand und sendet je globaler Ziel-Visu einen Sammelalarm mit Alarmton. Dabei werden auch reine Anzeigemelder der Gruppe berücksichtigt. Die Nachricht ist auf 256 Zeichen begrenzt.
 - Die Kachel ist gemeinsam. Wer sie bedienen darf, kann auch Gruppenalarme an die eingerichteten Ziel-Visus auslösen.
 
-## Aufgaben in der Kachel-Visualisierung
+## Kachel-Visualisierung
 
-Oben steht der aktuelle Zustand der Gruppen. Mehrere Meldungen erscheinen jeweils in einer eigenen Zeile. Die Gruppe **Fertigmelder** mit Waschmaschine, Tumbler und weiteren Geräten steht immer am Ende der Gruppen. Beim Aufklappen ersetzt die Detailansicht die Kurzmeldungen dieser Gruppe.
+Füge die Instanz **InfoCenter** als eigene Kachel zur gewünschten Visualisierung hinzu. Sie übernimmt Schrift und Farben des Symcon-Themes.
 
-Darunter stehen offene Aufgaben zum Quittieren, zum Beispiel versendete Batteriewarnungen, Sensoralarme oder Fertigmeldungen. Beim Öffnen der zugehörigen Gruppe erscheint eine aktive Aufgabe direkt beim Gerät. Kontakte und Intervallmeldungen erzeugen keine Aufgaben.
-
-Füge die Instanz **InfoCenter** als eigene Kachel zur gewünschten Visualisierung hinzu. Die HTML-SDK-Kachel übernimmt Schrift, Abstände und Farben vom Symcon-Theme. Alle Visualisierungen derselben Instanz teilen sich die Liste und den Erledigt-Status.
-
-- Die Liste beginnt mit neuen, von Symcon zum Versand angenommenen Regelmeldungen. Alte Pushs werden nicht nachträglich importiert. Tests erzeugen keine Aufgabe.
-- Pro Regel gibt es höchstens eine offene Aufgabe, auch beim Versand an mehrere Visus. Die neueste steht oben. Eine erneute Auslösung aktualisiert den Eintrag. Der Leeralarm ersetzt die vorherige Batteriewarnung.
-- **✓** entfernt die einzelne Aufgabe. **Alle erledigen** verlangt eine Bestätigung und erfasst nur die beim ersten Klick offenen Meldungen. Später eingehende Aufgaben bleiben erhalten.
-- In der Gruppe **Kontakte** stehen offene Fenster und Türen direkt oben mit Namen. Beim Schliessen verschwindet der Hinweis ohne Quittierung. Push, LaMetric und Sprachansagen bleiben unabhängig davon verfügbar.
-- Bei **Batterien** und **Warnmeldung** oder **Warnmeldungen** zeigt die Kachel einen Haken, wenn alle Werte verfügbar und keine Warnungen aktiv sind. In der Gruppe **Batterien** zählt die Übersicht die aktuell aktiven Melder. Entwarnte Batteriemeldungen verschwinden automatisch. Quittierte, weiterhin aktive Batterien zählen bis zur Erholung des Messwerts weiter.
-- Bei anderen Gruppen bleibt der Eintrag nach Ende der Bedingung als entwarnt sichtbar, bis du ihn erledigst. Bestätigen verändert weder den Gerätewert noch die Push-Historie auf dem Telefon. Eine bereits erledigte Meldung erscheint erst bei einer neuen Auslösung oder einer Eskalation wieder.
-- Die Liste wird in der Instanz gespeichert. Platziere die Kachel nur auf Visus, deren Nutzer alle Meldungen lesen und bestätigen dürfen.
+- Jede aktive Meldung erscheint genau einmal unter ihrer Rubrik. Bei normalem Zustand verschwindet sie automatisch. Ein grüner Haken zeigt an, dass alles in Ordnung ist. Störungen und fehlende Messwerte bleiben sichtbar.
+- Aktive Regeln ohne eigene Gruppe erscheinen unter **Meldungen**. Bei **Kontakte** siehst du nur offene Fenster und Türen. **Batterien** zeigt die betroffenen Geräte mit dem aktuellen Wert.
+- Unter **Geräte** am Ende der Kachel hat jeder aktive Fertigmelder eine eigene Zeile. Die Reihenfolge bleibt beim Starten und Beenden eines Geräts gleich.
+- Tippe auf eine Rubrik für zusätzliche Informationen und den manuellen Gruppenalarm. Der Haken ist eine Statusanzeige. Eine Quittierung ist nicht erforderlich.
+- Beim Update entfällt die bisherige Aufgabenansicht. Bereits versendete Nachrichten bleiben auf dem jeweiligen Endgerät erhalten.
 
 ## Regel bearbeiten
 
@@ -135,9 +129,9 @@ Die Wartezeit gilt nur für die beiden genannten Vergleiche. 0 Minuten meldet so
 
 Für reine Kachelanzeige behalte die Gruppe **Fertigmelder**, aktiviere die Regel und deaktiviere alle Ausgaben.
 
-In Ruhe zeigt die Kachel „Keine Geräte in Betrieb“. Während des Programms siehst du zum Beispiel „Waschmaschine läuft seit 42 Minuten“. In der Wartezeit zeigt sie „Ende wird geprüft“. Steigt die Leistung wieder an, läuft die Zeit mit dem ursprünglichen Start weiter. Nach der Bestätigung steht dort etwa „Waschmaschine fertig um 20:15 Uhr“. Die Uhrzeit bezieht sich auf den Beginn der bestätigten Ruhephase.
+Vor dem ersten erkannten Lauf zeigt die Kachel beim Gerät „Nicht in Betrieb“. Während des Programms siehst du zum Beispiel „Waschmaschine läuft seit 42 Minuten“. In der Wartezeit zeigt sie „Ende wird geprüft“. Steigt die Leistung wieder an, läuft die Zeit mit dem ursprünglichen Start weiter. Nach Ablauf der Wartezeit steht dort etwa „Waschmaschine fertig um 20:15 Uhr“. Die Uhrzeit bezieht sich auf den Beginn der bestätigten Ruhephase.
 
-Tippe auf die Gruppenzeile für die einzelnen Geräte mit Start, Ende und Laufzeit. Unbekannte Zeiten erscheinen als „–“. Die Fertigmeldung bleibt in der Gruppe bis zum nächsten Lauf sichtbar, auch nach dem Quittieren der Aufgabe. Ohne Quittierung gibt es keine wiederholte Erinnerung. Beim Neustart erscheint die bisherige Aufgabe als „Entwarnt“. Beim nächsten Programmende ersetzt die neue Fertigmeldung die alte Aufgabe. **Markierte Regel testen** zeigt den aktuellen Wert, ohne einen Lauf zu simulieren.
+Tippe auf **Geräte**, um Startzeit und Laufzeit einzublenden. Nach dem Ende bleibt die Zeile mit grünem Haken und Endzeit sichtbar. Beim nächsten Lauf wird sie automatisch auf „läuft“ gesetzt. Jedes Programmende löst die gewählten Nachrichten erneut aus. **Markierte Regel testen** zeigt den aktuellen Wert, ohne einen Lauf zu simulieren.
 
 ## Melder finden
 
@@ -198,7 +192,7 @@ Jeder Kanal hat eigene editierbare Felder. Neue Regeln verwenden für Push `{mel
 
 ## Automatische Meldungen
 
-Neue Aufgaben und Push-Nachrichten verwenden denselben Text. Die Live-Gruppen zeigen den aktuellen Zustand mit derselben Gerätebezeichnung. Das InfoCenter ermittelt Gerät und Standort aus dem Objektpfad. Bei einem flachen Objektbaum stehen entsprechend weniger Ortsangaben zur Verfügung.
+Die Live-Gruppen zeigen den aktuellen Zustand mit derselben Gerätebezeichnung. Das InfoCenter ermittelt Gerät und Standort aus dem Objektpfad. Bei einem flachen Objektbaum stehen entsprechend weniger Ortsangaben zur Verfügung.
 
 Beispiel für einen Test bei voller Batterie
 
@@ -208,7 +202,7 @@ Beispiel für einen Test bei voller Batterie
 
 Beim Öffnen der Konfiguration werden die beiden alten Standardtexte „Batterie prüfen“ und „Batterie wechseln“ durch `{meldung}` ersetzt. Eigene Texte bleiben erhalten. Bei Unterschreiten der Wechselgrenze lautet der automatische Titel „Batterie wechseln“, an der Leergrenze „Batterie leer“. Fenster und Türen verwenden ihre Zustandsbezeichnungen. Beim Test eines trockenen Wassersensors erscheint kein aktiver Wasseralarm. Bei Kommunikationsproblemen zeigt der Test die Störung an.
 
-Unter **Gerätebezeichnung** kannst du den automatisch aus dem Objektpfad ermittelten Namen überschreiben. Bereits gespeicherte Aufgaben behalten ihren Text.
+Unter **Gerätebezeichnung** kannst du den automatisch aus dem Objektpfad ermittelten Namen überschreiben.
 
 ## Live-Vorschau und Platzhalter
 
@@ -232,11 +226,11 @@ Die Spalte **Nachricht** zeigt beim Öffnen, Hinzufügen und Bearbeiten den Text
 
 Unter jeder aktivierten Ausgabe erscheint beim Öffnen und Bearbeiten der Regel die Vorschau mit dem aktuellen Variablenwert. Sobald Symcon eine Feldänderung meldet, aktualisiert sich die Vorschau automatisch. Dabei wird nichts verschickt. **Verfügbare Platzhalter** zeigt die Ersetzungen für diesen Kanal. Für LaMetric, Voice Monkey, E-Mail und SMS stehen zusätzlich der aufgelöste Push-Titel `{titel}` und der Push-Text `{nachricht}` zur Verfügung. Die Vorschau berücksichtigt die automatische Textbildung, die Zustandsbezeichnungen und die Längenbegrenzung für Push.
 
-Auch die Entwarnung verwendet zur Vorschau den aktuellen Wert. Der spätere Zustand wird nicht simuliert. Die Vorschau sendet nichts und erzeugt keine Aufgabe. Bei einer Änderung am Sensor den Dialog erneut öffnen oder ein Textfeld bearbeiten, um den Wert neu einzulesen.
+Auch die Entwarnung verwendet zur Vorschau den aktuellen Wert. Der spätere Zustand wird nicht simuliert. Die Vorschau sendet nichts. Bei einer Änderung am Sensor den Dialog erneut öffnen oder ein Textfeld bearbeiten, um den Wert neu einzulesen.
 
 ## Testversand
 
-Im Regeldialog steht direkt unter jeder Entwarnung ein eigener Testbutton. **Push testen**, **LaMetric testen**, **Testansage senden**, **E-Mail testen** und **SMS testen** verwenden den aktuellen Variablenwert und die noch nicht gespeicherten Texte der Regel. Jeder Test sendet nur über diesen Kanal und erzeugt keine Aufgabe. Die globalen Verbindungsdaten und Ziel-Visus müssen bereits gespeichert sein.
+Im Regeldialog steht direkt unter jeder Entwarnung ein eigener Testbutton. **Push testen**, **LaMetric testen**, **Testansage senden**, **E-Mail testen** und **SMS testen** verwenden den aktuellen Variablenwert und die noch nicht gespeicherten Texte der Regel. Jeder Test sendet nur über diesen Kanal. Die globalen Verbindungsdaten und Ziel-Visus müssen bereits gespeichert sein.
 
 Bei „Fenster geöffnet“ bedeutet Entwarnung, dass die Bedingung nicht mehr erfüllt ist. Das ist normalerweise beim Schliessen der Fall. Auch ein Wechsel auf „Gekippt“ kann die Bedingung beenden. Die Entwarnung wird nur nach erfolgreicher Meldung und mit eingetragenem Entwarnungstext gesendet.
 
@@ -246,7 +240,7 @@ Der Test funktioniert auch bei deaktivierten Regeln. Er überspringt die Auslös
 
 ## Nachrichtenkanäle
 
-Unten im Menü **Nachrichtenkanäle** richtest du **Push**, **LaMetric** und **Voice Monkey** unabhängig voneinander ein. Wähle je Regel einen, mehrere oder keinen Kanal. Für eine reine Anzeige in der Kachel reicht eine Gruppe. Nur für Push brauchst du eine Visualisierung. Das InfoCenter spricht beide Schnittstellen direkt per HTTP POST mit PHP cURL an. Zusätzliche Symcon-Module sind dafür nicht erforderlich.
+Unten im Menü **Nachrichtenkanäle** richtest du **Push**, **LaMetric**, **Voice Monkey**, **E-Mail** und **SMS** unabhängig voneinander ein. Wähle je Regel einen, mehrere oder keinen Kanal. Für eine reine Anzeige in der Kachel reicht eine Gruppe. Nur für Push brauchst du eine Visualisierung. Das InfoCenter spricht LaMetric und Voice Monkey direkt über PHP cURL an. E-Mail und SMS nutzen die eingerichteten Symcon-Instanzen.
 
 1. **LaMetric TIME** — Nur die IP-Adresse des Geräts eingeben, z. B. `192.168.1.50`. Das InfoCenter ergänzt Protokoll, Port und Pfad automatisch. Den API-Schlüssel im separaten Feld eintragen und **Schlüssel prüfen** wählen. Nur in einem vertrauenswürdigen lokalen Netz verwenden, da die Übertragung unverschlüsselt erfolgt. [Lokale LaMetric-API](https://lametric-documentation.readthedocs.io/en/latest/guides/first-steps/first-local-notification.html)
 2. **Voice Monkey** — die voreingestellte URL `https://api-v3.voicemonkey.io/announce` verwenden, API-Token eintragen. Prüfung und Test funktionieren sofort mit den aktuellen Formulareingaben. Mit **Token prüfen und Lautsprecher laden** rufst du die [Geräteliste](https://voicemonkey.io/docs/api/devices) ohne Ansage ab. Die Liste zeigt alle gefundenen Lautsprecher. Markiere eine Zeile und klicke auf **Testansage senden**. Nur dieser Lautsprecher erhält die Testansage. Mit **Übernehmen** speicherst du die Geräteliste.
@@ -256,7 +250,7 @@ Unten im Menü **Nachrichtenkanäle** richtest du **Push**, **LaMetric** und **V
    Voice Monkey zählt jeden Lautsprecher als eigene Anfrage. Die Sprachausgabe übermittelt den Meldungstext samt enthaltenen Geräte- und Ortsangaben an Voice Monkey. Nur vertrauenswürdige URLs verwenden. Token gehören ins Passwortfeld, nicht in die URL. [Announcement API](https://voicemonkey.io/docs/api/announcement)
    Verwalte die Geräte in Voice Monkey. Nach Änderungen die Liste neu laden und übernehmen. Entfernte Geräte verschwinden bei erfolgreichem Neuladen. Prüfe danach die Regeln, die solche Geräte verwenden.
 
-   **Schlüssel prüfen** liest nur den [LaMetric-Gerätestatus](https://lametric-documentation.readthedocs.io/en/latest/reference-docs/device-state.html). **Testnachricht senden** zeigt eine Nachricht auf LaMetric an. **Testansage senden** spricht auf dem markierten Lautsprecher. Beide Tests sind unabhängig von Regeln und erzeugen keine Aufgabe.
+   **Schlüssel prüfen** liest nur den [LaMetric-Gerätestatus](https://lametric-documentation.readthedocs.io/en/latest/reference-docs/device-state.html). **Testnachricht senden** zeigt eine Nachricht auf LaMetric an. **Testansage senden** spricht auf dem markierten Lautsprecher. Beide Tests sind unabhängig von Regeln.
 
 3. Übernehmen und die Regel öffnen. Jede konfigurierte Ausgabe hat einen eigenen Schalter. Push, LaMetric, Sprache, E-Mail und SMS lassen sich frei kombinieren. Nur Push benötigt eine Ziel-Visu. Beispiel Waschmaschine: Gruppe **Fertigmelder**, Push einschalten, **Auf LaMetric anzeigen** und **Über Voice Monkey ansagen** aktivieren.
 4. **Markierte Regel testen** sendet wirklich über die eingeschalteten Ausgaben, auch bei deaktivierter Regel. Der Text kann hörbar vorgelesen werden. Die Bestätigung zeigt die Annahme durch den Dienst. Eine tatsächliche Wiedergabe lässt sich daraus nicht ableiten.
