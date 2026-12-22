@@ -14,17 +14,17 @@ Das InfoCenter hiess bisher PushZentrale. Bibliotheks-ID, Modul-ID und Funktions
 
 ## Zusatzbedingungen
 
-Klappe direkt unter **Variable** den Abschnitt **Zusatzbedingungen** auf. Schalte **Bedingungen aktiv** ein und füge über **+** eine Zeile pro Bedingung hinzu. Wähle jeweils die Variable und den gewünschten Zustand oder Vergleichswert. Bestehende Einzelbedingungen erscheinen als erste Zeile.
+Klappe direkt unter **Variable** den Abschnitt **Zusatzbedingungen** auf. Füge über **+** eine Zeile pro Bedingung hinzu. Wähle jeweils die Variable und den gewünschten Zustand oder Vergleichswert. Bestehende Einzelbedingungen erscheinen als erste Zeile.
 
 - **Alle Bedingungen (UND)** erfordert, dass jede Zeile zutrifft.
 - **Mindestens eine Bedingung (ODER)** lässt bereits einen Treffer genügen.
 
-Die Regel prüft die Bedingungen bei Änderungen der beteiligten Variablen. Zum Pausieren der Zusatzbedingungen kannst du den Schalter ausschalten und die Liste behalten. Bleibt der Schalter bei leerer Liste eingeschaltet, meldet das InfoCenter einen Konfigurationsfehler.
+Die Regel prüft die Bedingungen bei Änderungen der beteiligten Variablen. Eine leere Liste bedeutet, dass nur der Hauptauslöser gilt. Die erste Zeile aktiviert die Zusatzbedingung automatisch. Ab zwei Zeilen erscheint die Auswahl zwischen UND und ODER. Auch früher pausierte Einträge gelten, solange sie in der Liste stehen.
 
 Beispiel für eine Warnung bei offenem Fenster während der Abwesenheit
 
 1. Fensterkontakt als Variable und **Geöffnet** als Auslöser wählen.
-2. Unter **Zusatzbedingungen** die Bedingungen aktivieren. Für **Anwesenheit** den Zustand **Abwesend** wählen. Soll die Warnung nur bei eingeschalteter Heizung erfolgen, füge **Heizung → Ein** hinzu und wähle **Alle Bedingungen (UND)**.
+2. Unter **Zusatzbedingungen** über **+** für **Anwesenheit** den Zustand **Abwesend** wählen. Soll die Warnung nur bei eingeschalteter Heizung erfolgen, füge **Heizung → Ein** hinzu und wähle **Alle Bedingungen (UND)**.
 3. **Auch für den Versand verwenden** eingeschaltet lassen. Das Fenster erscheint bei Abwesenheit in der Kachel und die Warnung geht über die gewählten Kanäle raus. Auch ein bereits offenes Fenster löst die Warnung aus, sobald du gehst.
 
 Schaltest du die Versandbedingung aus, filtern die Zusatzbedingungen nur die Kachel. Manuelle Tests senden unabhängig von beiden Bedingungen.
