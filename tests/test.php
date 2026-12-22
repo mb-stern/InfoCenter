@@ -1184,7 +1184,7 @@ check($m->status===201 && $form['actions'][0]['visible'] && str_contains($form['
 $m->mailTargets=[['MailID'=>91]];
 $m->rules=[['GateID'=>9999]+$rule];
 $m->ApplyChanges();
-check($m->status===201 && str_contains($m->fields['RuleErrors'],'Zweite Variable'),'Gelöschte Zusatzvariable sichtbar');
+check($m->status===201 && str_contains($m->fields['RuleErrors'],'Bedingung 1 – Variable fehlt'),'Gelöschte Zusatzvariable sichtbar');
 $values[1]=true;
 $values[201]=1;
 $m->rules=[['GateSend'=>false]+$rule];
@@ -1222,11 +1222,12 @@ $values[4]=0;
 $m->Tick();
 check(!current(json_decode($m->history,true)) && !$m->tile,'Intervall beim Sperren zurücksetzen');
 $dialog=array_column(json_decode($m->RuleEditor(json_encode($solar)),true),null,'name');
-check($dialog['GateValue']['visible'] && $dialog['IntervalMinutes']['visible'] && !$dialog['Limit']['visible'] && !isset($dialog['MailID']) && $dialog['TestMail']['visible'] && str_contains($dialog['PreviewMail']['caption'],'1234 W'),'Dialog mit Zusatzbedingung, Intervall und Mailvorschau');
-foreach (['UseGate','GateOp','GateID','ToMail','MailText','MailSubject'] as $field) {
+$gateFields=array_column($dialog['GatePanel']['items'],null,'name');
+check($gateFields['GateList']['values'][0]['GateValue']==='0,5' && $dialog['IntervalMinutes']['visible'] && !$dialog['Limit']['visible'] && !isset($dialog['MailID']) && $dialog['TestMail']['visible'] && str_contains($dialog['PreviewMail']['caption'],'1234 W'),'Dialog mit Zusatzbedingung, Intervall und Mailvorschau');
+foreach (['ToMail','MailText','MailSubject'] as $field) {
     token_get_all('<?php '.$dialog[$field]['onChange'],TOKEN_PARSE);
 }
-$m->UpdatePreview(json_encode(['_field'=>'GateID','GateID'=>201]+$solar));
+$m->GateVariableChanged(201);
 check(in_array('Status 3',array_column($m->fields['GateOpOptions'],'value')),'Assoziationen der zweiten Variable auswählbar');
 $m->rules=[['IntervalMinutes'=>0]+$solar];
 $m->ApplyChanges();
@@ -1240,9 +1241,9 @@ $editorModule->ApplyChanges();
 $savedForm=json_decode($editorModule->GetConfigurationForm(),true,512,JSON_THROW_ON_ERROR);
 $savedRow=$savedForm['elements'][0]['values'][0];
 $d=$open($savedRow);
-check(!array_diff_assoc($solar,$savedRow) && $d['MailText']['visible'] && $d['GateOp']['visible'] && $d['IntervalMinutes']['visible'],'Regel mit Intervall, SMTP und Zusatzbedingung wieder öffnen');
-$runEditor($d['UseGate']['onChange'],['UseGate'=>false]+$savedRow);
-check(!$editorModule->fields['GateIDVisible'] && !$editorModule->fields['GateSendVisible'],'Zusatzbedingung direkt ausblenden');
+check(!array_diff_assoc($solar,$savedRow) && $d['MailText']['visible'] && array_column($d['GatePanel']['items'],null,'name')['GateList']['visible'] && $d['IntervalMinutes']['visible'],'Regel mit Intervall, SMTP und Zusatzbedingung wieder öffnen');
+$runEditor(array_column($d['GatePanel']['items'],null,'name')['UseGate']['onChange'],['UseGate'=>false]+$savedRow);
+check(!$editorModule->fields['GateListVisible'] && !$editorModule->fields['GateSendVisible'],'Zusatzbedingung direkt ausblenden');
 $runEditor($d['ToMail']['onChange'],['ToMail'=>false]+$savedRow);
 check(!$editorModule->fields['MailTextVisible'] && !$editorModule->fields['TestMailVisible'],'E-Mail direkt ausblenden');
 $runEditor($d['Op']['onChange'],['Op'=>'<']+$savedRow);
@@ -1337,3 +1338,59 @@ $choice['MailSelection']='[92]';
 $editorModule->TestChannel('Mail',json_encode($choice));
 check(count($mailOut)===3 && count($open($choice)['MailChoices']['items'])===1,'Zentral deaktiviertes Ziel bleibt gesperrt');
 check(!$open(['ToMail'=>false])['MailChoices']['visible'],'SMTP-Auswahl bei deaktiviertem E-Mail-Kanal ausblenden');
+
+function PZST_StoreConditions(int $id,string $rows): void {
+    $GLOBALS['editorModule']->StoreConditions($rows);
+}
+function PZST_ConditionEditor(int $id,int $source,string $op): string {
+    return $GLOBALS['editorModule']->ConditionEditor($source,$op);
+}
+$editorModule=new OutputTest();
+$oldGate=['GateID'=>201,'GateOp'=>'Status 3','GateValue'=>''];
+$row=['Source'=>1,'Enabled'=>true,'AutoPush'=>true,'Op'=>'Ein','GroupName'=>'Sensoren','UseGate'=>true,'GateSend'=>true]+$oldGate;
+$form=$open($row);
+$panel=$form['GatePanel'];
+check($panel['type']==='ExpansionPanel' && !$panel['expanded'] && array_search('GatePanel',array_keys($form))===array_search('Source',array_keys($form))+1,'Zusatzbedingungen direkt unter Variable eingeklappt');
+$list=array_column($panel['items'],null,'name')['GateList'];
+check($list['values']===[$oldGate] && $list['add'] && $list['delete'],'Einzelbedingung als erste bearbeitbare Zeile');
+$id=32997;
+$GateList=$oldGate;
+$conditionFields=array_column(eval($list['form']),null,'name');
+check(in_array('Status 3',array_column($conditionFields['GateOp']['options'],'value')) && !$conditionFields['GateValue']['visible'],'Zeileneditor zeigt Assoziationen ohne Vergleichswert');
+$second=['GateID'=>4,'GateOp'=>'>','GateValue'=>'0,5'];
+$runEditor($list['onAdd'],['GateList'=>[$oldGate,$second]]);
+$row['GateRows']=$editorModule->fields['GateRows'];
+check(json_decode($row['GateRows'],true)===[$oldGate,$second],'Mehrere Bedingungen in Regel speichern');
+$values[1]=true;
+$values[201]=3;
+$values[4]=0;
+$out=[];
+$m=new InfoCenter();
+$m->rules=[$row];
+$m->ApplyChanges();
+$m->Tick();
+check(!$out && !$m->tile && isset($m->watch[201],$m->watch[4]),'UND sperrt bei nur einem Treffer und überwacht beide Variablen');
+$values[4]=1;
+$m->MessageSink(time(),4,VM_UPDATE,[1,true]);
+check(count($out)===1 && count($m->tile['tasks'])===1,'UND öffnet bei Änderung der zweiten Zusatzvariable');
+$values[201]=1;
+$m->MessageSink(time(),201,VM_UPDATE,[1,true]);
+check(!$m->tile,'Erste Zusatzvariable sperrt die Kachel wieder');
+$m=new InfoCenter();
+$m->rules=[['GateMode'=>'any']+$row];
+$out=[];
+$m->ApplyChanges();
+$m->Tick();
+check(count($out)===1,'ODER benötigt nur einen erfüllten Vergleich');
+$values[4]=0;
+$m->MessageSink(time(),4,VM_UPDATE,[0,true]);
+check(!$m->tile,'ODER schliesst ohne Treffer');
+$runEditor($list['onEdit'],['GateList'=>[$oldGate,['GateID'=>9999]+$second]]);
+$m->rules=[['GateRows'=>$editorModule->fields['GateRows']]+$row];
+$m->ApplyChanges();
+check($m->status===201 && str_contains($m->fields['RuleErrors'],'Bedingung 2'),'Fehler nennt die betroffene Bedingung');
+$runEditor($list['onDelete'],['GateList'=>[]]);
+$row['GateRows']=$editorModule->fields['GateRows'];
+$m->rules=[$row];
+$m->ApplyChanges();
+check($row['GateRows']==='[]' && $m->status===201 && str_contains($m->fields['RuleErrors'],'hinzufügen'),'Letzte Zeile gelöscht, frühere Einzelbedingung bleibt gelöscht');

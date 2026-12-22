@@ -535,6 +535,64 @@ class InfoCenter extends IPSModuleStrict
         return $options;
     }
 
+    private function gateList(array $draft, bool $visible): array
+    {
+        $sync = '$entries = []; foreach ($GateList as $entry) { $entries[] = [
+            "GateID"=>(int) $entry["GateID"], "GateOp"=>(string) $entry["GateOp"],
+            "GateValue"=>(string) ($entry["GateValue"] ?? "")]; }
+            PZST_StoreConditions($id, json_encode($entries, JSON_THROW_ON_ERROR));';
+        $form = 'return json_decode(PZST_ConditionEditor($id, (int) ($GateList["GateID"] ?? 0),
+            (string) ($GateList["GateOp"] ?? "Ein")), true, 512, JSON_THROW_ON_ERROR);';
+        return [
+            'type'=>'List','name'=>'GateList','caption'=>'Bedingungen','visible'=>$visible,
+            'add'=>true,'delete'=>true,'rowCount'=>3,'loadValuesFromConfiguration'=>false,
+            'columns'=>[
+                ['name'=>'GateID','caption'=>'Variable','width'=>'auto','add'=>0,'edit'=>['type'=>'SelectVariable']],
+                ['name'=>'GateOp','caption'=>'Vergleich','width'=>'115px','add'=>'Ein','edit'=>['type'=>'ValidationTextBox']],
+                ['name'=>'GateValue','caption'=>'Wert','width'=>'90px','add'=>'','edit'=>['type'=>'ValidationTextBox']]
+            ],
+            'form'=>$form,'values'=>$this->conditions($draft),
+            'onAdd'=>$sync,'onEdit'=>$sync,'onDelete'=>$sync
+        ];
+    }
+
+    public function StoreConditions(string $Rows): void
+    {
+        $this->UpdateFormField('GateRows', 'value', $Rows);
+    }
+
+    public function ConditionEditor(int $Source, string $Op): string
+    {
+        $options = $this->choices($Source);
+        if (!in_array($Op, array_column($options, 'value'), true)) {
+            $options[] = ['caption'=>$Op.' (bisher)','value'=>$Op];
+        }
+        return json_encode([
+            ['type'=>'SelectVariable','name'=>'GateID','caption'=>'Variable',
+                'onChange'=>'PZST_GateVariableChanged($id, (int) $GateID);'],
+            ['type'=>'Select','name'=>'GateOp','caption'=>'Bedingung','options'=>$options,
+                'onChange'=>'PZST_GateOperatorChanged($id, (string) $GateOp);'],
+            ['type'=>'ValidationTextBox','name'=>'GateValue','caption'=>'Vergleichswert','visible'=>$this->needsLimit($Op)]
+        ], JSON_THROW_ON_ERROR);
+    }
+
+    public function GateVariableChanged(int $Source): void
+    {
+        $options = $this->choices($Source);
+        $this->UpdateFormField('GateOp', 'options', json_encode($options));
+        $this->UpdateFormField('GateOp', 'value', $options[0]['value']);
+        $this->UpdateFormField('GateValue', 'value', '');
+        $this->GateOperatorChanged($options[0]['value']);
+    }
+
+    public function GateOperatorChanged(string $Op): void
+    {
+        $this->UpdateFormField('GateValue', 'visible', $this->needsLimit($Op));
+        if (!$this->needsLimit($Op)) {
+            $this->UpdateFormField('GateValue', 'value', '');
+        }
+    }
+
     private function needsLimit(string $op): bool
     {
         return in_array($op, ['=', '!=', '<', '<=', '>', '>='], true);
@@ -579,11 +637,8 @@ class InfoCenter extends IPSModuleStrict
             $options[] = ['caption'=>$Op . ' (bisher)', 'value'=>$Op];
         }
         foreach ($form as &$field) {
-            if ($field['name'] === 'GateOp') {
-                $field['options'] = $this->choices((int) ($draft['GateID'] ?? 0));
-            }
-            if (in_array($field['name'], ['GateID','GateOp','GateValue','GateSend'], true)) {
-                $field['visible'] = $gate && ($field['name'] !== 'GateValue' || $this->needsLimit($draft['GateOp'] ?? 'Ein'));
+            if (in_array($field['name'], ['GateMode','GateSend'], true)) {
+                $field['visible'] = $gate;
             } elseif (in_array($field['name'], ['MailSubject','MailText','MailClear'], true)) {
                 $field['visible'] = $mail;
             } elseif (in_array($field['name'], self::PUSH_FIELDS, true)) {
@@ -634,8 +689,8 @@ class InfoCenter extends IPSModuleStrict
             $input = ($layout[$input['name']] ?? []) + $input;
         }
         unset($input);
-        $order = array_flip(['Enabled','Source','DeviceLabel','GroupName','CustomGroup','SensorKind',
-            'BatteryMode','CellType','Op','Limit','StageEmpty','FinishMinutes','Finish','IntervalMinutes','UseGate','GateID','GateOp','GateValue','GateSend']);
+        $order = array_flip(['Enabled','Source','UseGate','GateMode','GateSend','DeviceLabel','GroupName','CustomGroup','SensorKind',
+            'BatteryMode','CellType','Op','Limit','StageEmpty','FinishMinutes','Finish','IntervalMinutes']);
         usort($form, static fn($a, $b) => ($order[$a['name']] ?? 99) <=> ($order[$b['name']] ?? 99));
         $position = array_search('ToVoiceMonkey', array_column($form, 'name'), true);
         array_splice($form, $position + 1, 0, $extra);
@@ -671,7 +726,7 @@ class InfoCenter extends IPSModuleStrict
         foreach ($form as $field) {
             if (in_array($field['name'], ['Source','DeviceLabel','Op','Limit','GroupName','CustomGroup','Priority','Title','Body','Clear',
                 'DisplayText','DisplayClear','SpeechText','SpeechClear','BatteryMode','StageEmpty','CellType','FinishMinutes','SensorKind',
-                'AutoPush','ToLaMetric','ToVoiceMonkey','ToMail','MailSubject','MailText','MailClear','UseGate','GateID','GateOp'], true)) {
+                'AutoPush','ToLaMetric','ToVoiceMonkey','ToMail','MailSubject','MailText','MailClear','UseGate'], true)) {
                 $event = $field['name'];
                 $callback = in_array($event, ['Source','GroupName','Op'], true) ? '' : ($field['onChange'] ?? '');
                 $field['onChange'] = $callback . ' PZST_UpdatePreview($id, json_encode(["_field"=>"' . $event . '",'
@@ -699,6 +754,14 @@ class InfoCenter extends IPSModuleStrict
                     'caption'=>$preview['ClearPreview'.$channel] ?? ''];
             }
         }
+        $start = array_search('UseGate', array_column($result, 'name'), true);
+        $items = array_slice($result, $start, 3);
+        array_splice($items, 2, 0, [$this->gateList($draft, $gate)]);
+        $items[] = ['type'=>'ValidationTextBox','name'=>'GateRows','visible'=>false];
+        array_splice($result, $start, 3, [[
+            'type'=>'ExpansionPanel', 'name'=>'GatePanel', 'caption'=>'Zusatzbedingungen',
+            'expanded'=>false, 'items'=>$items
+        ]]);
         return json_encode($result);
     }
 
@@ -867,16 +930,9 @@ class InfoCenter extends IPSModuleStrict
                 $this->UpdateFormField($name, 'visible', (bool) $row['ToMail']);
             }
         }
-        if (in_array($field, ['GateID','UseGate','GateOp'], true)) {
-            if ($field === 'GateID') {
-                $options = $this->choices((int) $row['GateID']);
-                $row['GateOp'] = $options[0]['value'];
-                $this->UpdateFormField('GateOp', 'options', json_encode($options));
-                $this->UpdateFormField('GateOp', 'value', $row['GateOp']);
-                $this->UpdateFormField('GateValue', 'value', '');
-            }
-            foreach (['GateID','GateOp','GateSend','GateValue'] as $name) {
-                $this->UpdateFormField($name, 'visible', $row['UseGate'] && ($name !== 'GateValue' || $this->needsLimit($row['GateOp'])));
+        if ($field === 'UseGate') {
+            foreach (['GateMode','GateList','GateSend'] as $name) {
+                $this->UpdateFormField($name, 'visible', (bool) $row['UseGate']);
             }
         }
         $data = $this->previewData($row);
@@ -2127,14 +2183,47 @@ class InfoCenter extends IPSModuleStrict
         return trim($r['MailSubject']) === '' || trim($r['MailText']) === '' ? 'Betreff und E-Mail-Text angeben.' : '';
     }
 
+    private function conditions(array $r): array
+    {
+        if (($r['GateRows'] ?? '') !== '') {
+            $rows = json_decode($r['GateRows'], true);
+            if (!is_array($rows) || !array_is_list($rows)) {
+                return [];
+            }
+        } else {
+            // A saved empty list must never restore the former single condition.
+            $rows = !empty($r['GateID']) ? [$r] : [];
+        }
+        $result = [];
+        foreach ($rows as $row) {
+            $result[] = ['GateID'=>(int) ($row['GateID'] ?? 0), 'GateOp'=>(string) ($row['GateOp'] ?? 'Ein'),
+                'GateValue'=>(string) ($row['GateValue'] ?? '')];
+        }
+        return $result;
+    }
+
     private function gateError(array $r): string
     {
         if (empty($r['UseGate'])) {
             return '';
         }
+        $rows = $this->conditions($r);
+        if (!$rows) {
+            return 'Bitte eine Zusatzbedingung hinzufügen oder die Bedingungen deaktivieren.';
+        }
+        foreach ($rows as $index => $row) {
+            if ($error = $this->conditionError($row)) {
+                return 'Bedingung ' . ($index + 1) . ' – ' . $error;
+            }
+        }
+        return '';
+    }
+
+    private function conditionError(array $r): string
+    {
         $id = (int) $r['GateID'];
         if (!$id || !IPS_VariableExists($id)) {
-            return 'Zweite Variable für die Bedingung fehlt.';
+            return 'Variable fehlt.';
         }
         $op = $r['GateOp'];
         if (!in_array($op, array_column($this->choices($id), 'value'), true)) {
@@ -2152,8 +2241,20 @@ class InfoCenter extends IPSModuleStrict
         if (empty($r['UseGate'])) {
             return true;
         }
-        $id = (int) $r['GateID'];
-        if (!IPS_VariableExists($id) || !(IPS_GetVariable($id)['VariableUpdated'] ?? 1)) {
+        $rows = $this->conditions($r);
+        $any = ($r['GateMode'] ?? 'all') === 'any';
+        foreach ($rows as $row) {
+            if ($this->conditionMet($row) === $any) {
+                return $any;
+            }
+        }
+        return $rows && !$any;
+    }
+
+    private function conditionMet(array $r): bool
+    {
+        $id = $r['GateID'];
+        if (!$id || !IPS_VariableExists($id) || !(IPS_GetVariable($id)['VariableUpdated'] ?? 1)) {
             return false;
         }
         $value = GetValue($id);
@@ -2303,7 +2404,9 @@ class InfoCenter extends IPSModuleStrict
                 $refs[(int) $r['MailID']] = true;
             }
             if ($r['UseGate']) {
-                $watch[(int) $r['GateID']] = true;
+                foreach ($this->conditions($r) as $condition) {
+                    $watch[$condition['GateID']] = true;
+                }
             }
             $watch[$r['Source']] = true;
         }
@@ -2366,7 +2469,16 @@ class InfoCenter extends IPSModuleStrict
             unset($r['IntervalMinutes']);
         }
         if (empty($r['UseGate']) || !isset($r['Target']) || !$r['GateSend']) {
-            unset($r['UseGate'], $r['GateID'], $r['GateOp'], $r['GateValue'], $r['GateSend']);
+            unset($r['UseGate'], $r['GateID'], $r['GateOp'], $r['GateValue'], $r['GateSend'], $r['GateRows'], $r['GateMode']);
+        } else {
+            $conditions = $this->conditions($r);
+            if (count($conditions) === 1) {
+                $r = $conditions[0] + $r;
+                unset($r['GateRows'], $r['GateMode']);
+            } else {
+                unset($r['GateID'], $r['GateOp'], $r['GateValue']);
+                $r['GateRows'] = $conditions;
+            }
         }
         if (($r['SensorKind'] ?? '') === 'Messwert') {
             unset($r['SensorKind']);
@@ -2419,7 +2531,7 @@ class InfoCenter extends IPSModuleStrict
             $history = json_decode($old, true);
             foreach ($this->rules() as $i => $r) {
                 $id = (int) $r['Source'];
-                if ((!$r['AutoPush'] && !$r['Finish']) || ($sender && $sender !== $id && (!$r['UseGate'] || $sender !== (int) $r['GateID']))) {
+                if ((!$r['AutoPush'] && !$r['Finish']) || ($sender && $sender !== $id && (!$r['UseGate'] || !in_array($sender, array_column($this->conditions($r), 'GateID'), true)))) {
                     continue;
                 }
                 $key = $this->keyFor($r);

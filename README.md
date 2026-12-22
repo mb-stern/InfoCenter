@@ -12,17 +12,22 @@ Das InfoCenter hiess bisher PushZentrale. Bibliotheks-ID, Modul-ID und Funktions
 4. Stelle die Bedingung ein. Titel und Nachricht kannst du bei Bedarf anpassen. Lass die Regel zunächst deaktiviert, falls du noch keinen Versand möchtest. **Aktiv** einschalten und übernehmen startet die Überwachung. Bereits erfüllte Bedingungen können sofort eine Nachricht auslösen.
 5. Beim **Übernehmen** prüft das InfoCenter alle aktiven Regeln. Fehler stehen mit Zeilennummer und Ausgabe unter der Konfiguration. Gültige Ausgaben bleiben aktiv. Die Prüfung selbst verschickt nichts.
 
-## Zusätzliche Bedingung
+## Zusatzbedingungen
 
-Jede Regel funktioniert zunächst allein. Aktiviere bei Bedarf **Zusätzliche Bedingung**, wähle die zweite Variable und ihren gewünschten Zustand. Zur Auswahl stehen auch die in Symcon benannten Zustände. Für einen Zahlenvergleich gibst du den Grenzwert ein.
+Klappe direkt unter **Variable** den Abschnitt **Zusatzbedingungen** auf. Schalte **Bedingungen aktiv** ein und füge über **+** eine Zeile pro Bedingung hinzu. Wähle jeweils die Variable und den gewünschten Zustand oder Vergleichswert. Bestehende Einzelbedingungen erscheinen als erste Zeile.
+
+- **Alle Bedingungen (UND)** erfordert, dass jede Zeile zutrifft.
+- **Mindestens eine Bedingung (ODER)** lässt bereits einen Treffer genügen.
+
+Die Regel prüft die Bedingungen bei Änderungen der beteiligten Variablen. Zum Pausieren der Zusatzbedingungen kannst du den Schalter ausschalten und die Liste behalten. Bleibt der Schalter bei leerer Liste eingeschaltet, meldet das InfoCenter einen Konfigurationsfehler.
 
 Beispiel für eine Warnung bei offenem Fenster während der Abwesenheit
 
 1. Fensterkontakt als Variable und **Geöffnet** als Auslöser wählen.
-2. **Zusätzliche Bedingung** aktivieren und für **Anwesenheit** den Zustand **Abwesend** wählen.
-3. **Bedingung auch für den Versand verwenden** eingeschaltet lassen. Das Fenster erscheint bei Abwesenheit in der Kachel und die Warnung geht über die gewählten Kanäle raus. Auch ein bereits offenes Fenster löst die Warnung aus, sobald du gehst.
+2. Unter **Zusatzbedingungen** die Bedingungen aktivieren. Für **Anwesenheit** den Zustand **Abwesend** wählen. Soll die Warnung nur bei eingeschalteter Heizung erfolgen, füge **Heizung → Ein** hinzu und wähle **Alle Bedingungen (UND)**.
+3. **Auch für den Versand verwenden** eingeschaltet lassen. Das Fenster erscheint bei Abwesenheit in der Kachel und die Warnung geht über die gewählten Kanäle raus. Auch ein bereits offenes Fenster löst die Warnung aus, sobald du gehst.
 
-Schaltest du die Versandbedingung aus, filtert die zweite Variable nur die Kachel. Manuelle Tests senden unabhängig von beiden Bedingungen.
+Schaltest du die Versandbedingung aus, filtern die Zusatzbedingungen nur die Kachel. Manuelle Tests senden unabhängig von beiden Bedingungen.
 
 ## Solarleistung regelmässig melden
 
