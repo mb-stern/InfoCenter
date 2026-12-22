@@ -17,9 +17,10 @@ class IPSModuleStrict {
     public string $history = '{}';
     public int $status;
     public function ApplyChanges(): void {}
+    public array $mailTargets = [];
     public array $targets = [['VisuID'=>2]];
     public array $terms=[];
-    function ReadPropertyString($k) {if (str_ends_with($k,'Names')) return $this->terms[$k] ?? ''; return json_encode($k==='Targets' ? $this->targets : $this->rules);}
+    function ReadPropertyString($k) {if ($k==='MailTargets') return json_encode($this->mailTargets); if (str_ends_with($k,'Names')) return $this->terms[$k] ?? ''; return json_encode($k==='Targets' ? $this->targets : $this->rules);}
     public array $limits=['LowPercent'=>20,'EmptyPercent'=>5];
     public array $volts=[];
     function ReadPropertyFloat($k) {
@@ -571,7 +572,7 @@ class OutputTest extends InfoCenter {
     public array $requests=[], $settings=[];
     public bool $accept=true;
     function ReadPropertyString($k) {
-        return in_array($k,['Targets','Rules']) ? parent::ReadPropertyString($k) : ($this->settings[$k] ?? '');
+        return in_array($k,['Targets','Rules','MailTargets']) ? parent::ReadPropertyString($k) : ($this->settings[$k] ?? '');
     }
     protected function sendJSON(string $url, array $headers, array $payload): array {
         $this->requests[]=[$url,$headers,$payload];
@@ -655,7 +656,7 @@ check(str_contains($m->TestOutput(true),'1 bis 10') && count($m->requests)===6,'
 
 $channels=$form['elements'][4];
 $panel=$channels['items'][3]['items'];
-check($channels['caption']==='Nachrichtenkanäle' && !$channels['expanded'] && array_column(array_slice($channels['items'],1),'caption')===['Push','LaMetric','Voice Monkey'],'Drei gleichwertige Kanäle am Ende des Formulars');
+check($channels['caption']==='Nachrichtenkanäle' && !$channels['expanded'] && array_column(array_slice($channels['items'],1),'caption')===['Push','LaMetric','Voice Monkey','E-Mail (SMTP)'],'Vier gleichwertige Kanäle am Ende des Formulars');
 check($channels['items'][1]['items'][0]['name']==='Targets' && !str_contains(json_encode($form),'optional'),'Globale Push-Ziele im Push-Bereich und klare Beschriftungen');
 check(!in_array('VoiceToken',array_column($channels['items'][2]['items'],'name')) && !in_array('LaMetricKey',array_column($panel,'name')),'Getrennte Ausgabebereiche');
 $list=array_column(array_filter($panel,fn($f)=>($f['name']??'')==='VoiceSpeakers'),null,'name')['VoiceSpeakers'];
@@ -1148,9 +1149,10 @@ $m=new InfoCenter();
 $values[1]=true;
 $values[201]=1;
 $mailOut=$out=[];
+$m->mailTargets=[['MailID'=>91]];
 $rule=['Enabled'=>true,'Source'=>1,'Op'=>'Ein','GroupName'=>'Sensoren','AutoPush'=>true,
     'UseGate'=>true,'GateID'=>201,'GateOp'=>'Status 3','GateSend'=>true,
-    'ToMail'=>true,'MailID'=>91,'MailSubject'=>'Hinweis {name}','MailText'=>'Status {wert}','MailClear'=>'Wieder OK'];
+    'ToMail'=>true,'MailSubject'=>'Hinweis {name}','MailText'=>'Status {wert}','MailClear'=>'Wieder OK'];
 $m->rules=[$rule];
 $m->ApplyChanges();
 $m->Tick();
@@ -1167,16 +1169,18 @@ $m->Tick();
 $values[1]=false;
 $m->Tick();
 check(count($mailOut)===3 && $mailOut[2][2]==='Wieder OK','E-Mail-Entwarnung beim Rücksetzen');
-$rule['MailID']=92;
+$m->mailTargets=[['MailID'=>92]];
 $m->TestChannel('Mail',json_encode($rule));
 check($mailOut[3][0]===92 && str_starts_with($mailOut[3][1],'TEST') && count($out)===2,'Kanaltest nur an ausgewählte SMTP-Instanz');
 $smtpOK=false;
 check(str_contains($m->TestChannel('Mail',json_encode($rule)),'fehlgeschlagen'),'SMTP-Fehler im Test sichtbar');
 $smtpOK=true;
-$m->rules=[['MailID'=>2]+$rule];
+$m->mailTargets=[['MailID'=>2]];
+$m->rules=[$rule];
 $m->ApplyChanges();
 $form=json_decode($m->GetConfigurationForm(),true);
 check($m->status===201 && $form['actions'][0]['visible'] && str_contains($form['actions'][0]['caption'],'Zeile 1 / E-Mail') && !str_contains(json_encode($form),'PZST_CheckRules'),'Fehler beim Übernehmen statt Prüfbutton');
+$m->mailTargets=[['MailID'=>91]];
 $m->rules=[['GateID'=>9999]+$rule];
 $m->ApplyChanges();
 check($m->status===201 && str_contains($m->fields['RuleErrors'],'Zweite Variable'),'Gelöschte Zusatzvariable sichtbar');
@@ -1194,7 +1198,8 @@ $values[950]=450;
 $values[4]=0;
 $solar=['Enabled'=>true,'Source'=>950,'Op'=>'Intervall','DeviceLabel'=>'Solarleistung','GroupName'=>'Sensoren',
     'IntervalMinutes'=>30,'UseGate'=>true,'GateID'=>4,'GateOp'=>'>','GateValue'=>'0,5','GateSend'=>true,
-    'AutoPush'=>false,'ToMail'=>true,'MailID'=>91,'MailSubject'=>'PV','MailText'=>'{gerät} aktuell {messwert}'];
+    'AutoPush'=>false,'ToMail'=>true,'MailSubject'=>'PV','MailText'=>'{gerät} aktuell {messwert}'];
+$m->mailTargets=[['MailID'=>91]];
 $m->rules=[$solar];
 $m->ApplyChanges();
 $m->Tick();
@@ -1216,7 +1221,7 @@ $values[4]=0;
 $m->Tick();
 check(!current(json_decode($m->history,true)) && !$m->tile,'Intervall beim Sperren zurücksetzen');
 $dialog=array_column(json_decode($m->RuleEditor(json_encode($solar)),true),null,'name');
-check($dialog['GateValue']['visible'] && $dialog['IntervalMinutes']['visible'] && !$dialog['Limit']['visible'] && $dialog['MailID']['visible'] && $dialog['TestMail']['visible'] && str_contains($dialog['PreviewMail']['caption'],'1234 W'),'Dialog mit Zusatzbedingung, Intervall und Mailvorschau');
+check($dialog['GateValue']['visible'] && $dialog['IntervalMinutes']['visible'] && !$dialog['Limit']['visible'] && !isset($dialog['MailID']) && $dialog['TestMail']['visible'] && str_contains($dialog['PreviewMail']['caption'],'1234 W'),'Dialog mit Zusatzbedingung, Intervall und Mailvorschau');
 foreach (['UseGate','GateOp','GateID','ToMail','MailText','MailSubject'] as $field) {
     token_get_all('<?php '.$dialog[$field]['onChange'],TOKEN_PARSE);
 }
@@ -1228,6 +1233,7 @@ check($m->status===201,'Kein Versand bei Intervall null');
 
 $editorModule=new OutputTest();
 $editorModule->settings=$settings;
+$editorModule->mailTargets=[['MailID'=>91]];
 $editorModule->rules=[$solar];
 $editorModule->ApplyChanges();
 $savedForm=json_decode($editorModule->GetConfigurationForm(),true,512,JSON_THROW_ON_ERROR);
@@ -1244,10 +1250,42 @@ $m=new OutputTest();
 $m->settings=$settings;
 $out=$mailOut=[];
 $values[1]=true;
-$combined=['Source'=>1,'Op'=>'Ein','Enabled'=>true,'AutoPush'=>true,'ToVoiceMonkey'=>true,'VoiceTarget1'=>'kitchen','ToLaMetric'=>true,'ToMail'=>true,'MailID'=>91];
+$combined=['Source'=>1,'Op'=>'Ein','Enabled'=>true,'AutoPush'=>true,'ToVoiceMonkey'=>true,'VoiceTarget1'=>'kitchen','ToLaMetric'=>true,'ToMail'=>true];
+$m->mailTargets=[['MailID'=>91]];
 $m->rules=[$combined];
 $m->ApplyChanges();
 $m->Tick();
 $m->ApplyChanges();
 $m->Tick();
 check(count($out)===1 && count($m->requests)===2 && count($mailOut)===1 && count($m->tile)===1,'Alle vier Kanäle und eine Aufgabe, keine Wiederholung nach dem Speichern');
+
+$m=new InfoCenter();
+$m->mailTargets=[['MailID'=>91],['MailID'=>92],['MailID'=>91]];
+$mailOut=[];
+$values[1]=true;
+$mailRule=['Enabled'=>true,'Source'=>1,'AutoPush'=>false,'ToMail'=>true,'MailID'=>2,'MailClear'=>'Wieder OK'];
+$m->rules=[$mailRule];
+$m->ApplyChanges();
+$m->Tick();
+$m->Tick();
+check($m->status===102 && array_column($mailOut,0)===[91,92] && count($m->tile)===1,'Zwei globale SMTP-Instanzen ohne Duplikate, alte lokale Auswahl ignoriert');
+$values[1]=false;
+$m->Tick();
+check(array_column($mailOut,0)===[91,92,91,92] && $mailOut[3][2]==='Wieder OK','Entwarnung an beide SMTP-Instanzen');
+$mailOut=[];
+$result=$m->TestChannel('Mail',json_encode($mailRule));
+check(array_column($mailOut,0)===[91,92] && substr_count($result,'angenommen')===2,'E-Mail-Test an alle globalen Ziele');
+$m->mailTargets=[];
+$m->ApplyChanges();
+check($m->status===201 && str_contains($m->TestChannel('Mail',json_encode($mailRule)),'Nachrichtenkanäle') && count($mailOut)===2,'Ohne globale Auswahl kein Versand an früheres Ziel');
+$m->mailTargets=[['MailID'=>91],['MailID'=>2]];
+$m->ApplyChanges();
+$values[1]=true;
+$m->Tick();
+check($m->status===201 && count($mailOut)===3 && $mailOut[2][0]===91,'Ungültige SMTP-Instanz blockiert gültige Ziele nicht');
+$m->rules=[['ToMail'=>false,'AutoPush'=>true]+$mailRule];
+$m->ApplyChanges();
+$m->Tick();
+check($m->status===102 && count($mailOut)===3,'Deaktivierter E-Mail-Schalter ignoriert SMTP-Ziele');
+$panel=json_decode($m->GetConfigurationForm(),true)['elements'][4]['items'][4];
+check($panel['items'][0]['name']==='MailTargets' && $panel['items'][0]['columns'][0]['edit']['validModules']===['{375EAF21-35EF-4BC4-83B3-C780FD8BD88A}'],'Zentrale Auswahl auf Symcon-SMTP beschränkt');

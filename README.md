@@ -35,7 +35,9 @@ Die erste Meldung folgt nach einem vollständigen Intervall. Wird die Versandbed
 
 ## E-Mail über Symcon
 
-Aktiviere in der Regel **Per E-Mail senden** und wähle eine vorhandene **SMTP-Instanz**. Absender, Empfänger und Zugangsdaten verwaltest du in Symcon. Pro Regel kannst du eine andere Instanz verwenden. Betreff und Text unterstützen Platzhalter wie `{gerät}`, `{messwert}` und `{meldung}`. Für Warnungen kannst du einen eigenen Entwarnungstext hinterlegen. **E-Mail testen** sendet nach Bestätigung eine echte Mail an den in der Instanz eingetragenen Empfänger.
+Öffne **Nachrichtenkanäle → E-Mail (SMTP)**. Füge über **+** eine oder mehrere SMTP-Instanzen hinzu und klicke auf **Übernehmen**. Absender, Empfänger und Zugangsdaten verwaltest du in der jeweiligen Symcon-Instanz.
+
+Aktiviere **Per E-Mail senden** in den gewünschten Regeln. Jede aktive E-Mail-Ausgabe nutzt alle zentral ausgewählten Instanzen. Doppelte Instanz-IDs werden nur einmal berücksichtigt. Frühere SMTP-Zuordnungen in einzelnen Regeln gelten nicht mehr. Betreff und Text unterstützen Platzhalter wie `{gerät}`, `{messwert}` und `{meldung}`. Für Warnungen kannst du einen eigenen Entwarnungstext hinterlegen. **E-Mail testen** sendet nach Bestätigung eine echte Mail über jede zentral ausgewählte Instanz.
 
 ## Gruppen in der Kachel
 
