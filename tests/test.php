@@ -45,6 +45,7 @@ class IPSModuleStrict {
 function IPS_SemaphoreEnter(...$args) {return true;}
 function IPS_SemaphoreLeave(...$args) {}
 function IPS_VariableExists($id) {return isset($GLOBALS['samples'][$id]) || in_array($id,[1,4,5]);}
+function IPS_GetInstanceListByModuleID($id) {return $id==='{375EAF21-35EF-4BC4-83B3-C780FD8BD88A}'?[91,92]:[];}
 function IPS_InstanceExists($id) {return in_array($id,[2,3,91,92]) || isset($GLOBALS['batteryDevices'][$id]);}
 function IPS_GetChildrenIDs($id) {return $GLOBALS['batteryDevices'][$id] ?? [];}
 function IPS_GetObjectIDByIdent($ident,$parent) {return false;}
@@ -1288,7 +1289,7 @@ $m->ApplyChanges();
 $m->Tick();
 check($m->status===102 && count($mailOut)===3,'Deaktivierter E-Mail-Schalter ignoriert SMTP-Ziele');
 $panel=json_decode($m->GetConfigurationForm(),true)['elements'][4]['items'][4];
-check($panel['items'][0]['name']==='MailTargets' && $panel['items'][0]['columns'][0]['edit']['validModules']===['{375EAF21-35EF-4BC4-83B3-C780FD8BD88A}'],'Zentrale Auswahl auf Symcon-SMTP beschränkt');
+check($panel['items'][0]['name']==='MailTargets' && $panel['items'][0]['columns'][0]['edit']['type']==='CheckBox' && array_slice(array_column($panel['items'][0]['values'],'MailID'),0,2)===[91,92],'Zentrale Auswahl auf Symcon-SMTP beschränkt');
 
 $editorModule=new OutputTest();
 $interval=['GroupName'=>'Intervallmeldungen','Op'=>'>','UseGate'=>false,'AutoPush'=>true,'ToMail'=>false]+$solar;
@@ -1309,3 +1310,30 @@ $editorModule->history=json_encode($hist);
 $editorModule->Tick();
 $editorModule->Tick();
 check(count($out)===1 && !$editorModule->tile['tasks'],'Intervallgruppe sendet einmal je Termin ohne Aufgabe');
+
+function PZST_MailChanged(int $id,string $targets): void {
+    $GLOBALS['editorModule']->MailChanged($targets);
+}
+$editorModule=new OutputTest();
+$editorModule->mailTargets=[['MailID'=>91,'Selected'=>true],['MailID'=>92,'Selected'=>true]];
+$choice=['MailSelection'=>'[92]']+$mailRule;
+$boxes=$open($choice)['MailChoices'];
+check($boxes['visible'] && array_column($boxes['items'],'value')===[false,true],'SMTP-Schalter mit gespeicherter Auswahl öffnen');
+$runEditor($boxes['items'][0]['onChange'],['MailInstance91'=>true,'MailInstance92'=>false]);
+check($editorModule->fields['MailSelection']==='[91]','SMTP-Schalter speichert die gewählten IDs');
+$values[1]=true;
+$mailOut=[];
+$editorModule->rules=[$choice];
+$editorModule->ApplyChanges();
+$editorModule->Tick();
+$editorModule->TestChannel('Mail',json_encode($choice));
+$values[1]=false;
+$editorModule->Tick();
+check(array_column($mailOut,0)===[92,92,92],'Automatisch, im Test und bei Entwarnung nur die eingeschaltete SMTP-Instanz');
+$choice['MailSelection']='[]';
+check(str_contains($editorModule->TestChannel('Mail',json_encode($choice)),'in der Regel') && count($mailOut)===3,'Ohne Schalter kein automatisches Ausweichen auf alle Instanzen');
+$editorModule->mailTargets[1]['Selected']=false;
+$choice['MailSelection']='[92]';
+$editorModule->TestChannel('Mail',json_encode($choice));
+check(count($mailOut)===3 && count($open($choice)['MailChoices']['items'])===1,'Zentral deaktiviertes Ziel bleibt gesperrt');
+check(!$open(['ToMail'=>false])['MailChoices']['visible'],'SMTP-Auswahl bei deaktiviertem E-Mail-Kanal ausblenden');

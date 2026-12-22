@@ -456,11 +456,16 @@ class InfoCenter extends IPSModuleStrict
                 $row['Body'] = '{meldung}';
                 $changed = true;
             }
+            if (!empty($row['ToMail']) && !isset($row['MailSelection'])) {
+                $row = $this->withMailSelection($row);
+                $changed = true;
+            }
             $row += $defaults;
             $row['MessagePreview'] = $this->listMessage($row);
         }
         unset($row);
         $form['elements'][0]['values'] = $rows;
+        $form['elements'][4]['items'][4]['items'][0]['values'] = $this->mailList();
         $errors = $this->ruleErrors();
         $form['actions'][0]['visible'] = $errors !== '';
         $form['actions'][0]['caption'] = $errors;
@@ -537,7 +542,7 @@ class InfoCenter extends IPSModuleStrict
 
     public function RuleEditor(string $Row): string
     {
-        $row = json_decode($Row, true, 512, JSON_THROW_ON_ERROR) + $this->ruleDefaults();
+        $row = $this->withMailSelection(json_decode($Row, true, 512, JSON_THROW_ON_ERROR)) + $this->ruleDefaults();
         $this->applyGroupMode($row);
         $targets = [];
         for ($i = 1; $i <= 10; $i++) {
@@ -545,7 +550,7 @@ class InfoCenter extends IPSModuleStrict
         }
         return $this->buildRuleForm((int) $row['Source'], (string) $row['Op'], (string) $row['BatteryMode'],
             (string) $row['Limit'], (string) $row['GroupName'], (bool) $row['AutoPush'], (bool) $row['Finish'],
-            (bool) $row['ToLaMetric'], (bool) $row['ToVoiceMonkey'], json_encode($targets, JSON_THROW_ON_ERROR), $Row);
+            (bool) $row['ToLaMetric'], (bool) $row['ToVoiceMonkey'], json_encode($targets, JSON_THROW_ON_ERROR), json_encode($row, JSON_THROW_ON_ERROR));
     }
 
     // Keep the original Symcon argument count for previously opened editors.
@@ -634,15 +639,20 @@ class InfoCenter extends IPSModuleStrict
         usort($form, static fn($a, $b) => ($order[$a['name']] ?? 99) <=> ($order[$b['name']] ?? 99));
         $position = array_search('ToVoiceMonkey', array_column($form, 'name'), true);
         array_splice($form, $position + 1, 0, $extra);
+        $position = array_search('ToMail', array_column($form, 'name'), true);
+        array_splice($form, $position + 1, 0, $this->mailCheckboxes($draft, $mail));
         $values = [];
         foreach ($this->ruleDefaults() as $name => $default) {
+            if ($name === 'MailSelection') {
+                $default = $draft['MailSelection'] ?? '[]';
+            }
             $values[] = var_export($name, true) . ' => $' . $name . ' ?? ' . var_export($default, true);
         }
         $buttons = [
             'Clear'=>['Push', 'Push testen', $Push, 'Testnachricht an die gespeicherten Ziel-Visus senden?'],
             'DisplayClear'=>['Display', 'LaMetric testen', $Display, 'Testnachricht auf LaMetric anzeigen?'],
             'SpeechClear'=>['Speech', 'Testansage senden', $Speech, 'Testansage an die in dieser Regel ausgewählten Lautsprecher senden?'],
-            'MailClear'=>['Mail','E-Mail testen',$mail,'Testmail über alle gespeicherten SMTP-Instanzen senden?']
+            'MailClear'=>['Mail','E-Mail testen',$mail,'Testmail über die hier eingeschalteten SMTP-Instanzen senden?']
         ];
         $initial = json_decode($Draft, true) ?: [];
         $initial += ['Source'=>$Source, 'Op'=>$Op, 'BatteryMode'=>$Mode, 'Limit'=>$Limit, 'GroupName'=>$Group,
@@ -847,13 +857,13 @@ class InfoCenter extends IPSModuleStrict
 
     public function UpdatePreview(string $Row): void
     {
-        $row = json_decode($Row, true, 512, JSON_THROW_ON_ERROR) + $this->ruleDefaults();
+        $row = $this->withMailSelection(json_decode($Row, true, 512, JSON_THROW_ON_ERROR)) + $this->ruleDefaults();
         $field = $row['_field'] ?? '';
         if (in_array($field, ['Source','GroupName','Op','BatteryMode','SensorKind'], true)) {
             $this->updateCriteria($row, $field);
         }
         if ($field === 'ToMail') {
-            foreach (['MailSubject','MailText','MailClear','TestMail','PreviewMail','PlaceholdersMail'] as $name) {
+            foreach (['MailChoices','MailSubject','MailText','MailClear','TestMail','PreviewMail','PlaceholdersMail'] as $name) {
                 $this->UpdateFormField($name, 'visible', (bool) $row['ToMail']);
             }
         }
@@ -877,6 +887,71 @@ class InfoCenter extends IPSModuleStrict
             }
             $this->UpdateFormField('ClearPreview'.$channel, 'visible', $row[$enabled] && isset($data['ClearPreview'.$channel]));
         }
+    }
+
+    private function withMailSelection(array $row): array
+    {
+        if (!empty($row['ToMail']) && !isset($row['MailSelection'])) {
+            $row['MailSelection'] = json_encode($this->enabledMailIDs());
+        }
+        return $row;
+    }
+
+    private function enabledMailIDs(): array
+    {
+        $ids = [];
+        foreach (json_decode($this->ReadPropertyString('MailTargets'), true) ?: [] as $row) {
+            // Existing lists only contained enabled instances.
+            if ($row['Selected'] ?? true) {
+                $ids[] = (int) ($row['MailID'] ?? 0);
+            }
+        }
+        return array_values(array_unique($ids));
+    }
+
+    private function mailList(): array
+    {
+        $enabled = $this->enabledMailIDs();
+        $available = IPS_GetInstanceListByModuleID('{375EAF21-35EF-4BC4-83B3-C780FD8BD88A}');
+        $rows = [];
+        foreach (array_unique([...$available, ...$enabled]) as $id) {
+            $rows[] = ['MailID'=>$id, 'Selected'=>in_array($id, $enabled, true),
+                'MailName'=>in_array($id, $available, true) ? IPS_GetName($id) : 'Nicht verfügbar'];
+        }
+        return $rows;
+    }
+
+    private function mailCheckboxes(array $draft, bool $visible): array
+    {
+        $chosen = json_decode($draft['MailSelection'] ?? '[]', true) ?: [];
+        $boxes = [];
+        $args = [];
+        foreach ($this->enabledMailIDs() as $id) {
+            if ($this->channel($id) !== 'SMTP') {
+                continue;
+            }
+            $name = 'MailInstance'.$id;
+            $checked = in_array($id, $chosen, true);
+            $boxes[] = ['type'=>'CheckBox','name'=>$name,'caption'=>IPS_GetName($id).' (#'.$id.')','value'=>$checked];
+            $args[] = 'if ($'.$name.' ?? '.var_export($checked, true).') { $ids[] = '.$id.'; }';
+        }
+        $change = '$ids = []; '.implode(' ', $args).' PZST_MailChanged($id, json_encode($ids));';
+        foreach ($boxes as &$box) {
+            $box['onChange'] = $change;
+        }
+        unset($box);
+        if (!$boxes) {
+            $boxes[] = ['type'=>'Label','caption'=>'Unter Nachrichtenkanäle → E-Mail (SMTP) Instanzen aktivieren und übernehmen.'];
+        }
+        return [
+            ['type'=>'ValidationTextBox','name'=>'MailSelection','visible'=>false],
+            ['type'=>'ColumnLayout','name'=>'MailChoices','visible'=>$visible,'items'=>$boxes]
+        ];
+    }
+
+    public function MailChanged(string $Targets): void
+    {
+        $this->UpdateFormField('MailSelection', 'value', $Targets);
     }
 
     private function speakerOptions(): array
@@ -1042,7 +1117,7 @@ class InfoCenter extends IPSModuleStrict
 
     public function TestRule(string $Targets, string $Row): string
     {
-        $rule = json_decode($Row, true, 512, JSON_THROW_ON_ERROR) + $this->ruleDefaults();
+        $rule = $this->withMailSelection(json_decode($Row, true, 512, JSON_THROW_ON_ERROR)) + $this->ruleDefaults();
         if (!$rule['Source'] || !IPS_VariableExists((int) $rule['Source']) || ($rule['AutoPush'] && !trim($rule['Body']))) {
             return 'Bitte eine Regel mit gültiger Variable und Nachricht auswählen.';
         }
@@ -1780,7 +1855,7 @@ class InfoCenter extends IPSModuleStrict
         }
         $targets = array_unique(array_filter($targets, static fn($id) => $id > 0)) ?: [0];
         foreach (json_decode($this->ReadPropertyString('Rules'), true) ?? [] as $i => $row) {
-            $row = array_intersect_key($row, $defaults) + $defaults;
+            $row = array_intersect_key($this->withMailSelection($row), $defaults) + $defaults;
             $row['GroupName'] = $this->groupName($row);
             $this->applyGroupMode($row);
             $row['Finish'] = $row['GroupName'] === 'Fertigmelder' || $row['Finish'];
@@ -1819,8 +1894,8 @@ class InfoCenter extends IPSModuleStrict
         }
         $destinations = array_map(static fn($id) => [(int) $id, 0], $ids);
         if (!empty($rule['ToMail'])) {
-            $rows = json_decode($this->ReadPropertyString('MailTargets'), true) ?: [];
-            $mailIDs = array_unique(array_map('intval', array_column($rows, 'MailID')));
+            $chosen = json_decode($rule['MailSelection'] ?? '[]', true);
+            $mailIDs = array_intersect($this->enabledMailIDs(), is_array($chosen) ? $chosen : []);
             // Keep a missing target visible to rule validation and manual tests.
             foreach ($mailIDs ?: [0] as $id) {
                 $destinations[] = [self::MAIL, $id];
@@ -2043,6 +2118,9 @@ class InfoCenter extends IPSModuleStrict
 
     private function mailError(array $r): string
     {
+        if (!$r['MailID'] && $this->enabledMailIDs()) {
+            return 'Bitte in der Regel mindestens eine aktive SMTP-Instanz einschalten.';
+        }
         if ($this->channel((int) $r['MailID']) !== 'SMTP') {
             return 'Bitte unter Nachrichtenkanäle → E-Mail (SMTP) eine gültige SMTP-Instanz auswählen und übernehmen.';
         }
@@ -2280,7 +2358,7 @@ class InfoCenter extends IPSModuleStrict
 
     private function keyFor(array $r): string
     {
-        unset($r['ToMail'], $r['MailSubject'], $r['MailText'], $r['MailClear']);
+        unset($r['ToMail'], $r['MailSelection'], $r['MailSubject'], $r['MailText'], $r['MailClear']);
         if (($r['Target'] ?? 0) !== self::MAIL) {
             unset($r['MailID']);
         }
