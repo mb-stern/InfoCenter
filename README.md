@@ -195,6 +195,8 @@ Unter **Gerätebezeichnung** kannst du den automatisch aus dem Objektpfad ermitt
 
 ## Live-Vorschau und Platzhalter
 
+Die Spalte **Nachrichtenkanäle** zeigt pro Melder alle eingeschalteten Ausgaben, zum Beispiel **Push · Voice Monkey · E-Mail**. **Nur Kachel** steht für eine Gruppenanzeige ohne Versand. **Keine Ausgabe** bedeutet, dass weder eine Gruppe noch ein Kanal gewählt ist. Die Spalte **Aktiv** zeigt separat, ob die Regel läuft.
+
 Die Spalte **Nachricht** zeigt beim Öffnen, Hinzufügen und Bearbeiten den Text mit dem aktuellen Variablenwert. Bei mehreren Ausgaben hat Push Vorrang, danach folgen LaMetric, Voice Monkey und E-Mail. Bei reiner Listenanzeige siehst du den Nachrichtentext der Regel. Im Editor bleiben alle Platzhalter erhalten. Die Tabelle aktualisiert sich nicht bei jeder Sensoränderung.
 
 | Platzhalter | Beispiel oder Bedeutung |

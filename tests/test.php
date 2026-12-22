@@ -925,6 +925,20 @@ $cols=array_column($table['columns'],null,'name');
 check(!$cols['Body']['visible'] && !$cols['MessagePreview']['save'] && $cols['MessagePreview']['width']==='420px','Breite Nachrichtenspalte ohne gespeicherte Vorschau');
 check(array_column($table['values'],'MessagePreview')===['Kontakt Fenster Ankleide · Offen','Anzeige Offen','Ansage Offen'],'Aufgelöste Vorschau pro Kanal in der Liste');
 check($table['values'][0]['Body']==='Kontakt {gerät} · {wert}','Originalvorlage bleibt editierbar');
+check(!$cols['AutoPush']['visible'] && !$cols['ChannelPreview']['save'] && array_column($table['values'],'ChannelPreview')===['Push','LaMetric','Voice Monkey'],'Nachrichtenkanäle je Melder statt einzelner Push-Spalte');
+$channelTest=new OutputTest();
+$channelTest->rules=[
+    ['Source'=>202,'AutoPush'=>false,'GroupName'=>'Kontakte'],
+    ['Source'=>202,'AutoPush'=>false,'ToMail'=>true],
+    ['Source'=>202,'AutoPush'=>true,'ToMail'=>true,'ToLaMetric'=>true,'ToVoiceMonkey'=>true],
+    ['Source'=>202,'AutoPush'=>false]
+];
+$displayRows=json_decode($channelTest->GetConfigurationForm(),true)['elements'][0]['values'];
+check(array_column($displayRows,'ChannelPreview')===['Nur Kachel','E-Mail','Push · LaMetric · Voice Monkey · E-Mail','Keine Ausgabe'],'Kanalkombinationen und reine Kachelanzeige unterscheiden');
+$channelRows=$table['values'];
+$channelRows[0]['ToMail']=true;
+$runEditor($table['onEdit'],['Rules'=>$channelRows]);
+check($editorModule->fields['Rules']==='Push · E-Mail','Zusätzlicher Kanal aktualisiert die Liste auch bei gleichem Text');
 foreach (['onAdd','onEdit'] as $event) {
     $editedRows=$table['values'];
     $editedRows[1]['DisplayText']='Neu '.$event.' {wert}';

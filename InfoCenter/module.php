@@ -446,6 +446,11 @@ class InfoCenter extends IPSModuleStrict
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true);
         $rows = json_decode($this->ReadPropertyString('Rules'), true) ?: [];
         $defaults = $this->ruleDefaults();
+        $position = array_search('AutoPush', array_column($form['elements'][0]['columns'], 'name'), true);
+        array_splice($form['elements'][0]['columns'], $position, 0, [[
+            'name'=>'ChannelPreview', 'caption'=>'Nachrichtenkanäle', 'width'=>'310px',
+            'add'=>'', 'visible'=>true, 'save'=>false
+        ]]);
         $form['elements'][0]['columns'][] = [
             'name'=>'MessagePreview', 'caption'=>'Nachricht', 'width'=>'420px',
             'add'=>'', 'visible'=>true, 'save'=>false
@@ -461,6 +466,7 @@ class InfoCenter extends IPSModuleStrict
                 $changed = true;
             }
             $row += $defaults;
+            $row['ChannelPreview'] = $this->channelPreview($row);
             $row['MessagePreview'] = $this->listMessage($row);
         }
         unset($row);
@@ -778,11 +784,26 @@ class InfoCenter extends IPSModuleStrict
     {
         $defaults = $this->ruleDefaults();
         foreach (json_decode($Rows, true, 512, JSON_THROW_ON_ERROR) as $index => $row) {
+            $channels = $this->channelPreview($row + $defaults);
+            if (($row['ChannelPreview'] ?? '') !== $channels) {
+                $this->UpdateFormField('Rules', 'values.' . $index . '.ChannelPreview', $channels);
+            }
             $text = $this->listMessage($row + $defaults);
             if (($row['MessagePreview'] ?? '') !== $text) {
                 $this->UpdateFormField('Rules', 'values.' . $index . '.MessagePreview', $text);
             }
         }
+    }
+
+    private function channelPreview(array $row): string
+    {
+        $channels = [];
+        foreach (['AutoPush'=>'Push', 'ToLaMetric'=>'LaMetric', 'ToVoiceMonkey'=>'Voice Monkey', 'ToMail'=>'E-Mail'] as $field => $label) {
+            if ($row[$field]) {
+                $channels[] = $label;
+            }
+        }
+        return $channels ? implode(' · ', $channels) : ($this->groupName($row) === '' ? 'Keine Ausgabe' : 'Nur Kachel');
     }
 
     private function listMessage(array $row): string
@@ -1840,6 +1861,7 @@ class InfoCenter extends IPSModuleStrict
             . ($filtered ? ' · ' . $filtered . ' weitere in der erweiterten Suche' : ''));
         if ($added) {
             foreach ($rules as &$draft) {
+                $draft['ChannelPreview'] = $this->channelPreview($draft + $defaults);
                 $draft['MessagePreview'] = $this->listMessage($draft + $defaults);
             }
             unset($draft);
