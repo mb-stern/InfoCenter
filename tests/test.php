@@ -30,8 +30,6 @@ class IPSModuleStrict {
             if ($k==='Volt'.$cell.$suffix) return $limits[$i];
         throw new Exception($k);
     }
-    public bool $smsPlain=false;
-    function ReadPropertyBoolean($k) {return $k==='SMSPlainGerman' && $this->smsPlain;}
     function ReadPropertyInteger($k) {return $this->limits[$k] ?? 0;}
     function ReadAttributeString($k) {if ($k==='SourceNames') return $this->names; if ($k==='Tasks') return $this->tasks; return $k==='Ignored' ? $this->ignored : $this->history;}
     function WriteAttributeString($k,$v) {if ($k==='SourceNames') $this->names=$v; elseif ($k==='Tasks') $this->tasks=$v; elseif ($k==='Ignored') $this->ignored=$v; else $this->history=$v;}
@@ -1517,7 +1515,7 @@ $editorModule->Tick();
 check(count($smsOut)===4 && $smsOut[3][2]==='Alles OK','SMS-Entwarnung an beide Ziele');
 $one=['SMSSelection'=>json_encode([json_decode($smsRule['SMSSelection'])[0]])]+$smsRule;
 $editorModule->TestChannel('SMS',json_encode(['SMSText'=>str_repeat('ä',200),'AutoPush'=>true]+$one));
-check(count($smsOut)===5 && $smsOut[4][2]==='TEST '.str_repeat('ä',155) && !$out,'SMS-Test auf 160 Zeichen begrenzt und isoliert');
+check(count($smsOut)===5 && $smsOut[4][2]==='TEST '.str_repeat('ae',77).'a' && !$out,'SMS-Test auf 160 Zeichen begrenzt und isoliert');
 $editorModule->settings['SMSRecipients']=json_encode([['Number'=>'+41790000003','Recipient'=>'A']]);
 check(str_contains($editorModule->TestChannel('SMS',json_encode($one)),'geändert') && count($smsOut)===5,'Geänderte Nummer ohne erneute Auswahl gesperrt');
 $editorModule->settings['SMSRecipients']=json_encode($recipients);
@@ -1606,11 +1604,26 @@ $m->limits['SMSInstance']=93;
 $m->settings['SMSRecipients']=json_encode($recipients);
 $testSMS=['SMSText'=>'{name} geöffnet · ÄÖÜ äöü ß','SMSClear'=>'Tür zu','Source'=>1]+$one;
 $m->TestChannel('SMS',json_encode($testSMS));
-check($smsOut[0][2]==='TEST Tür geöffnet · ÄÖÜ äöü ß','SMS_Send erhält standardmässig alle deutschen Umlaute unverändert');
-$m->smsPlain=true;
+check($smsOut[0][2]==='TEST Tuer geoeffnet · AeOeUe aeoeue ss','SMS immer mit umgeschriebenen Umlauten');
+$testSMS['SMSText']="{name} geo\u{0308}ffnet · ÄÖÜ äöü ß";
 $m->TestChannel('SMS',json_encode($testSMS));
 check($smsOut[1][2]==='TEST Tuer geoeffnet · AeOeUe aeoeue ss','Umschreibung für SMS inklusive Platzhalter');
 $d=array_column(editorFields(json_decode($m->RuleEditor(json_encode($testSMS)),true)),null,'name');
 check(str_contains($d['PreviewSMS']['caption'],'Tuer geoeffnet') && str_contains($d['ClearPreviewSMS']['caption'],'Tuer zu'),'SMS-Vorschau und Entwarnung stimmen überein');
 $m->TestChannel('SMS',json_encode(['SMSText'=>str_repeat('ü',160)]+$testSMS));
 check(strlen($smsOut[2][2])===160,'SMS-Länge nach der Umschreibung begrenzen');
+
+$m=new InfoCenter();
+$out=[];
+$values[4]=0;
+$m->rules=[['Source'=>4,'Enabled'=>true,'GroupName'=>'Fertigmelder','Op'=>'<=','Limit'=>'5','FinishMinutes'=>0,'AutoPush'=>true]];
+$m->ApplyChanges();
+foreach ([80,0,0] as $values[4]) $m->Tick();
+$previous=$m->tile['tasks'][0]['id'];
+check(count($out)===1 && !$m->tile['tasks'][0]['resolved'],'Offene Fertigmeldung löst keine Wiederholung aus');
+$values[4]=80;
+$m->Tick();
+check($m->tile['tasks'][0]['resolved'] && $m->tile['groups'][0]['machines'][0]['phase']==='running','Neuer Lauf markiert offene Fertigmeldung als entwarnt');
+$values[4]=0;
+$m->Tick();
+check(count($out)===2 && count($m->tile['tasks'])===1 && $m->tile['tasks'][0]['id']!==$previous,'Nächstes Ende ersetzt offene Aufgabe und meldet erneut');

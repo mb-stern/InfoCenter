@@ -39,7 +39,6 @@ class InfoCenter extends IPSModuleStrict
         $this->RegisterPropertyString('Targets', '[]');
         $this->RegisterPropertyString('MailTargets', '[]');
         $this->RegisterPropertyInteger('SMSInstance', 0);
-        $this->RegisterPropertyBoolean('SMSPlainGerman', false);
         $this->RegisterPropertyString('SMSRecipients', '[]');
         $this->RegisterPropertyString('Rules', '[]');
         $this->RegisterAttributeString('SourceNames', '{}');
@@ -3297,13 +3296,11 @@ class InfoCenter extends IPSModuleStrict
             $tokens['{nachricht}'] = $text;
             $sms = !empty($r['Problem']) ? $title . ' ' . $text : strtr($clear ? $body : $r['SMSText'], $tokens);
             $sms = trim($sms);
-            if ($this->ReadPropertyBoolean('SMSPlainGerman')) {
-                $sms = strtr($sms, [
-                    'ä'=>'ae','ö'=>'oe','ü'=>'ue','Ä'=>'Ae','Ö'=>'Oe','Ü'=>'Ue','ß'=>'ss','ẞ'=>'SS',
-                    "a\u{0308}"=>'ae',"o\u{0308}"=>'oe',"u\u{0308}"=>'ue',
-                    "A\u{0308}"=>'Ae',"O\u{0308}"=>'Oe',"U\u{0308}"=>'Ue'
-                ]);
-            }
+            $sms = strtr($sms, [
+                'ä'=>'ae','ö'=>'oe','ü'=>'ue','Ä'=>'Ae','Ö'=>'Oe','Ü'=>'Ue','ß'=>'ss','ẞ'=>'SS',
+                "a\u{0308}"=>'ae',"o\u{0308}"=>'oe',"u\u{0308}"=>'ue',
+                "A\u{0308}"=>'Ae',"O\u{0308}"=>'Oe',"U\u{0308}"=>'Ue'
+            ]);
             if ($sms !== '' && !empty($r['Test'])) {
                 $sms = 'TEST ' . $sms;
             }

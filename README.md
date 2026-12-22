@@ -45,7 +45,7 @@ Die erste Meldung folgt nach einem vollständigen Intervall. Ist die Zusatzbedin
 3. In der gewünschten Regel **Per SMS senden** aktivieren und die Empfänger einzeln einschalten. Die Schalter zeigen den Namen und die letzten vier Ziffern. Eine neue oder geänderte Nummer muss ausdrücklich ausgewählt werden.
 4. Den vorgeschlagenen Kurztext anpassen und bei Bedarf eine Entwarnung hinterlegen. Die Vorschau zeigt den auf 160 Zeichen begrenzten Text. **SMS testen** sendet nach Bestätigung eine echte SMS mit dem Zusatz TEST an jeden eingeschalteten Empfänger.
 
-Falls Umlaute auf dem Telefon falsch erscheinen, aktiviere unter **Nachrichtenkanäle → SMS** die Option **Umlaute in SMS umschreiben** und übernimm die Einstellung. Aus „Tür geöffnet“ wird „Tuer geoeffnet“. Die Umschreibung greift nach dem Ersetzen der Platzhalter und vor der Begrenzung auf 160 Zeichen. Sie gilt für Vorschau, Test, Meldung und Entwarnung. Standardmässig bleibt der Text unverändert.
+In SMS schreibt das InfoCenter Umlaute und ß automatisch um. Aus „Tür geöffnet“ wird „Tuer geoeffnet“. Das gilt für Vorschau, Test, Meldung und Entwarnung. Die Umschreibung erfolgt nach dem Einsetzen der Platzhalter und vor der Begrenzung auf 160 Zeichen. Die übrigen Kanäle behalten die Originalschreibweise.
 
 Jede SMS kann Kosten verursachen. Bei Intervallmeldungen fällt der Versand pro Empfänger für jedes Intervall an. Ein erfolgreicher Aufruf von [SMS_Send](https://www.symcon.de/de/service/dokumentation/modulreferenz/benachrichtigungen/sms/sms-send/) bestätigt die Annahme durch das Modul. Die Zustellung am Telefon wird nicht geprüft.
 
@@ -137,7 +137,7 @@ Für reine Kachelanzeige behalte die Gruppe **Fertigmelder**, aktiviere die Rege
 
 In Ruhe zeigt die Kachel „Keine Geräte in Betrieb“. Während des Programms siehst du zum Beispiel „Waschmaschine läuft seit 42 Minuten“. In der Wartezeit zeigt sie „Ende wird geprüft“. Steigt die Leistung wieder an, läuft die Zeit mit dem ursprünglichen Start weiter. Nach der Bestätigung steht dort etwa „Waschmaschine fertig um 20:15 Uhr“. Die Uhrzeit bezieht sich auf den Beginn der bestätigten Ruhephase.
 
-Tippe auf die Gruppenzeile für die einzelnen Geräte mit Start, Ende und Laufzeit. Unbekannte Zeiten erscheinen als „–“. Die Fertigmeldung bleibt bis zum nächsten Lauf sichtbar, auch nach dem Quittieren der Aufgabe. **Markierte Regel testen** zeigt den aktuellen Wert, ohne einen Lauf zu simulieren.
+Tippe auf die Gruppenzeile für die einzelnen Geräte mit Start, Ende und Laufzeit. Unbekannte Zeiten erscheinen als „–“. Die Fertigmeldung bleibt in der Gruppe bis zum nächsten Lauf sichtbar, auch nach dem Quittieren der Aufgabe. Ohne Quittierung gibt es keine wiederholte Erinnerung. Beim Neustart erscheint die bisherige Aufgabe als „Entwarnt“. Beim nächsten Programmende ersetzt die neue Fertigmeldung die alte Aufgabe. **Markierte Regel testen** zeigt den aktuellen Wert, ohne einen Lauf zu simulieren.
 
 ## Melder finden
 
