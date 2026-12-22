@@ -205,7 +205,11 @@ class InfoCenter extends IPSModuleStrict
                 if (!$condition[0] || isset($groups[$name]['items'][$id])) {
                     continue;
                 }
-                [, , $device, $reading] = $this->message($rule, $value, $rule['Body']);
+                [, , $device, $reading] = $this->message($rule, $value, $rule['Body'], false, $tokens);
+                if ($name === 'Intervallmeldungen') {
+                    $device = $tokens['{gerät}'];
+                    $reading = $tokens['{messwert}'];
+                }
                 if ($name === 'Kontakte') {
                     $reading = $display;
                 }
@@ -246,6 +250,10 @@ class InfoCenter extends IPSModuleStrict
         $name = $group['name'];
         $count = count($group['items']);
         $total = $group['total'];
+        if ($name === 'Intervallmeldungen' && !$group['invalid']) {
+            $items = array_map(static fn($item) => $item['device'] . ' · ' . $item['value'], $group['items']);
+            return $name . ' · ' . implode(' / ', $items);
+        }
         if ($name === 'Kontakte' && $count) {
             $labels = [];
             foreach ($group['items'] as $item) {
@@ -530,6 +538,7 @@ class InfoCenter extends IPSModuleStrict
     public function RuleEditor(string $Row): string
     {
         $row = json_decode($Row, true, 512, JSON_THROW_ON_ERROR) + $this->ruleDefaults();
+        $this->applyGroupMode($row);
         $targets = [];
         for ($i = 1; $i <= 10; $i++) {
             $targets[] = (string) ($row['VoiceTarget'.$i] ?? '');
@@ -719,6 +728,7 @@ class InfoCenter extends IPSModuleStrict
                 $value = GetValue($id);
                 if ($value !== null && (IPS_GetVariable($id)['VariableUpdated'] ?? 1) > 0) {
                     $r['GroupName'] = $this->groupName($r);
+                    $this->applyGroupMode($r);
                     $r['Finish'] = $r['GroupName'] === 'Fertigmelder' || $r['Finish'];
                     if (str_starts_with($r['Op'], 'Status ')) {
                         $r['Limit'] = substr($r['Op'], 7);
@@ -766,9 +776,13 @@ class InfoCenter extends IPSModuleStrict
         $source = (int) $row['Source'];
         $changes = [];
         if ($field === 'Source' || $field === 'GroupName') {
-            $draft = $this->sourceDefaults($source);
+            $interval = $row['GroupName'] === 'Intervallmeldungen';
+            $draft = $interval ? [] : $this->sourceDefaults($source);
             $changes['Finish'] = false;
             $options = $this->choices($source, true);
+            if ($interval && !in_array('Intervall', array_column($options, 'value'), true)) {
+                $options[] = ['caption'=>'Intervall', 'value'=>'Intervall'];
+            }
             $this->UpdateFormField('Op', 'options', json_encode($options));
             if ($field === 'Source') {
                 $changes['Op'] = $options[0]['value'];
@@ -784,6 +798,14 @@ class InfoCenter extends IPSModuleStrict
             $changes['BatteryMode'] = 'Manuell';
             $changes['CellType'] = 'Unknown';
             $changes['StageEmpty'] = '';
+            if ($interval) {
+                $changes['Op'] = 'Intervall';
+                $changes['Limit'] = '';
+                $changes['SensorKind'] = 'Messwert';
+            } elseif ($field === 'GroupName' && $row['Op'] === 'Intervall') {
+                $changes['Op'] = $options[0]['value'];
+                $changes['Limit'] = '';
+            }
             if ($draft && $draft['GroupName'] === $group) {
                 foreach (['BatteryMode','CellType','StageEmpty','SensorKind','Op','Limit'] as $key) {
                     if (isset($draft[$key])) {
@@ -938,7 +960,7 @@ class InfoCenter extends IPSModuleStrict
     {
         $numeric = $source && IPS_VariableExists($source) && in_array(IPS_GetVariable($source)['VariableType'], [1,2], true);
         $battery = $group === 'Batterien' && $numeric;
-        $manual = !$battery || $mode === 'Manuell' || $mode === '';
+        $manual = $group !== 'Intervallmeldungen' && (!$battery || $mode === 'Manuell' || $mode === '');
         $levels = $battery && $mode === 'Batteriestufen';
         $finished = $group === 'Fertigmelder';
         $caption = match ($group) {
@@ -957,7 +979,7 @@ class InfoCenter extends IPSModuleStrict
             'Op'=>['visible'=>$manual, 'caption'=>$caption],
             'Limit'=>['visible'=>$levels || ($manual && $this->needsLimit($op)),
                 'caption'=>$levels ? 'Warnen bis Stufe' : ($finished ? 'Grenzwert' : 'Wert')],
-            'IntervalMinutes'=>['visible'=>$op === 'Intervall'],
+            'IntervalMinutes'=>['visible'=>$group === 'Intervallmeldungen' || $op === 'Intervall'],
             'FinishMinutes'=>['visible'=>$finished && in_array($op, ['<','<='], true)]
         ];
     }
@@ -1028,6 +1050,7 @@ class InfoCenter extends IPSModuleStrict
         $source = (int) $rule['Source'];
         $rule['Problem'] = $this->communicationError($source, $this->reachabilityMap([$source]));
         $rule['GroupName'] = $this->groupName($rule);
+        $this->applyGroupMode($rule);
         $rule['Finish'] = $rule['GroupName'] === 'Fertigmelder' || $rule['Finish'];
         if (str_starts_with($rule['Op'], 'Status ')) {
             $rule['Limit'] = substr($rule['Op'], 7);
@@ -1697,6 +1720,17 @@ class InfoCenter extends IPSModuleStrict
         $this->UpdateFormField('Suggestions', 'values', json_encode($items, JSON_THROW_ON_ERROR));
     }
 
+    private function applyGroupMode(array &$row): void
+    {
+        if ($row['GroupName'] === 'Intervallmeldungen') {
+            $row['Op'] = 'Intervall';
+            $row['BatteryMode'] = 'Manuell';
+            $row['Finish'] = false;
+            $row['SensorKind'] = 'Messwert';
+            $row['Limit'] = '';
+        }
+    }
+
     private function groupName(array $row): string
     {
         return trim((string) (($row['GroupName'] ?? '') === 'Eigene Gruppe' ? ($row['CustomGroup'] ?? '') : ($row['GroupName'] ?? '')));
@@ -1748,6 +1782,7 @@ class InfoCenter extends IPSModuleStrict
         foreach (json_decode($this->ReadPropertyString('Rules'), true) ?? [] as $i => $row) {
             $row = array_intersect_key($row, $defaults) + $defaults;
             $row['GroupName'] = $this->groupName($row);
+            $this->applyGroupMode($row);
             $row['Finish'] = $row['GroupName'] === 'Fertigmelder' || $row['Finish'];
             unset($row['CustomGroup']);
             if (str_starts_with($row['Op'], 'Status ')) {

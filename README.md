@@ -26,8 +26,8 @@ Schaltest du die Versandbedingung aus, filtert die zweite Variable nur die Kache
 
 ## Solarleistung regelmässig melden
 
-1. Leistungsvariable in Watt auswählen. Für die Kachel die Gruppe **Sensoren** und den Namen **Solarleistung** wählen.
-2. Unter **Melden bei** bzw. **Sensor melden bei** die Option **Regelmässig nach Intervall** wählen und beispielsweise **30** Minuten einstellen. Das Intervall steht bei Zahlenwerten mit manuellem Vergleich zur Verfügung. Es umfasst 1 bis 1440 Minuten.
+1. Leistungsvariable in Watt auswählen. Unter **Gruppe** den Eintrag **Intervallmeldungen** wählen und als Gerätebezeichnung **Solarleistung** eintragen.
+2. Im Feld **Intervall in Minuten** beispielsweise **30** einstellen. Möglich sind 1 bis 1440 Minuten. Bestehende Regeln mit **Regelmässig nach Intervall** bleiben in ihrer bisherigen Gruppe aktiv.
 3. Bei Bedarf als Zusatzbedingung **Wechselrichter eingeschaltet** wählen und die Bedingung auch für den Versand verwenden.
 4. Den gewünschten Kanal aktivieren. Mit `Solarleistung aktuell {messwert}` erhältst du etwa „Solarleistung aktuell 1234 W“, wenn die Variable in Symcon die Einheit W hat.
 
@@ -47,6 +47,7 @@ Wähle eine Variable und die passende Gruppe. Die Felder darunter passen sich an
 - **Sensoren** bietet Messwert oder Status, Wasser und Feuchtigkeit an.
 - **Batterien** zeigt je nach Variable den Gerätestatus oder die Auswertung für Prozent, Volt und Batteriestufen.
 - **Fertigmelder** bietet bei einer Leistungsgrenze zusätzlich die Wartezeit an.
+- **Intervallmeldungen** zeigt aktuelle Messwerte und sendet sie auf Wunsch in regelmässigen Abständen.
 
 | Variable | Melden bei | Gruppe | Automatisch Push senden |
 |---|---|---|---|

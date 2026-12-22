@@ -456,6 +456,7 @@
                         {"caption":"Sensoren","value":"Sensoren"},
                         {"caption":"Batterien","value":"Batterien"},
                         {"caption":"Fertigmelder","value":"Fertigmelder"},
+                        {"caption":"Intervallmeldungen","value":"Intervallmeldungen"},
                         {"caption":"+ Eigene Gruppe","value":"Eigene Gruppe"}
                     ],
                     "onChange": "PZST_GroupChanged($id, (string) $GroupName, (string) $Op);"
