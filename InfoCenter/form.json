@@ -1297,33 +1297,18 @@
                             "caption": "Voice Monkey API-Token"
                         },
                         {
-                            "type": "ValidationTextBox",
-                            "name": "VoiceDevice",
-                            "visible": false,
-                            "caption": "Bisherige Geräte-ID"
-                        },
-                        {
                             "type": "Button",
                             "caption": "Token prüfen und Lautsprecher laden",
-                            "onClick": "$rows = []; foreach (($VoiceSpeakers ?? []) as $entry) { $rows[] = ['Selected'=>(bool) ($entry['Selected'] ?? false), 'DeviceID'=>(string) ($entry['DeviceID'] ?? '')]; } echo PZST_CheckOutput($id, true, json_encode(['url'=>$VoiceURL, 'key'=>$VoiceToken, 'rows'=>$rows], JSON_THROW_ON_ERROR));"
+                            "onClick": "echo PZST_CheckOutput($id, true, json_encode(['url'=>$VoiceURL, 'key'=>$VoiceToken], JSON_THROW_ON_ERROR));"
                         },
                         {
                             "type": "List",
                             "name": "VoiceSpeakers",
-                            "caption": "Lautsprecher zur Testansage auswählen",
+                            "caption": "Lautsprecher zur Testansage markieren",
                             "rowCount": 5,
                             "add": false,
                             "delete": false,
                             "columns": [
-                                {
-                                    "name": "Selected",
-                                    "caption": "Test",
-                                    "width": "85px",
-                                    "add": false,
-                                    "edit": {
-                                        "type": "CheckBox"
-                                    }
-                                },
                                 {
                                     "name": "Speaker",
                                     "save": true,
@@ -1347,8 +1332,8 @@
                         {
                             "type": "Button",
                             "caption": "Testansage senden",
-                            "confirm": "Testansage auf allen aktuell ausgewählten Lautsprechern abspielen?",
-                            "onClick": "$rows = []; foreach (($VoiceSpeakers ?? []) as $entry) { $rows[] = ['Selected'=>(bool) ($entry['Selected'] ?? false), 'DeviceID'=>(string) ($entry['DeviceID'] ?? '')]; } echo PZST_TestOutput($id, true, json_encode(['url'=>$VoiceURL, 'key'=>$VoiceToken, 'rows'=>$rows], JSON_THROW_ON_ERROR));"
+                            "confirm": "Testansage auf dem markierten Lautsprecher abspielen?",
+                            "onClick": "echo PZST_TestOutput($id, true, json_encode(['url'=>$VoiceURL, 'key'=>$VoiceToken, 'device'=>(string) ($VoiceSpeakers['DeviceID'] ?? '')], JSON_THROW_ON_ERROR));"
                         },
                         {
                             "type": "RowLayout",

@@ -1990,26 +1990,14 @@ class InfoCenter extends IPSModuleStrict
         };
     }
 
-    private function speakerIDs(?array $current = null): array
-    {
-        $rows = $current ?? (json_decode($this->ReadPropertyString('VoiceSpeakers'), true) ?: []);
-        if (!$rows && $current === null) {
-            // Older installations used a single device field.
-            return array_values(array_unique(array_filter(array_map('trim', explode(',', $this->ReadPropertyString('VoiceDevice'))), 'strlen')));
-        }
-        $ids = [];
-        foreach ($rows as $row) {
-            if (!empty($row['Selected']) && trim($row['DeviceID'] ?? '') !== '') {
-                $ids[] = trim($row['DeviceID']);
-            }
-        }
-        return array_values(array_unique($ids));
-    }
-
     private function speechTargets(array $rule, array $draft): array
     {
         if (!$rule) {
-            return $this->speakerIDs($draft['rows'] ?? null);
+            $id = trim((string) ($draft['device'] ?? ''));
+            if ($id === '' || str_contains($id, ',')) {
+                throw new RuntimeException('Bitte einen Lautsprecher für die Testansage markieren.');
+            }
+            return [$id];
         }
         if (($rule['VoiceTarget1'] ?? '') === '') {
             throw new RuntimeException('Bitte in dieser Regel mindestens einen Lautsprecher auswählen.');
@@ -2032,7 +2020,7 @@ class InfoCenter extends IPSModuleStrict
     private function externalRequest(int $id, string $message, bool $check = false, array $draft = [], array $rule = []): array
     {
         $voice = $id === self::SPEECH;
-        if ($draft && (!isset($draft['url'], $draft['key']) || ($voice && !is_array($draft['rows'] ?? null)))) {
+        if ($draft && !isset($draft['url'], $draft['key'])) {
             throw new RuntimeException('Unvollständige Formulareingaben. Bitte Formular neu öffnen.');
         }
         $url = trim($draft['url'] ?? $this->ReadPropertyString($voice ? 'VoiceURL' : 'LaMetricURL'));
@@ -2059,11 +2047,6 @@ class InfoCenter extends IPSModuleStrict
                 return [substr(rtrim($url, '/'), 0, -8) . 'devices', ['Accept: application/json', 'Authorization: Bearer ' . $token], []];
             }
             $ids = $this->speechTargets($rule, $draft);
-            foreach ($draft['rows'] ?? [] as $row) {
-                if (!empty($row['Selected']) && empty($row['DeviceID'])) {
-                    throw new RuntimeException('Geräte-ID fehlt. Bitte Lautsprecher neu laden und erneut auswählen.');
-                }
-            }
             if (!$ids || count($ids) > 10) {
                 throw new RuntimeException('Bitte 1 bis 10 Lautsprecher auswählen.');
             }
@@ -2134,22 +2117,18 @@ class InfoCenter extends IPSModuleStrict
             if (($result['success'] ?? false) !== true || !is_array($result['data'] ?? null)) {
                 return 'Voice Monkey – Token oder Gerätezugriff nicht bestätigt.';
             }
-            $selected = $this->speakerIDs(!empty($draft['rows']) ? $draft['rows'] : null);
             $rows = [];
             foreach ($result['data'] as $device) {
                 $id = trim((string) ($device['id'] ?? ''));
                 if (($device['capability'] ?? '') !== 'speakers' || $id === '' || str_contains($id, ',')) {
                     continue;
                 }
-                $rows[$id] = ['DeviceID'=>$id, 'Speaker'=>(string) ($device['name'] ?? $id),
-                    'Selected'=>in_array($id, $selected, true)];
+                $rows[$id] = ['DeviceID'=>$id, 'Speaker'=>trim((string) ($device['name'] ?? '')) ?: $id];
             }
-            $missing = count(array_diff($selected, array_column($rows, 'DeviceID')));
+            $missing = count(array_diff_key($this->speakerOptions(), $rows));
             $this->UpdateFormField('VoiceSpeakers', 'values', json_encode(array_values($rows), JSON_THROW_ON_ERROR));
-            // Retire the legacy selection together with the newly loaded list on Apply.
-            $this->UpdateFormField('VoiceDevice', 'value', '');
             return 'Voice Monkey – Token OK. ' . count($rows) . ' Lautsprecher gefunden.' .
-                ($missing ? ' Nicht mehr gefunden: ' . $missing . '. Auswahl prüfen und übernehmen.' : '');
+                ($missing ? ' Nicht mehr gefunden: ' . $missing . '. Regeln prüfen und Geräteliste übernehmen.' : '');
         } catch (Throwable $e) {
             return 'Prüfung fehlgeschlagen – ' . $e->getMessage();
         }

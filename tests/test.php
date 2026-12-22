@@ -636,13 +636,13 @@ $m->reply=['success'=>true,'data'=>[
 check(str_contains($m->CheckOutput(true),'Token OK') && count($m->fields['VoiceSpeakers'])===2,'Lautsprecher laden ohne Routinen');
 check($m->requests[0][0]==='https://api-v3.voicemonkey.io/devices' && !$m->requests[0][2] && in_array('Authorization: Bearer test-secret',$m->requests[0][1]),'Stille Tokenprüfung über Geräteabfrage');
 $rows=$rowsOriginal=$m->fields['VoiceSpeakers'];
-check($rows[0]['Selected'] && !$rows[1]['Selected'],'Bisherigen Lautsprecher beibehalten');
+check(array_keys($rows[0])===['DeviceID','Speaker'],'Geladene Lautsprecher ohne gespeicherte Testauswahl');
 $rows[1]['Selected']=true;
 $m->settings['VoiceSpeakers']=json_encode([...$rows,$rows[0]]);
 $m->reply=['success'=>true,'data'=>'OK'];
-check($m->TestOutput(true)==='✅ Voice Monkey – Testansage erfolgreich übermittelt.' && $m->requests[1][2]['device']===['kitchen','office'],'Eine Testansage für zwei eindeutige Geräte');
+check($m->TestOutput(true,json_encode(['device'=>'office','url'=>$settings['VoiceURL'],'key'=>$settings['VoiceToken']]))==='✅ Voice Monkey – Testansage erfolgreich übermittelt.' && $m->requests[1][2]['device']==='office','Nur markiertes Gerät trotz alter gespeicherter Auswahl');
 $m->reply=['success'=>true,'data'=>'PARTIAL','devices'=>[['ok'=>true],['ok'=>false]]];
-check(str_contains($m->TestOutput(true),'1 von 2'),'Unvollständige Ansage melden');
+check(str_contains($m->TestChannel('Speech',json_encode(['Source'=>1,'VoiceTarget1'=>'kitchen','VoiceTarget2'=>'office'])),'1 von 2'),'Unvollständige Ansage beim Regeltest melden');
 $m->reply=['success'=>false];
 check(!str_contains($m->CheckOutput(true),'Token OK') && $m->fields['VoiceSpeakers']===$rowsOriginal,'Ungültiger Token überschreibt keine Auswahl');
 $m->reply=['model'=>'LM 37X8'];
@@ -651,9 +651,9 @@ $m->reply=['success'=>['id'=>'42']];
 check(str_contains($m->TestOutput(false),'angenommen') && isset($m->requests[5][2]['model']['frames']),'LaMetric Testanzeige');
 $rows[0]['Selected']=$rows[1]['Selected']=false;
 $m->settings['VoiceSpeakers']=json_encode($rows);
-check(str_contains($m->TestOutput(true),'auswählen') && count($m->requests)===6,'Abwahl aller Lautsprecher respektieren');
+check(str_contains($m->TestOutput(true),'markieren') && count($m->requests)===6,'Ohne Markierung keine Ansage');
 $m->settings['VoiceSpeakers']=json_encode(array_map(fn($i)=>['DeviceID'=>'speaker'.$i,'Selected'=>true],range(1,11)));
-check(str_contains($m->TestOutput(true),'1 bis 10') && count($m->requests)===6,'Höchstens zehn Lautsprecher');
+check(str_contains($m->TestOutput(true),'markieren') && count($m->requests)===6,'Gespeicherte Häkchen sind keine Testziele');
 
 $channels=$form['elements'][4];
 $panel=$channels['items'][3]['items'];
@@ -666,22 +666,22 @@ check($columns['Speaker']['save'] && $columns['DeviceID']['save'],'Lautsprechern
 $m=new SpeakerTest();
 $m->settings=$settings;
 $m->reply=['success'=>true,'data'=>[['id'=>'new','name'=>'Bad','capability'=>'speakers']]];
-$draft=['url'=>'https://api-v3.voicemonkey.io/announce','key'=>'draft-token','rows'=>[['Selected'=>true,'DeviceID'=>'new']]];
+$draft=['url'=>'https://api-v3.voicemonkey.io/announce','key'=>'draft-token','device'=>'new'];
 $m->CheckOutput(true,json_encode($draft));
-check($m->fields['VoiceSpeakers'][0]['Selected'] && in_array('Authorization: Bearer draft-token',$m->requests[0][1]),'Stille Prüfung verwendet ungespeicherte Eingaben');
+check(array_column($m->fields['VoiceSpeakers'],'DeviceID')===['new'] && in_array('Authorization: Bearer draft-token',$m->requests[0][1]),'Stille Prüfung verwendet ungespeicherte Eingaben');
 $m->TestOutput(true,json_encode($draft));
 check($m->requests[1][2]['device']==='new' && $m->requests[1][2]['token']==='draft-token' && $m->settings===$settings,'Soforttest nur mit aktueller Auswahl');
-$draft['rows']=[];
-check(str_contains($m->TestOutput(true,json_encode($draft)),'auswählen') && count($m->requests)===2,'Leere Auswahl spricht nicht auf altem Gerät');
-$draft['rows']=[['Selected'=>true,'DeviceID'=>'']];
-check(str_contains($m->TestOutput(true,json_encode($draft)),'neu laden') && count($m->requests)===2,'Alte Häkchen ohne Geräte-ID erklären');
+$draft['device']='';
+check(str_contains($m->TestOutput(true,json_encode($draft)),'markieren') && count($m->requests)===2,'Leere Auswahl spricht nicht auf altem Gerät');
+$draft['device']='kitchen,office';
+check(str_contains($m->TestOutput(true,json_encode($draft)),'markieren') && count($m->requests)===2,'Keine Mehrfachziele im globalen Test');
 $m->reply=['success'=>['id'=>'123']];
 $m->TestOutput(false,json_encode(['url'=>'http://new.local:8080','key'=>'draft-key']));
 check(str_starts_with($m->requests[2][0],'http://new.local:8080/') && in_array('Authorization: Basic '.base64_encode('dev:draft-key'),$m->requests[2][1]),'LaMetric vor Übernehmen testen');
 $m->TestOutput(true);
-check($m->requests[3][2]['device']==='kitchen','Test überschreibt gespeichertes Ziel nicht');
+check(count($m->requests)===3,'Kein Rückgriff auf frühere Testziele');
 
-$draft=['url'=>'https://api-v2.voicemonkey.io/announcement','key'=>'demo','rows'=>[['Selected'=>true,'DeviceID'=>'demo']]];
+$draft=['url'=>'https://api-v2.voicemonkey.io/announcement','key'=>'demo','device'=>'demo'];
 $before=count($m->requests);
 check(str_contains($m->TestOutput(true,json_encode($draft)),'V3-URL') && count($m->requests)===$before,'Nur Voice Monkey V3 senden');
 
@@ -1442,3 +1442,18 @@ $m->history=json_encode($hist);
 $values[4]=0;
 $m->Tick();
 check(!$m->requests && !$m->tile && !current(json_decode($m->history,true)),'Fällige Intervallmeldung bei gesperrter Bedingung verworfen');
+
+function PZST_TestOutput(int $id, bool $voice, string $draft): string {
+    return $GLOBALS['speakerTest']->TestOutput($voice,$draft);
+}
+$speakerTest=new SpeakerTest();
+$speakerTest->settings=$settings;
+$speakerTest->reply=['success'=>true,'data'=>'OK'];
+$voicePanel=json_decode($speakerTest->GetConfigurationForm(),true)['elements'][4]['items'][3]['items'];
+$voiceList=array_column($voicePanel,null,'name')['VoiceSpeakers'];
+$voiceButton=array_column($voicePanel,null,'caption')['Testansage senden'];
+check(!$voiceList['delete'] && !$voiceList['add'] && array_column($voiceList['columns'],'name')===['Speaker','DeviceID'],'Voice Monkey verwaltet die Liste ohne Checkbox oder Löschen');
+$inputs=['VoiceURL'=>$settings['VoiceURL'],'VoiceToken'=>'draft-token'];
+check(str_contains($runEditor($voiceButton['onClick'],$inputs),'markieren') && !$speakerTest->requests,'Testbutton ohne markierte Zeile sendet nichts');
+$runEditor($voiceButton['onClick'],['VoiceSpeakers'=>['Speaker'=>'Bad','DeviceID'=>'new']]+$inputs);
+check(count($speakerTest->requests)===1 && $speakerTest->requests[0][2]['device']==='new' && $speakerTest->requests[0][2]['token']==='draft-token','Markierter Lautsprecher vor Übernehmen mit aktuellen Zugangsdaten getestet');
