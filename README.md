@@ -14,7 +14,7 @@ Das InfoCenter hiess bisher PushZentrale. Bibliotheks-ID, Modul-ID und Funktions
 
 ## Zusatzbedingungen
 
-Klappe direkt unter **Variable** den Abschnitt **Zusatzbedingungen** auf. Füge über **+** eine Zeile pro Bedingung hinzu. Wähle jeweils die Variable und den gewünschten Zustand oder Vergleichswert. Bestehende Einzelbedingungen erscheinen als erste Zeile.
+Die Zahl neben **Zusatzbedingungen** zeigt die Anzahl der eingetragenen Bedingungen. Klappe direkt unter **Variable** den Abschnitt **Zusatzbedingungen** auf. Füge über **+** eine Zeile pro Bedingung hinzu. Wähle jeweils die Variable und den gewünschten Zustand oder Vergleichswert. Bestehende Einzelbedingungen erscheinen als erste Zeile.
 
 - **Alle Bedingungen (UND)** erfordert, dass jede Zeile zutrifft.
 - **Mindestens eine Bedingung (ODER)** lässt bereits einen Treffer genügen.
@@ -184,7 +184,9 @@ Die Startwerte sind aus den [DG65-Spannungskurven](https://github.com/DG65/Batte
 
 ## Texte pro Ausgabe
 
-Unter **Nachrichtenkanäle** sind alle fünf Kanäle verfügbar. Im Regeldialog erscheinen nur eingerichtete Kanäle. Bereits eingeschaltete Ausgaben bleiben bei fehlender Konfiguration sichtbar, damit du sie korrigieren oder ausschalten kannst. Jeder Schalter blendet die passenden Felder direkt darunter ein. Nur Push hat eine Meldungsart und einen Ton. LaMetric, Voice Monkey, E-Mail und SMS haben je einen eigenen Text und eine optionale Entwarnung. Ohne Entwarnungstext bleibt der jeweilige Kanal bei Rückkehr in den Normalzustand still.
+Unter **Nachrichtenkanäle** sind alle fünf Kanäle verfügbar. Im Regeldialog erscheinen nur eingerichtete Kanäle. Bereits eingeschaltete Ausgaben bleiben bei fehlender Konfiguration sichtbar, damit du sie korrigieren oder ausschalten kannst. Jeder Kanal hat einen eigenen, zunächst eingeklappten Bereich. Die Überschrift zeigt **Aktiv** oder **Aus**. Bei Push, Voice Monkey, E-Mail und SMS siehst du zusätzlich die Anzahl der ausgewählten Ziele. **Keine Auswahl** bedeutet, dass noch ein Ziel fehlt. Bei **Auswahl prüfen** ist ein gespeichertes Ziel nicht mehr verfügbar.
+
+Beim Öffnen stehen aktive Kanäle zuerst. Während der Bearbeitung ändern sich die Überschriften direkt, die Reihenfolge bleibt bis zum nächsten Öffnen gleich. Klappe einen Kanal auf, um ihn ein- oder auszuschalten, Texte und Empfänger zu bearbeiten oder eine Testnachricht zu senden. Nur Push hat eine Meldungsart und einen Ton. LaMetric, Voice Monkey, E-Mail und SMS haben je einen eigenen Text und eine optionale Entwarnung. Ohne Entwarnungstext bleibt der jeweilige Kanal bei Rückkehr in den Normalzustand still.
 
 Jeder Kanal hat eigene editierbare Felder. Neue Regeln verwenden für Push `{meldung}`, für LaMetric `{kurztext}` und für Voice Monkey `{ansage}`. Du kannst jede Vorlage mit eigenem Text kombinieren oder ganz ersetzen. Bereits eingetragene Vorlagen wie `{titel}. {nachricht}` übernehmen weiterhin den Push-Text ohne Meldungsart. Für die neuen Texte ersetze diese Vorlage durch den gewünschten Platzhalter. Eine leere Entwarnung bleibt stumm.
 

@@ -288,9 +288,19 @@ $samples[201]=['VariableType'=>1,'VariableCustomProfile'=>'Program'];
 $samples[202]=['VariableType'=>0,'VariableCustomPresentation'=>['OPTIONS'=>[['Value'=>false,'Caption'=>'Geschlossen'],['Value'=>true,'Caption'=>'Offen']]]];
 $samples[203]=['VariableType'=>3];
 $m=new InfoCenter();
+function editorFields(array $form): array {
+    $fields=[];
+    foreach ($form as $field) {
+        $fields[]=$field;
+        if (str_starts_with($field['name'],'Channel') && $field['type']==='ExpansionPanel') {
+            array_push($fields,...$field['items']);
+        }
+    }
+    return $fields;
+}
 function editor($id,$op) {
     global $m;
-    return array_column(json_decode($m->RuleForm($id,$op,'Manuell',''),true),null,'name');
+    return array_column(editorFields(json_decode($m->RuleForm($id,$op,'Manuell',''),true)),null,'name');
 }
 $dialog=editor(201,'Status 3');
 check($dialog['Op']['options'][0]['caption']==='Bereit (0)' && !$dialog['Limit']['visible'],'Status 0 im klassischen Profil');
@@ -556,7 +566,7 @@ check(!$m->tile['groups'][0]['items'],'Nur Liste ohne fiktive Fertigmeldung');
 foreach ([true,false] as $values[1]) $m->Tick();
 check(count($out)===4 && str_starts_with($m->tile['groups'][0]['items'][0]['value'],'Fertig'),'Fertig bei Aus ohne Push');
 
-$editor=array_column(json_decode($m->RuleForm(700,'<=','Manuell','2.8','Fertigmelder'),true),null,'name');
+$editor=array_column(editorFields(json_decode($m->RuleForm(700,'<=','Manuell','2.8','Fertigmelder'),true)),null,'name');
 check(!$editor['Finish']['visible'] && $editor['FinishMinutes']['visible'] && in_array('Fertigmelder',array_column($editor['GroupName']['options'],'value')),'Gruppe statt Schalter mit Wartezeit');
 $m->GroupChanged('Fertigmelder','<=');
 check($m->fields['FinishMinutesVisible'] && $m->fields['LimitVisible'],'Wartezeit beim Gruppenwechsel');
@@ -696,7 +706,7 @@ $m->settings['VoiceSpeakers']=json_encode([
     ['Speaker'=>'Küche','DeviceID'=>'kitchen','Selected'=>true],
     ['Speaker'=>'Bad','DeviceID'=>'bath','Selected'=>false],
     ['Speaker'=>'Büro','DeviceID'=>'office','Selected'=>false]]);
-$editor=array_column(json_decode($m->RuleForm(1,'Ein','Manuell','','',false,false,false,true,'["bath"]'),true),null,'name');
+$editor=array_column(editorFields(json_decode($m->RuleForm(1,'Ein','Manuell','','',false,false,false,true,'["bath"]'),true)),null,'name');
 $boxes=array_column($editor['SpeakerChoices']['items'],null,'name');
 check($editor['SpeakerChoices']['visible'] && $boxes['Speaker'.bin2hex('bath')]['value'] && !$boxes['Speaker'.bin2hex('office')]['value'],'Lautsprecher als Häkchen direkt im Regeldialog');
 token_get_all('<?php '.$boxes['Speaker'.bin2hex('bath')]['onChange'],TOKEN_PARSE);
@@ -771,7 +781,7 @@ $m=new OutputTest();
 $m->settings=$settings;
 $out=[];
 $values[1]=true;
-$dialog=json_decode($m->RuleForm(1,'Ein','Manuell','','Fenster',true,false,true,true),true);
+$dialog=editorFields(json_decode($m->RuleForm(1,'Ein','Manuell','','Fenster',true,false,true,true),true));
 $fields=array_column($dialog,'name');
 foreach (['Clear'=>'Push','DisplayClear'=>'Display','SpeechClear'=>'Speech'] as $after=>$channel) {
     $button=$dialog[array_search($after,$fields,true)+1];
@@ -796,7 +806,7 @@ $previewRow=['Source'=>202,'Op'=>'Ein','AutoPush'=>true,'ToLaMetric'=>true,'ToVo
     'Title'=>'Kontakt','Body'=>'{name} ist {wert}','Priority'=>'Warnung','DisplayText'=>'Anzeige {roh}',
     'SpeechText'=>'{titel}. {nachricht}','SpeechClear'=>'Wieder geschlossen'];
 $draft=json_encode($previewRow);
-$editor=array_column(json_decode($m->RuleEditor($draft),true),null,'name');
+$editor=array_column(editorFields(json_decode($m->RuleEditor($draft),true)),null,'name');
 foreach (['Push','Display','Speech'] as $ch) {
     $panel=$editor['Placeholders'.$ch];
     $example=$panel['items'][0]['caption'];
@@ -826,7 +836,7 @@ $editorModule->settings['VoiceSpeakers']=json_encode([['DeviceID'=>'office','Spe
 $script=json_decode($editorModule->GetConfigurationForm(),true,512,JSON_THROW_ON_ERROR)['elements'][0]['form'];
 $open=static function ($Rules) use ($script) {
     $id=32997;
-    return array_column(eval($script),null,'name');
+    return array_column(editorFields(eval($script)),null,'name');
 };
 $newRow=$open([]);
 check(isset($newRow['Source']) && str_contains($newRow['PreviewPush']['caption'],'Variable auswählen'),'Generierter Formularaufruf für neue Regel');
@@ -880,7 +890,7 @@ check(count($out)===2,'Programmstatus läuft und fertig');
 $fixture[202]=['ObjectName'=>'Obergeschoss\Büro\Fenster Ankleide\Status'];
 $values[202]=true;
 $row=['Source'=>202,'GroupName'=>'Fenster','Op'=>'Ein','ToVoiceMonkey'=>true,'ToLaMetric'=>true];
-$preview=fn($r)=>array_column(json_decode($m->RuleEditor(json_encode($r)),true),null,'name');
+$preview=fn($r)=>array_column(editorFields(json_decode($m->RuleEditor(json_encode($r)),true)),null,'name');
 $editor=$preview($row);
 check(str_contains($editor['PreviewPush']['caption'],'Fenster Ankleide geöffnet') && str_contains($editor['PreviewSpeech']['caption'],'Das Fenster in der Ankleide wurde geöffnet.'),'Fenster mit natürlicher Ansage');
 $editor=$preview(['DeviceLabel'=>'Mein Fenster','Body'=>'{gerät} {raum} {etage}','SpeechText'=>'Stimme {zustand}','DisplayText'=>'Uhr {wert}']+$row);
@@ -1237,7 +1247,7 @@ check($mailOut===[[91,'PV','Solarleistung aktuell 1234 W']] && !$m->tile['tasks'
 $values[4]=0;
 $m->Tick();
 check(!current(json_decode($m->history,true)) && !$m->tile,'Intervall beim Sperren zurücksetzen');
-$dialog=array_column(json_decode($m->RuleEditor(json_encode($solar)),true),null,'name');
+$dialog=array_column(editorFields(json_decode($m->RuleEditor(json_encode($solar)),true)),null,'name');
 $gateFields=array_column($dialog['GatePanel']['items'],null,'name');
 check($gateFields['GateList']['values'][0]['GateValue']==='0,5' && $dialog['IntervalMinutes']['visible'] && !$dialog['Limit']['visible'] && !isset($dialog['MailID']) && $dialog['TestMail']['visible'] && str_contains($dialog['PreviewMail']['caption'],'1234 W'),'Dialog mit Zusatzbedingung, Intervall und Mailvorschau');
 foreach (['ToMail','MailText','MailSubject'] as $field) {
@@ -1524,3 +1534,42 @@ $editorModule->ApplyChanges();
 $editorModule->Tick();
 $editorModule->Tick();
 check(count($smsOut)===1 && count($mailOut)===1 && count($out)===1 && count($editorModule->requests)===2 && count($editorModule->tile)===1,'Alle fünf Kanäle gemeinsam, eine Aufgabe');
+
+function PZST_PushChanged(int $id,bool $push,bool $display,bool $speech): void {
+    $GLOBALS['editorModule']->PushChanged($push,$display,$speech);
+}
+function PZST_SpeakerChanged(int $id,string $targets): void {
+    $GLOBALS['editorModule']->SpeakerChanged($targets);
+}
+$editorModule->settings['VoiceSpeakers']=json_encode([['DeviceID'=>'kitchen','Speaker'=>'Küche'],['DeviceID'=>'office','Speaker'=>'Büro']]);
+$editorModule->mailTargets=[['MailID'=>91],['MailID'=>92]];
+$panelRow=['AutoPush'=>false,'ToLaMetric'=>false,'VoiceTarget2'=>'office']+$editorModule->rules[0];
+$rawEditor=json_decode($editorModule->RuleEditor(json_encode($panelRow)),true);
+$panels=array_values(array_filter($rawEditor,fn($f)=>str_starts_with($f['name'],'Channel')));
+check(array_column($panels,'name')===['ChannelSpeech','ChannelMail','ChannelSMS','ChannelPush','ChannelDisplay'],'Aktive Bereiche stehen beim Öffnen zuerst');
+check(array_column($panels,'caption')===['Voice Monkey · Aktiv · 2 Lautsprecher','E-Mail · Aktiv · 1 SMTP-Instanz','SMS · Aktiv · 1 Empfänger','Push · Aus','LaMetric · Aus'],'Kanalstatus und Empfängerzahl im Titel');
+foreach ($panels as $panel) {
+    $key=substr($panel['name'],7);
+    $items=array_column($panel['items'],'name');
+    check($panel['visible'] && !$panel['expanded'] && $panel['type']==='ExpansionPanel' && $panel['items'][0]['type']==='CheckBox'
+        && in_array('Test'.$key,$items) && in_array('Preview'.$key,$items) && in_array('Placeholders'.$key,$items),'Geschlossener Bereich mit Schalter, Vorschau und Test '.$key);
+}
+$d=$open($panelRow);
+$runEditor($d['AutoPush']['onChange'],['AutoPush'=>true]+$panelRow);
+check($editorModule->fields['ChannelPush']==='Push · Aktiv · 1 Visu','Push-Titel beim Einschalten aktualisieren');
+$runEditor($d['ToVoiceMonkey']['onChange'],['ToVoiceMonkey'=>false]+$panelRow);
+check($editorModule->fields['ChannelSpeech']==='Voice Monkey · Aus','Voice Monkey Titel beim Ausschalten aktualisieren');
+$runEditor($d['SpeakerChoices']['items'][0]['onChange'],['Speaker'.bin2hex('kitchen')=>true,'Speaker'.bin2hex('office')=>false]);
+check($editorModule->fields['ChannelSpeech']==='Voice Monkey · Aktiv · 1 Lautsprecher','Lautsprecheranzahl sofort aktualisieren');
+$runEditor($d['MailChoices']['items'][0]['onChange'],['MailInstance91'=>true,'MailInstance92'=>true]);
+check($editorModule->fields['ChannelMail']==='E-Mail · Aktiv · 2 SMTP-Instanzen','SMTP-Anzahl sofort aktualisieren');
+$editorModule->SMSChanged('[]');
+check($editorModule->fields['ChannelSMS']==='SMS · Aktiv · Keine Auswahl','Fehlende SMS-Auswahl im Titel');
+$editorModule->StoreConditions(json_encode([$oldGate,$second]));
+check($editorModule->fields['GatePanel']==='Zusatzbedingungen · 2','Anzahl der Zusatzbedingungen im Titel');
+$editorModule=new OutputTest();
+$editorModule->targets=[];
+$d=$open(['Source'=>1,'AutoPush'=>false]);
+foreach (['Push','Display','Speech','Mail','SMS'] as $key) {
+    check(!$d['Channel'.$key]['visible'],'Nicht eingerichtetes Panel ausblenden '.$key);
+}

@@ -572,6 +572,7 @@ class InfoCenter extends IPSModuleStrict
         $count = count(json_decode($Rows, true, 512, JSON_THROW_ON_ERROR));
         $this->UpdateFormField('GateRows', 'value', $Rows);
         $this->UpdateFormField('GateMode', 'visible', $count > 1);
+        $this->UpdateFormField('GatePanel', 'caption', 'Zusatzbedingungen · ' . $count);
     }
 
     public function ConditionEditor(int $Source, string $Op): string
@@ -737,12 +738,15 @@ class InfoCenter extends IPSModuleStrict
         $initial = json_decode($Draft, true) ?: [];
         $initial += ['Source'=>$Source, 'Op'=>$Op, 'BatteryMode'=>$Mode, 'Limit'=>$Limit, 'GroupName'=>$Group,
             'Finish'=>$Finish,'AutoPush'=>$Push,'ToLaMetric'=>$Display,'ToVoiceMonkey'=>$Speech,'ToMail'=>$mail,'ToSMS'=>$sms];
+        foreach (json_decode($Targets, true) ?: [] as $index => $speaker) {
+            $initial['VoiceTarget'.($index + 1)] = $speaker;
+        }
         $preview = $this->previewData($initial);
         // A dialog event can omit hidden or unchanged inputs. Keep the open row
         // as fallback, including its source, while respecting empty edits.
         $inputs = [];
         foreach ($this->ruleDefaults() as $name => $default) {
-            if (str_starts_with($name, 'VoiceTarget') || in_array($name, ['Enabled','Sound'], true)) {
+            if (in_array($name, ['Enabled','Sound'], true)) {
                 continue;
             }
             $inputs[] = "'" . $name . "'=>\$" . $name . '??' . var_export($initial[$name] ?? $default, true);
@@ -783,10 +787,91 @@ class InfoCenter extends IPSModuleStrict
         $items = [$this->gateList($draft), $result[$start]];
         $items[] = ['type'=>'ValidationTextBox','name'=>'GateRows','visible'=>false];
         array_splice($result, $start, 1, [[
-            'type'=>'ExpansionPanel', 'name'=>'GatePanel', 'caption'=>'Zusatzbedingungen',
+            'type'=>'ExpansionPanel', 'name'=>'GatePanel', 'caption'=>'Zusatzbedingungen · ' . $gateCount,
             'expanded'=>false, 'items'=>$items
         ]]);
-        return json_encode($result);
+        return json_encode($this->channelPanels($result, $initial));
+    }
+
+    private function channelPanels(array $fields, array $row): array
+    {
+        $base = $active = $inactive = [];
+        $switches = array_flip(array_map(static fn($config) => $config[0], self::PREVIEW_CHANNELS));
+        $channel = null;
+        foreach ($fields as $field) {
+            $name = $field['name'];
+            if (isset($switches[$name])) {
+                $channel = $switches[$name];
+                $enabled = (bool) $row[$name];
+                $panel = [
+                    'type'=>'ExpansionPanel', 'name'=>'Channel'.$channel,
+                    'caption'=>$this->channelCaption($channel, $row),
+                    'expanded'=>false, 'visible'=>$field['visible'] ?? true, 'items'=>[]
+                ];
+            }
+            if ($channel === null) {
+                $base[] = $field;
+                continue;
+            }
+            $panel['items'][] = $field;
+            if ($name === 'ClearPreview'.$channel) {
+                if ($enabled) {
+                    $active[] = $panel;
+                } else {
+                    $inactive[] = $panel;
+                }
+                $channel = null;
+            }
+        }
+        // Sort only when opening the dialog so the current panel never moves during edits.
+        return array_merge($base, $active, $inactive);
+    }
+
+    private function channelCaption(string $channel, array $row): string
+    {
+        $name = ['Push'=>'Push','Display'=>'LaMetric','Speech'=>'Voice Monkey','Mail'=>'E-Mail','SMS'=>'SMS'][$channel];
+        if (empty($row[self::PREVIEW_CHANNELS[$channel][0]])) {
+            return $name . ' · Aus';
+        }
+        $title = $name . ' · Aktiv';
+        if ($channel === 'Display') {
+            return trim($this->ReadPropertyString('LaMetricURL')) !== '' && trim($this->ReadPropertyString('LaMetricKey')) !== ''
+                ? $title : $title . ' · Einrichtung prüfen';
+        }
+        if ($channel === 'Push') {
+            $targets = json_decode($this->ReadPropertyString('Targets'), true) ?: [];
+            $ids = array_filter(array_unique(array_column($targets, 'VisuID')));
+            $count = count(array_filter($ids, fn($id) => in_array($this->channel((int) $id), ['VISU','WFC'], true)));
+            if ($count !== count($ids)) {
+                return $title . ' · Auswahl prüfen';
+            }
+            return $title . ' · ' . ($count ? $count . ($count === 1 ? ' Visu' : ' Visus') : 'Keine Auswahl');
+        }
+        if ($channel === 'Speech') {
+            $selected = [];
+            for ($i = 1; $i <= 10; $i++) {
+                $id = (string) ($row['VoiceTarget'.$i] ?? '');
+                if ($id !== '') {
+                    $selected[] = $id;
+                }
+            }
+            $targets = $this->speakerOptions();
+        } else {
+            $selected = json_decode($row[$channel.'Selection'] ?? '[]', true) ?: [];
+            $targets = $channel === 'Mail' ? $this->mailOptions() : $this->smsRecipients();
+        }
+        $selected = array_unique($selected);
+        $count = count(array_intersect($selected, array_keys($targets)));
+        $unit = match ($channel) {
+            'Speech'=>'Lautsprecher',
+            'Mail'=>$count === 1 ? 'SMTP-Instanz' : 'SMTP-Instanzen',
+            default=>'Empfänger'
+        };
+        $detail = $count ? $count . ' ' . $unit : 'Keine Auswahl';
+        if (count($selected) > $count) {
+            $detail = ($count ? $detail . ' · ' : '') . 'Auswahl prüfen';
+        }
+        return $title . ' · ' . $detail;
     }
 
     private const PREVIEW_CHANNELS = [
@@ -977,6 +1062,9 @@ class InfoCenter extends IPSModuleStrict
         }
         $data = $this->previewData($row);
         foreach (self::PREVIEW_CHANNELS as $channel => [$enabled]) {
+            if ($field === $enabled || ($field === 'Source' && $channel === 'Push')) {
+                $this->UpdateFormField('Channel'.$channel, 'caption', $this->channelCaption($channel, $row));
+            }
             foreach (['Preview','Examples','ClearPreview'] as $prefix) {
                 $name = $prefix.$channel;
                 $this->UpdateFormField($name, 'caption', $data[$name] ?? '');
@@ -1104,11 +1192,13 @@ class InfoCenter extends IPSModuleStrict
     public function SMSChanged(string $Targets): void
     {
         $this->UpdateFormField('SMSSelection', 'value', $Targets);
+        $this->UpdateFormField('ChannelSMS', 'caption', $this->channelCaption('SMS', ['ToSMS'=>true, 'SMSSelection'=>$Targets]));
     }
 
     public function MailChanged(string $Targets): void
     {
         $this->UpdateFormField('MailSelection', 'value', $Targets);
+        $this->UpdateFormField('ChannelMail', 'caption', $this->channelCaption('Mail', ['ToMail'=>true, 'MailSelection'=>$Targets]));
     }
 
     private function speakerOptions(): array
@@ -1164,9 +1254,12 @@ class InfoCenter extends IPSModuleStrict
             array_splice($ids, 10);
             echo 'Maximal zehn Lautsprecher pro Regel.';
         }
+        $selection = ['ToVoiceMonkey'=>true];
         for ($i = 1; $i <= 10; $i++) {
-            $this->UpdateFormField('VoiceTarget'.$i, 'value', $ids[$i-1] ?? '');
+            $selection['VoiceTarget'.$i] = $ids[$i-1] ?? '';
+            $this->UpdateFormField('VoiceTarget'.$i, 'value', $selection['VoiceTarget'.$i]);
         }
+        $this->UpdateFormField('ChannelSpeech', 'caption', $this->channelCaption('Speech', $selection));
     }
 
     private function sourceDefaults(int $Source): array
