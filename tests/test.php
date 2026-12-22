@@ -30,7 +30,7 @@ class IPSModuleStrict {
             if ($k==='Volt'.$cell.$suffix) return $limits[$i];
         throw new Exception($k);
     }
-    function ReadPropertyInteger($k) {return $this->limits[$k];}
+    function ReadPropertyInteger($k) {return $this->limits[$k] ?? 0;}
     function ReadAttributeString($k) {if ($k==='SourceNames') return $this->names; if ($k==='Tasks') return $this->tasks; return $k==='Ignored' ? $this->ignored : $this->history;}
     function WriteAttributeString($k,$v) {if ($k==='SourceNames') $this->names=$v; elseif ($k==='Tasks') $this->tasks=$v; elseif ($k==='Ignored') $this->ignored=$v; else $this->history=$v;}
     function GetMessageList() {return $this->watch;}
@@ -46,14 +46,15 @@ function IPS_SemaphoreEnter(...$args) {return true;}
 function IPS_SemaphoreLeave(...$args) {}
 function IPS_VariableExists($id) {return isset($GLOBALS['samples'][$id]) || in_array($id,[1,4,5]);}
 function IPS_GetInstanceListByModuleID($id) {return $id==='{375EAF21-35EF-4BC4-83B3-C780FD8BD88A}'?[91,92]:[];}
-function IPS_InstanceExists($id) {return in_array($id,[2,3,91,92]) || isset($GLOBALS['batteryDevices'][$id]);}
+function IPS_InstanceExists($id) {return in_array($id,[2,3,91,92,93]) || isset($GLOBALS['batteryDevices'][$id]);}
 function IPS_GetChildrenIDs($id) {return $GLOBALS['batteryDevices'][$id] ?? [];}
 function IPS_GetObjectIDByIdent($ident,$parent) {return false;}
 function IPS_GetVariable($id) {return $GLOBALS['samples'][$id] ?? ['VariableType'=>$id===4 ? 2 : 0];}
 function IPS_GetInstance($id) {return ['ModuleInfo'=>['ModuleID'=>$id]];}
-function IPS_GetModule($id) {return ['Prefix'=>in_array($id,[91,92])?'SMTP':($id===2?'VISU':'WFC')];}
+function IPS_GetModule($id) {if ($id===93) return ['Prefix'=>'SMS']; return ['Prefix'=>in_array($id,[91,92])?'SMTP':($id===2?'VISU':'WFC')];}
 function IPS_GetName($id) {return 'Tür';}
 function GetValue($id) {return $GLOBALS['values'][$id] ?? null;}
+function SMS_Send(...$args) {$GLOBALS['smsOut'][]=$args; return $GLOBALS['smsResult']??'msg-id';}
 function SMTP_SendMail(...$args) {$GLOBALS['mailOut'][]=$args; return $GLOBALS['smtpOK']??true;}
 function VISU_PostNotificationEx(...$args) {$GLOBALS['out'][]=$args;return 123;}
 function WFC_PushNotification(...$args) {$GLOBALS['out'][]=$args;return true;}
@@ -657,7 +658,7 @@ check(str_contains($m->TestOutput(true),'markieren') && count($m->requests)===6,
 
 $channels=$form['elements'][4];
 $panel=$channels['items'][3]['items'];
-check($channels['caption']==='Nachrichtenkanäle' && !$channels['expanded'] && array_column(array_slice($channels['items'],1),'caption')===['Push','LaMetric','Voice Monkey','E-Mail (SMTP)'],'Vier gleichwertige Kanäle am Ende des Formulars');
+check($channels['caption']==='Nachrichtenkanäle' && !$channels['expanded'] && array_column(array_slice($channels['items'],1),'caption')===['Push','LaMetric','Voice Monkey','E-Mail (SMTP)','SMS'],'Fünf gleichwertige Kanäle am Ende des Formulars');
 check($channels['items'][1]['items'][0]['name']==='Targets' && !str_contains(json_encode($form),'optional'),'Globale Push-Ziele im Push-Bereich und klare Beschriftungen');
 check(!in_array('VoiceToken',array_column($channels['items'][2]['items'],'name')) && !in_array('LaMetricKey',array_column($panel,'name')),'Getrennte Ausgabebereiche');
 $list=array_column(array_filter($panel,fn($f)=>($f['name']??'')==='VoiceSpeakers'),null,'name')['VoiceSpeakers'];
@@ -1457,3 +1458,69 @@ $inputs=['VoiceURL'=>$settings['VoiceURL'],'VoiceToken'=>'draft-token'];
 check(str_contains($runEditor($voiceButton['onClick'],$inputs),'markieren') && !$speakerTest->requests,'Testbutton ohne markierte Zeile sendet nichts');
 $runEditor($voiceButton['onClick'],['VoiceSpeakers'=>['Speaker'=>'Bad','DeviceID'=>'new']]+$inputs);
 check(count($speakerTest->requests)===1 && $speakerTest->requests[0][2]['device']==='new' && $speakerTest->requests[0][2]['token']==='draft-token','Markierter Lautsprecher vor Übernehmen mit aktuellen Zugangsdaten getestet');
+
+function PZST_SMSChanged(int $id,string $targets): void {
+    $GLOBALS['editorModule']->SMSChanged($targets);
+}
+$editorModule=new OutputTest();
+$editorModule->targets=[];
+$blank=$open(['Source'=>1,'AutoPush'=>false]);
+foreach (['AutoPush','ToMail','ToVoiceMonkey','ToLaMetric','ToSMS'] as $field) {
+    check(!$blank[$field]['visible'],'Ohne Konfiguration ausgeblendet '.$field);
+}
+$form=json_decode($editorModule->GetConfigurationForm(),true);
+check(!array_column($form['elements'][0]['columns'],null,'name')['AutoPush']['add'],'Neue Regel ohne Ziel-Visu startet ohne Push');
+$editorModule->targets=[['VisuID'=>2]];
+$editorModule->settings=$settings;
+$editorModule->mailTargets=[['MailID'=>91]];
+$editorModule->limits['SMSInstance']=93;
+$recipients=[
+    ['Recipient'=>'A','Number'=>'+41 79 000 00 01'],
+    ['Recipient'=>'A','Number'=>'0041790000001'],
+    ['Recipient'=>'B','Number'=>'+41 79 000 00 02'],
+    ['Recipient'=>'Falsch','Number'=>'abc']
+];
+$editorModule->settings['SMSRecipients']=json_encode($recipients);
+$values[1]=true;
+$smsRule=['Source'=>1,'Enabled'=>true,'AutoPush'=>false,'ToSMS'=>true,'Op'=>'Ein','SMSText'=>'Sensor {wert}','SMSClear'=>'Alles OK'];
+$d=$open($smsRule);
+foreach (['AutoPush','ToMail','ToVoiceMonkey','ToLaMetric','ToSMS'] as $field) {
+    check($d[$field]['visible'],'Konfigurierter Kanal verfügbar '.$field);
+}
+$boxes=$d['SMSChoices']['items'];
+check(count($boxes)===2 && !array_filter(array_column($boxes,'value')) && str_contains($boxes[0]['caption'],'0001'),'SMS-Nummern normalisiert, maskiert und nicht vorausgewählt');
+check(str_contains($d['PreviewSMS']['caption'],'Sensor Ein') && isset($d['TestSMS']['confirm']),'SMS mit Vorschau und Kostenbestätigung');
+$runEditor($boxes[0]['onChange'],[$boxes[0]['name']=>true,$boxes[1]['name']=>true]);
+$smsRule['SMSSelection']=$editorModule->fields['SMSSelection'];
+$editorModule->rules=[$smsRule];
+$out=$smsOut=[];
+$editorModule->ApplyChanges();
+$editorModule->Tick();
+$editorModule->Tick();
+check($editorModule->status===102 && $smsOut===[[93,'+41790000001','Sensor Ein'],[93,'+41790000002','Sensor Ein']] && !$out && count($editorModule->tile)===1,'Zwei SMS mit einer Aufgabe ohne doppelte Nummer');
+$values[1]=false;
+$editorModule->Tick();
+check(count($smsOut)===4 && $smsOut[3][2]==='Alles OK','SMS-Entwarnung an beide Ziele');
+$one=['SMSSelection'=>json_encode([json_decode($smsRule['SMSSelection'])[0]])]+$smsRule;
+$editorModule->TestChannel('SMS',json_encode(['SMSText'=>str_repeat('ä',200),'AutoPush'=>true]+$one));
+check(count($smsOut)===5 && $smsOut[4][2]==='TEST '.str_repeat('ä',155) && !$out,'SMS-Test auf 160 Zeichen begrenzt und isoliert');
+$editorModule->settings['SMSRecipients']=json_encode([['Number'=>'+41790000003','Recipient'=>'A']]);
+check(str_contains($editorModule->TestChannel('SMS',json_encode($one)),'geändert') && count($smsOut)===5,'Geänderte Nummer ohne erneute Auswahl gesperrt');
+$editorModule->settings['SMSRecipients']=json_encode($recipients);
+$smsResult=false;
+check(str_contains($editorModule->TestChannel('SMS',json_encode($one)),'nicht bestätigt'),'SMS-Fehler erkannt');
+$smsResult=true;
+check(str_contains($editorModule->TestChannel('SMS',json_encode($one)),'angenommen'),'Auch boolesche SMS-Bestätigung akzeptiert');
+
+$smsForm=json_decode($editorModule->GetConfigurationForm(),true);
+check(str_contains($smsForm['actions'][0]['caption'],'bereits vorhanden') && str_contains($smsForm['actions'][0]['caption'],'Ländervorwahl'),'Doppelte und ungültige Nummern im Formular erklären');
+$editorModule->limits['SMSInstance']=0;
+check($open($one)['ToSMS']['visible'] && str_contains($editorModule->TestChannel('SMS',json_encode($one)),'SMS-Instanz'),'Bereits aktive Ausgabe bleibt bei fehlender Instanz korrigierbar');
+$editorModule->limits['SMSInstance']=93;
+$editorModule->rules=[['AutoPush'=>true,'ToVoiceMonkey'=>true,'VoiceTarget1'=>'kitchen','ToLaMetric'=>true,'ToMail'=>true,'MailSelection'=>'[91]']+$one];
+$editorModule->requests=$smsOut=$mailOut=$out=[];
+$values[1]=true;
+$editorModule->ApplyChanges();
+$editorModule->Tick();
+$editorModule->Tick();
+check(count($smsOut)===1 && count($mailOut)===1 && count($out)===1 && count($editorModule->requests)===2 && count($editorModule->tile)===1,'Alle fünf Kanäle gemeinsam, eine Aufgabe');
