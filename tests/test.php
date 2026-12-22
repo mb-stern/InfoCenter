@@ -13,7 +13,7 @@ class IPSModuleStrict {
     function SetVisualizationType($type) {}
     function UpdateVisualizationValue($json) {$this->tile=json_decode($json,true);}
     public string $ignored='{}';
-    function UpdateFormField($k,$attr,$json) {if ($attr==='visible') $this->fields[$k.'Visible']=$json; if ($attr==='visible' && in_array($k,['Priority','Sound','Title','Body','Clear'])) return; $this->fields[$k]=$attr==='values'?json_decode($json,true):$json;}
+    function UpdateFormField($k,$attr,$json) {if ($attr==='options') $this->fields[$k.'Options']=json_decode($json,true); if ($attr==='visible') $this->fields[$k.'Visible']=$json; if ($attr==='visible' && in_array($k,['Priority','Sound','Title','Body','Clear'])) return; $this->fields[$k]=$attr==='values'?json_decode($json,true):$json;}
     public string $history = '{}';
     public int $status;
     public function ApplyChanges(): void {}
@@ -44,14 +44,15 @@ class IPSModuleStrict {
 function IPS_SemaphoreEnter(...$args) {return true;}
 function IPS_SemaphoreLeave(...$args) {}
 function IPS_VariableExists($id) {return isset($GLOBALS['samples'][$id]) || in_array($id,[1,4,5]);}
-function IPS_InstanceExists($id) {return in_array($id,[2,3]) || isset($GLOBALS['batteryDevices'][$id]);}
+function IPS_InstanceExists($id) {return in_array($id,[2,3,91,92]) || isset($GLOBALS['batteryDevices'][$id]);}
 function IPS_GetChildrenIDs($id) {return $GLOBALS['batteryDevices'][$id] ?? [];}
 function IPS_GetObjectIDByIdent($ident,$parent) {return false;}
 function IPS_GetVariable($id) {return $GLOBALS['samples'][$id] ?? ['VariableType'=>$id===4 ? 2 : 0];}
 function IPS_GetInstance($id) {return ['ModuleInfo'=>['ModuleID'=>$id]];}
-function IPS_GetModule($id) {return ['Prefix'=>$id===2?'VISU':'WFC'];}
+function IPS_GetModule($id) {return ['Prefix'=>in_array($id,[91,92])?'SMTP':($id===2?'VISU':'WFC')];}
 function IPS_GetName($id) {return 'Tür';}
 function GetValue($id) {return $GLOBALS['values'][$id] ?? null;}
+function SMTP_SendMail(...$args) {$GLOBALS['mailOut'][]=$args; return $GLOBALS['smtpOK']??true;}
 function VISU_PostNotificationEx(...$args) {$GLOBALS['out'][]=$args;return 123;}
 function WFC_PushNotification(...$args) {$GLOBALS['out'][]=$args;return true;}
 function check($ok,$name) {
@@ -1142,3 +1143,111 @@ $m->ApplyChanges();
 $values[1]=true;
 $m->Tick();
 check(count($m->requests)===1 && isset($m->requests[0][2]['model']),'Ohne Regel-Lautsprecher bleibt Voice Monkey trotz Testauswahl stumm und LaMetric aktiv');
+
+$m=new InfoCenter();
+$values[1]=true;
+$values[201]=1;
+$mailOut=$out=[];
+$rule=['Enabled'=>true,'Source'=>1,'Op'=>'Ein','GroupName'=>'Sensoren','AutoPush'=>true,
+    'UseGate'=>true,'GateID'=>201,'GateOp'=>'Status 3','GateSend'=>true,
+    'ToMail'=>true,'MailID'=>91,'MailSubject'=>'Hinweis {name}','MailText'=>'Status {wert}','MailClear'=>'Wieder OK'];
+$m->rules=[$rule];
+$m->ApplyChanges();
+$m->Tick();
+check($m->status===102 && isset($m->watch[201]) && !$mailOut && !$out && !$m->tile,'Status der zweiten Variable sperrt Anzeige und beide Kanäle');
+$values[201]=3;
+$m->MessageSink(time(),201,VM_UPDATE,[3,true]);
+$m->Tick();
+check($mailOut===[[91,'Hinweis Tür','Status Ein']] && count($out)===1 && count($m->tile['tasks'])===1,'Statuswechsel öffnet Bedingung, eine Mail und ein Push');
+$values[201]=1;
+$m->MessageSink(time(),201,VM_UPDATE,[1,true]);
+check(count($mailOut)===1 && !$m->tile,'Bei gesperrter Bedingung keine Entwarnung und keine Aufgabe sichtbar');
+$values[201]=3;
+$m->Tick();
+$values[1]=false;
+$m->Tick();
+check(count($mailOut)===3 && $mailOut[2][2]==='Wieder OK','E-Mail-Entwarnung beim Rücksetzen');
+$rule['MailID']=92;
+$m->TestChannel('Mail',json_encode($rule));
+check($mailOut[3][0]===92 && str_starts_with($mailOut[3][1],'TEST') && count($out)===2,'Kanaltest nur an ausgewählte SMTP-Instanz');
+$smtpOK=false;
+check(str_contains($m->TestChannel('Mail',json_encode($rule)),'fehlgeschlagen'),'SMTP-Fehler im Test sichtbar');
+$smtpOK=true;
+$m->rules=[['MailID'=>2]+$rule];
+$m->ApplyChanges();
+$form=json_decode($m->GetConfigurationForm(),true);
+check($m->status===201 && $form['actions'][0]['visible'] && str_contains($form['actions'][0]['caption'],'Zeile 1 / E-Mail') && !str_contains(json_encode($form),'PZST_CheckRules'),'Fehler beim Übernehmen statt Prüfbutton');
+$m->rules=[['GateID'=>9999]+$rule];
+$m->ApplyChanges();
+check($m->status===201 && str_contains($m->fields['RuleErrors'],'Zweite Variable'),'Gelöschte Zusatzvariable sichtbar');
+$values[1]=true;
+$values[201]=1;
+$m->rules=[['GateSend'=>false]+$rule];
+$m->ApplyChanges();
+$m->Tick();
+check($m->status===102 && !$m->fields['RuleErrorsVisible'] && !$m->tile && count($out)===3,'Anzeige allein sperren und weiterhin senden');
+
+$m=new InfoCenter();
+$out=$mailOut=[];
+$samples[950]=['VariableType'=>2,'VariablePresentation'=>['SUFFIX'=>' W']];
+$values[950]=450;
+$values[4]=0;
+$solar=['Enabled'=>true,'Source'=>950,'Op'=>'Intervall','DeviceLabel'=>'Solarleistung','GroupName'=>'Sensoren',
+    'IntervalMinutes'=>30,'UseGate'=>true,'GateID'=>4,'GateOp'=>'>','GateValue'=>'0,5','GateSend'=>true,
+    'AutoPush'=>false,'ToMail'=>true,'MailID'=>91,'MailSubject'=>'PV','MailText'=>'{gerät} aktuell {messwert}'];
+$m->rules=[$solar];
+$m->ApplyChanges();
+$m->Tick();
+check($m->status===102 && !$m->tile && !$mailOut,'Intervall bei gesperrter Bedingung inaktiv');
+$values[4]=2;
+$m->MessageSink(time(),4,VM_UPDATE,[2,true]);
+$hist=json_decode($m->history,true);
+check(abs(current($hist)['next']-time()-1800)<3 && !$mailOut,'Erste Meldung nach vollständigem Intervall');
+$values[950]=1234;
+$m->MessageSink(time(),950,VM_UPDATE,[1234,true]);
+check(!$mailOut && count($m->tile['groups'][0]['items'])===1,'Messwertänderung aktualisiert Kachel ohne sofortige Mail');
+$hist[array_key_first($hist)]['next']=time()-5;
+$m->history=json_encode($hist);
+$m->ApplyChanges();
+$m->Tick();
+$m->Tick();
+check($mailOut===[[91,'PV','Solarleistung aktuell 1234 W']] && !$m->tile['tasks'],'Beim Termin aktuellen Wert einmalig ohne Aufgabe senden');
+$values[4]=0;
+$m->Tick();
+check(!current(json_decode($m->history,true)) && !$m->tile,'Intervall beim Sperren zurücksetzen');
+$dialog=array_column(json_decode($m->RuleEditor(json_encode($solar)),true),null,'name');
+check($dialog['GateValue']['visible'] && $dialog['IntervalMinutes']['visible'] && !$dialog['Limit']['visible'] && $dialog['MailID']['visible'] && $dialog['TestMail']['visible'] && str_contains($dialog['PreviewMail']['caption'],'1234 W'),'Dialog mit Zusatzbedingung, Intervall und Mailvorschau');
+foreach (['UseGate','GateOp','GateID','ToMail','MailText','MailSubject'] as $field) {
+    token_get_all('<?php '.$dialog[$field]['onChange'],TOKEN_PARSE);
+}
+$m->UpdatePreview(json_encode(['_field'=>'GateID','GateID'=>201]+$solar));
+check(in_array('Status 3',array_column($m->fields['GateOpOptions'],'value')),'Assoziationen der zweiten Variable auswählbar');
+$m->rules=[['IntervalMinutes'=>0]+$solar];
+$m->ApplyChanges();
+check($m->status===201,'Kein Versand bei Intervall null');
+
+$editorModule=new OutputTest();
+$editorModule->settings=$settings;
+$editorModule->rules=[$solar];
+$editorModule->ApplyChanges();
+$savedForm=json_decode($editorModule->GetConfigurationForm(),true,512,JSON_THROW_ON_ERROR);
+$savedRow=$savedForm['elements'][0]['values'][0];
+$d=$open($savedRow);
+check(!array_diff_assoc($solar,$savedRow) && $d['MailText']['visible'] && $d['GateOp']['visible'] && $d['IntervalMinutes']['visible'],'Regel mit Intervall, SMTP und Zusatzbedingung wieder öffnen');
+$runEditor($d['UseGate']['onChange'],['UseGate'=>false]+$savedRow);
+check(!$editorModule->fields['GateIDVisible'] && !$editorModule->fields['GateSendVisible'],'Zusatzbedingung direkt ausblenden');
+$runEditor($d['ToMail']['onChange'],['ToMail'=>false]+$savedRow);
+check(!$editorModule->fields['MailTextVisible'] && !$editorModule->fields['TestMailVisible'],'E-Mail direkt ausblenden');
+$runEditor($d['Op']['onChange'],['Op'=>'<']+$savedRow);
+check(!$editorModule->fields['IntervalMinutesVisible'] && $editorModule->fields['LimitVisible'],'Zurück zum Grenzwert');
+$m=new OutputTest();
+$m->settings=$settings;
+$out=$mailOut=[];
+$values[1]=true;
+$combined=['Source'=>1,'Op'=>'Ein','Enabled'=>true,'AutoPush'=>true,'ToVoiceMonkey'=>true,'VoiceTarget1'=>'kitchen','ToLaMetric'=>true,'ToMail'=>true,'MailID'=>91];
+$m->rules=[$combined];
+$m->ApplyChanges();
+$m->Tick();
+$m->ApplyChanges();
+$m->Tick();
+check(count($out)===1 && count($m->requests)===2 && count($mailOut)===1 && count($m->tile)===1,'Alle vier Kanäle und eine Aufgabe, keine Wiederholung nach dem Speichern');

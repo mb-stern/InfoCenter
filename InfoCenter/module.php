@@ -134,6 +134,9 @@ class InfoCenter extends IPSModuleStrict
                 continue;
             }
             $seen[$index] = true;
+            if (!$this->gateOpen($rule)) {
+                continue;
+            }
             $id = (int) $rule['Source'];
             try {
                 $problem = $this->communicationError($id, $map);
@@ -297,7 +300,11 @@ class InfoCenter extends IPSModuleStrict
         if ($tasks) {
             foreach ($this->rules() as $rule) {
                 unset($rule['Target']);
-                $kinds[$this->keyFor($rule)] = $rule['GroupName'];
+                $key = $this->keyFor($rule);
+                if (!$this->gateOpen($rule)) {
+                    unset($tasks[$key]);
+                }
+                $kinds[$key] = $rule['GroupName'];
             }
         }
         foreach ($tasks as $key => $task) {
@@ -326,12 +333,12 @@ class InfoCenter extends IPSModuleStrict
     private function refreshTile(array $tasks, bool $force = false, string $feedback = ''): void
     {
         $groups = $this->liveGroups();
-        $signature = hash('sha256', json_encode($groups));
+        $data = $this->tileData($tasks, $groups);
+        $signature = hash('sha256', json_encode($data));
         if (!$force && $signature === $this->GetBuffer('GroupState')) {
             return;
         }
         $this->SetBuffer('GroupState', $signature);
-        $data = $this->tileData($tasks, $groups);
         if ($feedback !== '') {
             if (!$groups) {
                 $data = ['tasks'=>$data, 'groups'=>[]];
@@ -445,6 +452,9 @@ class InfoCenter extends IPSModuleStrict
         }
         unset($row);
         $form['elements'][0]['values'] = $rows;
+        $errors = $this->ruleErrors();
+        $form['actions'][0]['visible'] = $errors !== '';
+        $form['actions'][0]['caption'] = $errors;
         if ($changed) {
             $form['elements'][0]['loadValuesFromConfiguration'] = false;
         }
@@ -481,7 +491,7 @@ class InfoCenter extends IPSModuleStrict
         return $labels;
     }
 
-    private function choices(int $id): array
+    private function choices(int $id, bool $interval = false): array
     {
         if (!$id || !IPS_VariableExists($id)) {
             return [['caption'=>'Zuerst Variable auswählen', 'value'=>'Ein']];
@@ -504,6 +514,9 @@ class InfoCenter extends IPSModuleStrict
         }
         foreach ($ops as $key => $caption) {
             $options[] = ['caption'=>$caption, 'value'=>$key];
+        }
+        if ($interval && in_array($v['VariableType'], [1,2], true)) {
+            $options[] = ['caption'=>'Regelmässig nach Intervall', 'value'=>'Intervall'];
         }
         return $options;
     }
@@ -534,7 +547,10 @@ class InfoCenter extends IPSModuleStrict
     private function buildRuleForm(int $Source, string $Op, string $Mode, string $Limit, string $Group = '', bool $Push = true, bool $Finish = false, bool $Display = false, bool $Speech = false, string $Targets = '[]', string $Draft = '{}'): string
     {
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true)['elements'][0]['form'];
-        $options = $this->choices($Source);
+        $draft = json_decode($Draft, true) ?: [];
+        $mail = !empty($draft['ToMail']);
+        $gate = !empty($draft['UseGate']);
+        $options = $this->choices($Source, true);
         $automatic = $Mode !== 'Manuell' && $Mode !== '';
         if ($automatic) {
             $options = array_values(array_filter($options, static fn($item) => $item['value'] !== $Op));
@@ -548,7 +564,14 @@ class InfoCenter extends IPSModuleStrict
             $options[] = ['caption'=>$Op . ' (bisher)', 'value'=>$Op];
         }
         foreach ($form as &$field) {
-            if (in_array($field['name'], self::PUSH_FIELDS, true)) {
+            if ($field['name'] === 'GateOp') {
+                $field['options'] = $this->choices((int) ($draft['GateID'] ?? 0));
+            }
+            if (in_array($field['name'], ['GateID','GateOp','GateValue','GateSend'], true)) {
+                $field['visible'] = $gate && ($field['name'] !== 'GateValue' || $this->needsLimit($draft['GateOp'] ?? 'Ein'));
+            } elseif (in_array($field['name'], ['MailID','MailSubject','MailText','MailClear'], true)) {
+                $field['visible'] = $mail;
+            } elseif (in_array($field['name'], self::PUSH_FIELDS, true)) {
                 $field['visible'] = $Push;
             } elseif (in_array($field['name'], ['DisplayText','DisplayClear'], true)) {
                 $field['visible'] = $Display;
@@ -597,7 +620,7 @@ class InfoCenter extends IPSModuleStrict
         }
         unset($input);
         $order = array_flip(['Enabled','Source','DeviceLabel','GroupName','CustomGroup','SensorKind',
-            'BatteryMode','CellType','Op','Limit','StageEmpty','FinishMinutes','Finish']);
+            'BatteryMode','CellType','Op','Limit','StageEmpty','FinishMinutes','Finish','IntervalMinutes','UseGate','GateID','GateOp','GateValue','GateSend']);
         usort($form, static fn($a, $b) => ($order[$a['name']] ?? 99) <=> ($order[$b['name']] ?? 99));
         $position = array_search('ToVoiceMonkey', array_column($form, 'name'), true);
         array_splice($form, $position + 1, 0, $extra);
@@ -608,11 +631,12 @@ class InfoCenter extends IPSModuleStrict
         $buttons = [
             'Clear'=>['Push', 'Push testen', $Push, 'Testnachricht an die gespeicherten Ziel-Visus senden?'],
             'DisplayClear'=>['Display', 'LaMetric testen', $Display, 'Testnachricht auf LaMetric anzeigen?'],
-            'SpeechClear'=>['Speech', 'Testansage senden', $Speech, 'Testansage an die in dieser Regel ausgewählten Lautsprecher senden?']
+            'SpeechClear'=>['Speech', 'Testansage senden', $Speech, 'Testansage an die in dieser Regel ausgewählten Lautsprecher senden?'],
+            'MailClear'=>['Mail','E-Mail testen',$mail,'Testmail an den Empfänger der SMTP-Instanz senden?']
         ];
         $initial = json_decode($Draft, true) ?: [];
         $initial += ['Source'=>$Source, 'Op'=>$Op, 'BatteryMode'=>$Mode, 'Limit'=>$Limit, 'GroupName'=>$Group,
-            'Finish'=>$Finish,'AutoPush'=>$Push,'ToLaMetric'=>$Display,'ToVoiceMonkey'=>$Speech];
+            'Finish'=>$Finish,'AutoPush'=>$Push,'ToLaMetric'=>$Display,'ToVoiceMonkey'=>$Speech,'ToMail'=>$mail];
         $preview = $this->previewData($initial);
         // A dialog event can omit hidden or unchanged inputs. Keep the open row
         // as fallback, including its source, while respecting empty edits.
@@ -627,7 +651,7 @@ class InfoCenter extends IPSModuleStrict
         foreach ($form as $field) {
             if (in_array($field['name'], ['Source','DeviceLabel','Op','Limit','GroupName','CustomGroup','Priority','Title','Body','Clear',
                 'DisplayText','DisplayClear','SpeechText','SpeechClear','BatteryMode','StageEmpty','CellType','FinishMinutes','SensorKind',
-                'AutoPush','ToLaMetric','ToVoiceMonkey'], true)) {
+                'AutoPush','ToLaMetric','ToVoiceMonkey','ToMail','MailSubject','MailText','MailClear','UseGate','GateID','GateOp'], true)) {
                 $event = $field['name'];
                 $callback = in_array($event, ['Source','GroupName','Op'], true) ? '' : ($field['onChange'] ?? '');
                 $field['onChange'] = $callback . ' PZST_UpdatePreview($id, json_encode(["_field"=>"' . $event . '",'
@@ -661,7 +685,8 @@ class InfoCenter extends IPSModuleStrict
     private const PREVIEW_CHANNELS = [
         'Push'=>['AutoPush','Body','Clear',0],
         'Display'=>['ToLaMetric','DisplayText','DisplayClear',self::DISPLAY],
-        'Speech'=>['ToVoiceMonkey','SpeechText','SpeechClear',self::SPEECH]
+        'Speech'=>['ToVoiceMonkey','SpeechText','SpeechClear',self::SPEECH],
+        'Mail'=>['ToMail','MailText','MailClear',self::MAIL]
     ];
 
     public function RefreshMessages(string $Rows): void
@@ -703,14 +728,14 @@ class InfoCenter extends IPSModuleStrict
                         $r['Priority'] = 'Alarm';
                     }
                     if ($listOnly) {
-                        $r['Target'] = $r['AutoPush'] ? 0 : ($r['ToLaMetric'] ? self::DISPLAY : ($r['ToVoiceMonkey'] ? self::SPEECH : 0));
+                        $r['Target'] = $r['AutoPush'] ? 0 : ($r['ToLaMetric'] ? self::DISPLAY : ($r['ToVoiceMonkey'] ? self::SPEECH : (!empty($r['ToMail']) ? self::MAIL : 0)));
                         [, $text, , $external] = $this->renderOutput($r, $r['Body'], $value, false);
                         return ['ListText'=>$r['Target'] === 0 ? $text : $external];
                     }
                     foreach (self::PREVIEW_CHANNELS as $channel => [$enabled, $field, $clear, $target]) {
                         $r['Target'] = $target;
                         [, $text, $title, $output, $tokens] = $this->renderOutput($r, $r['Body'], $value, false);
-                        $caption = $target === 0 ? $title . PHP_EOL . $text : $output;
+                        $caption = $target === 0 ? $title . PHP_EOL . $text : ($target === self::MAIL ? $title . PHP_EOL . $output : $output);
                         $data['Preview'.$channel] = 'Vorschau · ' . $caption;
                         if (trim($r[$clear]) !== '') {
                             [, $resolved, $heading, $external] = $this->renderOutput($r, $r[$clear], $value, true);
@@ -742,7 +767,7 @@ class InfoCenter extends IPSModuleStrict
         if ($field === 'Source' || $field === 'GroupName') {
             $draft = $this->sourceDefaults($source);
             $changes['Finish'] = false;
-            $options = $this->choices($source);
+            $options = $this->choices($source, true);
             $this->UpdateFormField('Op', 'options', json_encode($options));
             if ($field === 'Source') {
                 $changes['Op'] = $options[0]['value'];
@@ -781,7 +806,7 @@ class InfoCenter extends IPSModuleStrict
             } elseif ($mode !== 'Manuell') {
                 $changes['Op'] = '<';
             } elseif ($field === 'BatteryMode') {
-                $this->UpdateFormField('Op', 'options', json_encode($this->choices($source)));
+                $this->UpdateFormField('Op', 'options', json_encode($this->choices($source, true)));
             }
         }
         foreach ($changes as $key => $value) {
@@ -803,6 +828,23 @@ class InfoCenter extends IPSModuleStrict
         $field = $row['_field'] ?? '';
         if (in_array($field, ['Source','GroupName','Op','BatteryMode','SensorKind'], true)) {
             $this->updateCriteria($row, $field);
+        }
+        if ($field === 'ToMail') {
+            foreach (['MailID','MailSubject','MailText','MailClear','TestMail','PreviewMail','PlaceholdersMail'] as $name) {
+                $this->UpdateFormField($name, 'visible', (bool) $row['ToMail']);
+            }
+        }
+        if (in_array($field, ['GateID','UseGate','GateOp'], true)) {
+            if ($field === 'GateID') {
+                $options = $this->choices((int) $row['GateID']);
+                $row['GateOp'] = $options[0]['value'];
+                $this->UpdateFormField('GateOp', 'options', json_encode($options));
+                $this->UpdateFormField('GateOp', 'value', $row['GateOp']);
+                $this->UpdateFormField('GateValue', 'value', '');
+            }
+            foreach (['GateID','GateOp','GateSend','GateValue'] as $name) {
+                $this->UpdateFormField($name, 'visible', $row['UseGate'] && ($name !== 'GateValue' || $this->needsLimit($row['GateOp'])));
+            }
         }
         $data = $this->previewData($row);
         foreach (self::PREVIEW_CHANNELS as $channel => [$enabled]) {
@@ -914,6 +956,7 @@ class InfoCenter extends IPSModuleStrict
             'Op'=>['visible'=>$manual, 'caption'=>$caption],
             'Limit'=>['visible'=>$levels || ($manual && $this->needsLimit($op)),
                 'caption'=>$levels ? 'Warnen bis Stufe' : ($finished ? 'Grenzwert' : 'Wert')],
+            'IntervalMinutes'=>['visible'=>$op === 'Intervall'],
             'FinishMinutes'=>['visible'=>$finished && in_array($op, ['<','<='], true)]
         ];
     }
@@ -921,7 +964,7 @@ class InfoCenter extends IPSModuleStrict
     public function SourceChanged(int $Source, bool $Display = false, bool $Speech = false): void
     {
         $this->UpdateFormField('Finish', 'value', false);
-        $options = $this->choices($Source);
+        $options = $this->choices($Source, true);
         $op = $options[0]['value'];
         $this->UpdateFormField('Op', 'options', json_encode($options));
         $this->UpdateFormField('Op', 'value', $op);
@@ -966,6 +1009,7 @@ class InfoCenter extends IPSModuleStrict
         $rule['AutoPush'] = $Channel === 'Push';
         $rule['ToLaMetric'] = $Channel === 'Display';
         $rule['ToVoiceMonkey'] = $Channel === 'Speech';
+        $rule['ToMail'] = $Channel === 'Mail';
         $targets = $rule['AutoPush'] ? array_column(json_decode($this->ReadPropertyString('Targets'), true) ?: [], 'VisuID') : [];
         if ($rule['AutoPush'] && !$targets) {
             return 'Bitte zuerst eine Ziel-Visu speichern.';
@@ -1724,6 +1768,7 @@ class InfoCenter extends IPSModuleStrict
 
     private const DISPLAY = -1;
     private const SPEECH = -2;
+    private const MAIL = -3;
 
     private function destinations(array $rule, array $visus): array
     {
@@ -1734,6 +1779,9 @@ class InfoCenter extends IPSModuleStrict
         if ($rule['ToVoiceMonkey']) {
             $ids[] = self::SPEECH;
         }
+        if (!empty($rule['ToMail'])) {
+            $ids[] = self::MAIL;
+        }
         return $ids;
     }
 
@@ -1742,6 +1790,7 @@ class InfoCenter extends IPSModuleStrict
         return match ($id) {
             self::DISPLAY => 'LaMetric',
             self::SPEECH => 'Voice Monkey',
+            self::MAIL => 'E-Mail',
             default => 'Visu ' . $id
         };
     }
@@ -1948,10 +1997,58 @@ class InfoCenter extends IPSModuleStrict
         return IPS_GetModule($module)['Prefix'];
     }
 
+    private function mailError(array $r): string
+    {
+        if ($this->channel((int) $r['MailID']) !== 'SMTP') {
+            return 'Bitte eine gültige SMTP-Instanz auswählen.';
+        }
+        return trim($r['MailSubject']) === '' || trim($r['MailText']) === '' ? 'Betreff und E-Mail-Text angeben.' : '';
+    }
+
+    private function gateError(array $r): string
+    {
+        if (empty($r['UseGate'])) {
+            return '';
+        }
+        $id = (int) $r['GateID'];
+        if (!$id || !IPS_VariableExists($id)) {
+            return 'Zweite Variable für die Bedingung fehlt.';
+        }
+        $op = $r['GateOp'];
+        if (!in_array($op, array_column($this->choices($id), 'value'), true)) {
+            return 'Vergleich der Zusatzbedingung prüfen.';
+        }
+        if ($this->needsLimit($op) && IPS_GetVariable($id)['VariableType'] !== 3 &&
+            !is_numeric(str_replace(',', '.', $r['GateValue']))) {
+            return 'Zahl für die Zusatzbedingung eingeben.';
+        }
+        return '';
+    }
+
+    private function gateOpen(array $r): bool
+    {
+        if (empty($r['UseGate'])) {
+            return true;
+        }
+        $id = (int) $r['GateID'];
+        if (!IPS_VariableExists($id) || !(IPS_GetVariable($id)['VariableUpdated'] ?? 1)) {
+            return false;
+        }
+        $value = GetValue($id);
+        $op = $r['GateOp'];
+        $compare = str_starts_with($op, 'Status ')
+            ? ['Op'=>'=', 'Limit'=>substr($op, 7)]
+            : ['Op'=>$op, 'Limit'=>$r['GateValue']];
+        return $value !== null && $this->matches($compare, $value);
+    }
+
     private function errorFor(array $r): string
     {
         if (!IPS_VariableExists((int) $r['Source'])) {
             return 'Variable fehlt';
+        }
+        if ($error = $this->gateError($r)) {
+            return $error;
         }
         if ($r['Finish'] && ($r['BatteryMode'] !== 'Manuell' || !is_numeric($r['FinishMinutes'])
             || $r['FinishMinutes'] < 0 || $r['FinishMinutes'] > 1440)) {
@@ -1960,7 +2057,11 @@ class InfoCenter extends IPSModuleStrict
         if (!$r['AutoPush'] && $r['GroupName'] === '') {
             return 'Für reine Anzeige eine Gruppe wählen';
         }
-        if ($r['AutoPush'] && $r['Target'] < 0) {
+        if ($r['AutoPush'] && $r['Target'] === self::MAIL) {
+            if ($error = $this->mailError($r)) {
+                return $error;
+            }
+        } elseif ($r['AutoPush'] && $r['Target'] < 0) {
             try {
                 $this->externalRequest($r['Target'], '', false, [], $r);
             } catch (Throwable $e) {
@@ -1973,6 +2074,13 @@ class InfoCenter extends IPSModuleStrict
             return 'Nachricht fehlt';
         }
         $type = IPS_GetVariable((int) $r['Source'])['VariableType'];
+        if ($r['Op'] === 'Intervall') {
+            if ($r['Finish'] || $r['BatteryMode'] !== 'Manuell' || !in_array($type, [1,2], true)) {
+                return 'Intervall benötigt einen Messwert ohne Fertig- oder Batterieauswertung.';
+            }
+            return filter_var($r['IntervalMinutes'], FILTER_VALIDATE_INT, ['options'=>['min_range'=>1,'max_range'=>1440]])
+                ? '' : 'Intervall von 1 bis 1440 Minuten wählen.';
+        }
         if ($r['BatteryMode'] !== 'Manuell') {
             if (!in_array($type, [1, 2], true)) {
                 return 'Batterieauswertung benötigt eine Zahl';
@@ -1999,6 +2107,11 @@ class InfoCenter extends IPSModuleStrict
 
     public function CheckRules(): string
     {
+        return $this->ruleErrors($count) ?: $count . ' aktive Regeln geprüft. Keine Fehler.';
+    }
+
+    private function ruleErrors(?int &$count = null): string
+    {
         $errors = [];
         $rows = [];
         foreach ($this->rules() as $i => $r) {
@@ -2007,7 +2120,8 @@ class InfoCenter extends IPSModuleStrict
                 $errors[] = 'Zeile ' . ($i + 1) . ' / ' . $this->destinationName($r['Target']) . ' – ' . $error;
             }
         }
-        return $errors ? implode(PHP_EOL, $errors) : count($rows) . ' aktive Regeln geprüft. Keine Fehler.';
+        $count = count($rows);
+        return implode(PHP_EOL, $errors);
     }
 
     public function ApplyChanges(): void
@@ -2051,6 +2165,9 @@ class InfoCenter extends IPSModuleStrict
                     }
                 }
             }
+            if ($r['Op'] === 'Intervall' && (!$r['GateSend'] || $this->gateOpen($r))) {
+                $keep[$key]['next'] ??= time() + 60 * (int) $r['IntervalMinutes'];
+            }
             if ($r['Finish']) {
                 $source = (int) $r['Source'];
                 if (!isset($keep[$key]['armed']) && $this->communicationError($source, $this->reachabilityMap([$source])) === '') {
@@ -2059,6 +2176,12 @@ class InfoCenter extends IPSModuleStrict
             }
             if ($r['Target'] > 0) {
                 $refs[$r['Target']] = true;
+            }
+            if ($r['Target'] === self::MAIL) {
+                $refs[(int) $r['MailID']] = true;
+            }
+            if ($r['UseGate']) {
+                $watch[(int) $r['GateID']] = true;
             }
             $watch[$r['Source']] = true;
         }
@@ -2107,10 +2230,22 @@ class InfoCenter extends IPSModuleStrict
         $this->refreshTile(json_decode($this->ReadAttributeString('Tasks'), true), true);
         $this->SetTimerInterval('Check', $configured ? 15000 : 0);
         $this->SetStatus($valid ? 102 : 201);
+        $this->UpdateFormField('RuleErrors', 'visible', !$valid);
+        $this->UpdateFormField('RuleErrors', 'caption', $valid ? '' : $this->ruleErrors());
     }
 
     private function keyFor(array $r): string
     {
+        unset($r['ToMail'], $r['MailSubject'], $r['MailText'], $r['MailClear']);
+        if (($r['Target'] ?? 0) !== self::MAIL) {
+            unset($r['MailID']);
+        }
+        if (($r['Op'] ?? '') !== 'Intervall') {
+            unset($r['IntervalMinutes']);
+        }
+        if (empty($r['UseGate']) || !isset($r['Target']) || !$r['GateSend']) {
+            unset($r['UseGate'], $r['GateID'], $r['GateOp'], $r['GateValue'], $r['GateSend']);
+        }
         if (($r['SensorKind'] ?? '') === 'Messwert') {
             unset($r['SensorKind']);
         }
@@ -2162,7 +2297,7 @@ class InfoCenter extends IPSModuleStrict
             $history = json_decode($old, true);
             foreach ($this->rules() as $i => $r) {
                 $id = (int) $r['Source'];
-                if ((!$r['AutoPush'] && !$r['Finish']) || ($sender && $sender !== $id)) {
+                if ((!$r['AutoPush'] && !$r['Finish']) || ($sender && $sender !== $id && (!$r['UseGate'] || $sender !== (int) $r['GateID']))) {
                     continue;
                 }
                 $key = $this->keyFor($r);
@@ -2170,7 +2305,11 @@ class InfoCenter extends IPSModuleStrict
                     continue;
                 }
                 try {
-                    if ($r['Finish'] && $this->communicationError($id, json_decode($this->GetBuffer('Reachability'), true) ?: []) !== '') {
+                    if ($r['UseGate'] && $r['GateSend'] && !$this->gateOpen($r)) {
+                        $history[$key] = [];
+                        continue;
+                    }
+                    if (($r['Finish'] || $r['Op'] === 'Intervall') && $this->communicationError($id, json_decode($this->GetBuffer('Reachability'), true) ?: []) !== '') {
                         unset($history[$key]['belowSince']);
                         continue;
                     }
@@ -2223,7 +2362,7 @@ class InfoCenter extends IPSModuleStrict
             $empty = $value <= $floor;
             $active = $value < $low;
         } else {
-            $active = $this->matches($r, $value);
+            $active = $r['Op'] === 'Intervall' || $this->matches($r, $value);
         }
         return [$active, $empty];
     }
@@ -2243,6 +2382,16 @@ class InfoCenter extends IPSModuleStrict
 
     private function step(array $r, array &$s, mixed $value, int $now, array &$tasks): void
     {
+        if ($r['Op'] === 'Intervall') {
+            $seconds = 60 * (int) $r['IntervalMinutes'];
+            $s['next'] ??= $now + $seconds;
+            if ($now >= max($s['next'], $s['retry'] ?? 0) && is_numeric($value)) {
+                $this->notify($r, $r['Body'], $value, false);
+                $s['next'] = $now + $seconds;
+                unset($s['retry']);
+            }
+            return;
+        }
         $condition = $this->condition($r, $value);
         if ($condition === null) {
             return;
@@ -2292,6 +2441,7 @@ class InfoCenter extends IPSModuleStrict
             $clear = match ($r['Target']) {
                 self::DISPLAY => $r['DisplayClear'],
                 self::SPEECH => $r['SpeechClear'],
+                self::MAIL => $r['MailClear'],
                 default => $r['Clear']
             };
             if (!empty($s['sent']) && trim($clear)) {
@@ -2583,6 +2733,11 @@ class InfoCenter extends IPSModuleStrict
             $message = $compact = $label . ' ' . $state;
             $speech = $label . ' wurde ' . $state . '.';
         }
+        if ($r['Op'] === 'Intervall') {
+            $state = $reading;
+            $message = $compact = $label . ' · ' . $reading;
+            $speech = $label . ' aktuell ' . $reading . '.';
+        }
         $message = $message ?: $label . ' meldet ' . $state;
         return $times + [
             '{gerät}'=>$label, '{standort}'=>$device, '{raum}'=>$room, '{etage}'=>$floor,
@@ -2660,6 +2815,14 @@ class InfoCenter extends IPSModuleStrict
     {
         [$title, $text] = $this->message($r, $value, $body, $clear, $tokens);
         $prefix = $clear ? 'Entwarnung' : (($r['Test'] ?? false) ? 'TEST' : $r['Priority']);
+        if ($r['Target'] === self::MAIL) {
+            $tokens['{titel}'] = $title;
+            $tokens['{nachricht}'] = $text;
+            $subject = trim(preg_replace('/[\r\n]+/', ' ', strtr($r['MailSubject'], $tokens)));
+            $subject = ($clear ? 'Entwarnung – ' : (!empty($r['Test']) ? 'TEST – ' : '')) . $subject;
+            $mail = $clear || !empty($r['Problem']) ? $text : strtr($r['MailText'], $tokens);
+            return [$title, $text, $subject, $mail, $tokens];
+        }
         $text = $this->shorten($text, 256);
         $message = '';
         if ($r['Target'] < 0) {
@@ -2678,7 +2841,15 @@ class InfoCenter extends IPSModuleStrict
     private function notify(array $r, string $body, mixed $value, bool $clear): array
     {
         [$title, $text, $pushTitle, $message] = $this->renderOutput($r, $body, $value, $clear);
-        if ($r['Target'] < 0) {
+        if ($r['Target'] === self::MAIL) {
+            $error = $this->mailError($r);
+            if ($error !== '') {
+                throw new RuntimeException($error);
+            }
+            if (!SMTP_SendMail((int) $r['MailID'], $pushTitle, $message)) {
+                throw new RuntimeException('SMTP-Versand fehlgeschlagen.');
+            }
+        } elseif ($r['Target'] < 0) {
             $partial = $this->deliverExternal($r['Target'], $message, [], $r);
             if ($partial !== '') {
                 if (!empty($r['Test'])) {

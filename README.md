@@ -1,6 +1,6 @@
 # InfoCenter
 
-Das InfoCenter bündelt Meldungen, Alarme und offene Aufgaben in einer IP-Symcon-Kachel. Pro Regel wählst du Push, LaMetric und Voice Monkey einzeln oder zusammen. Auch eine reine Anzeige ist möglich.
+Das InfoCenter bündelt Meldungen, Alarme und offene Aufgaben in einer IP-Symcon-Kachel. Pro Regel wählst du Push, LaMetric, Voice Monkey und E-Mail einzeln oder zusammen. Auch eine reine Anzeige ist möglich.
 
 ## Installation
 
@@ -10,7 +10,32 @@ Das InfoCenter hiess bisher PushZentrale. Bibliotheks-ID, Modul-ID und Funktions
 2. Lege eine Instanz **InfoCenter** an. Öffne unten **Nachrichtenkanäle** und richte die gewünschten Ausgaben ein. Für Push wählst du unter **Push → Visualisierungen für Push-Benachrichtigungen** über **+** eine oder mehrere Kachel- oder WebFront-Visualisierungen. Die Endgeräte müssen für Push registriert und die Symcon-Subskription gültig sein.
 3. Füge unter **Melder und Regeln** eine Zeile hinzu und wähle Variable und Gruppe. Aktiviere die gewünschten Ausgaben. Meldungsart und Ton gehören zu Push. Jede ausgewählte Visualisierung erreicht alle ihr zugeordneten Geräte.
 4. Stelle die Bedingung ein. Titel und Nachricht kannst du bei Bedarf anpassen. Lass die Regel zunächst deaktiviert, falls du noch keinen Versand möchtest. **Aktiv** einschalten und übernehmen startet die Überwachung. Bereits erfüllte Bedingungen können sofort eine Nachricht auslösen.
-5. **Gespeicherte Regeln prüfen** prüft aktive Zeilen ohne eigenen Versand. Bei Fehlern bleiben die übrigen gültigen Regeln aktiv.
+5. Beim **Übernehmen** prüft das InfoCenter alle aktiven Regeln. Fehler stehen mit Zeilennummer und Ausgabe unter der Konfiguration. Gültige Ausgaben bleiben aktiv. Die Prüfung selbst verschickt nichts.
+
+## Zusätzliche Bedingung
+
+Jede Regel funktioniert zunächst allein. Aktiviere bei Bedarf **Zusätzliche Bedingung**, wähle die zweite Variable und ihren gewünschten Zustand. Zur Auswahl stehen auch die in Symcon benannten Zustände. Für einen Zahlenvergleich gibst du den Grenzwert ein.
+
+Beispiel für eine Warnung bei offenem Fenster während der Abwesenheit
+
+1. Fensterkontakt als Variable und **Geöffnet** als Auslöser wählen.
+2. **Zusätzliche Bedingung** aktivieren und für **Anwesenheit** den Zustand **Abwesend** wählen.
+3. **Bedingung auch für den Versand verwenden** eingeschaltet lassen. Das Fenster erscheint bei Abwesenheit in der Kachel und die Warnung geht über die gewählten Kanäle raus. Auch ein bereits offenes Fenster löst die Warnung aus, sobald du gehst.
+
+Schaltest du die Versandbedingung aus, filtert die zweite Variable nur die Kachel. Manuelle Tests senden unabhängig von beiden Bedingungen.
+
+## Solarleistung regelmässig melden
+
+1. Leistungsvariable in Watt auswählen. Für die Kachel die Gruppe **Sensoren** und den Namen **Solarleistung** wählen.
+2. Unter **Melden bei** bzw. **Sensor melden bei** die Option **Regelmässig nach Intervall** wählen und beispielsweise **30** Minuten einstellen. Das Intervall steht bei Zahlenwerten mit manuellem Vergleich zur Verfügung. Es umfasst 1 bis 1440 Minuten.
+3. Bei Bedarf als Zusatzbedingung **Wechselrichter eingeschaltet** wählen und die Bedingung auch für den Versand verwenden.
+4. Den gewünschten Kanal aktivieren. Mit `Solarleistung aktuell {messwert}` erhältst du etwa „Solarleistung aktuell 1234 W“, wenn die Variable in Symcon die Einheit W hat.
+
+Die erste Meldung folgt nach einem vollständigen Intervall. Wird die Versandbedingung falsch, stoppt das Intervall. Beim erneuten Einschalten beginnt es von vorn. Die Kachel zeigt den aktuellen Wert ohne zusätzliche Aufgabe. Der Timer prüft alle 15 Sekunden. Verpasste Termine werden nicht gesammelt nachgesendet.
+
+## E-Mail über Symcon
+
+Aktiviere in der Regel **Per E-Mail senden** und wähle eine vorhandene **SMTP-Instanz**. Absender, Empfänger und Zugangsdaten verwaltest du in Symcon. Pro Regel kannst du eine andere Instanz verwenden. Betreff und Text unterstützen Platzhalter wie `{gerät}`, `{messwert}` und `{meldung}`. Für Warnungen kannst du einen eigenen Entwarnungstext hinterlegen. **E-Mail testen** sendet nach Bestätigung eine echte Mail an den in der Instanz eingetragenen Empfänger.
 
 ## Gruppen in der Kachel
 
@@ -142,7 +167,7 @@ Die Startwerte sind aus den [DG65-Spannungskurven](https://github.com/DG65/Batte
 
 ## Texte pro Ausgabe
 
-Jeder Schalter blendet die passenden Felder direkt darunter ein. Nur Push hat eine Meldungsart und einen Ton. LaMetric und Voice Monkey haben je einen eigenen Text und eine optionale Entwarnung. Ohne Entwarnungstext bleibt der jeweilige Kanal bei Rückkehr in den Normalzustand still.
+Jeder Schalter blendet die passenden Felder direkt darunter ein. Nur Push hat eine Meldungsart und einen Ton. LaMetric, Voice Monkey und E-Mail haben je einen eigenen Text und eine optionale Entwarnung. Ohne Entwarnungstext bleibt der jeweilige Kanal bei Rückkehr in den Normalzustand still.
 
 Jeder Kanal hat eigene editierbare Felder. Neue Regeln verwenden für Push `{meldung}`, für LaMetric `{kurztext}` und für Voice Monkey `{ansage}`. Du kannst jede Vorlage mit eigenem Text kombinieren oder ganz ersetzen. Bereits eingetragene Vorlagen wie `{titel}. {nachricht}` übernehmen weiterhin den Push-Text ohne Meldungsart. Für die neuen Texte ersetze diese Vorlage durch den gewünschten Platzhalter. Eine leere Entwarnung bleibt stumm.
 
@@ -162,7 +187,7 @@ Unter **Gerätebezeichnung** kannst du den automatisch aus dem Objektpfad ermitt
 
 ## Live-Vorschau und Platzhalter
 
-Die Spalte **Nachricht** zeigt beim Öffnen, Hinzufügen und Bearbeiten den Text mit dem aktuellen Variablenwert. Bei mehreren Ausgaben hat Push Vorrang, danach folgen LaMetric und Voice Monkey. Bei reiner Listenanzeige siehst du den Nachrichtentext der Regel. Im Editor bleiben alle Platzhalter erhalten. Die Tabelle aktualisiert sich nicht bei jeder Sensoränderung.
+Die Spalte **Nachricht** zeigt beim Öffnen, Hinzufügen und Bearbeiten den Text mit dem aktuellen Variablenwert. Bei mehreren Ausgaben hat Push Vorrang, danach folgen LaMetric, Voice Monkey und E-Mail. Bei reiner Listenanzeige siehst du den Nachrichtentext der Regel. Im Editor bleiben alle Platzhalter erhalten. Die Tabelle aktualisiert sich nicht bei jeder Sensoränderung.
 
 | Platzhalter | Beispiel oder Bedeutung |
 | --- | --- |
@@ -178,13 +203,13 @@ Die Spalte **Nachricht** zeigt beim Öffnen, Hinzufügen und Bearbeiten den Text
 | `{datum}`, `{zeit}` | Aktuelles Datum und Uhrzeit |
 | `{startzeit}`, `{endzeit}`, `{laufzeit}` | Zeiten bei Fertigmeldern |
 
-Unter jeder aktivierten Ausgabe erscheint beim Öffnen und Bearbeiten der Regel die Vorschau mit dem aktuellen Variablenwert. Sobald Symcon eine Feldänderung meldet, aktualisiert sich die Vorschau automatisch. Dabei wird nichts verschickt. **Verfügbare Platzhalter** zeigt die Ersetzungen für diesen Kanal. Für LaMetric und Voice Monkey stehen zusätzlich der aufgelöste Push-Titel `{titel}` und der Push-Text `{nachricht}` zur Verfügung. Die Vorschau berücksichtigt die automatische Textbildung, die Zustandsbezeichnungen und die Längenbegrenzung für Push.
+Unter jeder aktivierten Ausgabe erscheint beim Öffnen und Bearbeiten der Regel die Vorschau mit dem aktuellen Variablenwert. Sobald Symcon eine Feldänderung meldet, aktualisiert sich die Vorschau automatisch. Dabei wird nichts verschickt. **Verfügbare Platzhalter** zeigt die Ersetzungen für diesen Kanal. Für LaMetric, Voice Monkey und E-Mail stehen zusätzlich der aufgelöste Push-Titel `{titel}` und der Push-Text `{nachricht}` zur Verfügung. Die Vorschau berücksichtigt die automatische Textbildung, die Zustandsbezeichnungen und die Längenbegrenzung für Push.
 
 Auch die Entwarnung verwendet zur Vorschau den aktuellen Wert. Der spätere Zustand wird nicht simuliert. Die Vorschau sendet nichts und erzeugt keine Aufgabe. Bei einer Änderung am Sensor den Dialog erneut öffnen oder ein Textfeld bearbeiten, um den Wert neu einzulesen.
 
 ## Testversand
 
-Im Regeldialog steht direkt unter jeder Entwarnung ein eigener Testbutton. **Push testen**, **LaMetric testen** und **Testansage senden** verwenden den aktuellen Variablenwert und die noch nicht gespeicherten Texte der Regel. Jeder Test sendet nur über diesen Kanal und erzeugt keine Aufgabe. Die globalen Verbindungsdaten und Ziel-Visus müssen bereits gespeichert sein.
+Im Regeldialog steht direkt unter jeder Entwarnung ein eigener Testbutton. **Push testen**, **LaMetric testen**, **Testansage senden** und **E-Mail testen** verwenden den aktuellen Variablenwert und die noch nicht gespeicherten Texte der Regel. Jeder Test sendet nur über diesen Kanal und erzeugt keine Aufgabe. Die globalen Verbindungsdaten und Ziel-Visus müssen bereits gespeichert sein.
 
 Bei „Fenster geöffnet“ bedeutet Entwarnung, dass die Bedingung nicht mehr erfüllt ist. Das ist normalerweise beim Schliessen der Fall. Auch ein Wechsel auf „Gekippt“ kann die Bedingung beenden. Die Entwarnung wird nur nach erfolgreicher Meldung und mit eingetragenem Entwarnungstext gesendet.
 
@@ -206,7 +231,7 @@ Unten im Menü **Nachrichtenkanäle** richtest du **Push**, **LaMetric** und **V
 
    **Schlüssel prüfen** liest nur den [LaMetric-Gerätestatus](https://lametric-documentation.readthedocs.io/en/latest/reference-docs/device-state.html). **Testnachricht senden** zeigt eine Nachricht auf LaMetric an. **Testansage senden** spricht auf allen aktuell angehakten Lautsprechern. Beide Tests sind unabhängig von Regeln und erzeugen keine Aufgabe.
 
-3. Übernehmen und die Regel öffnen. Jede konfigurierte Ausgabe hat einen eigenen Schalter. Push, LaMetric und Sprache sind einzeln, paarweise oder alle drei gleichzeitig möglich. Nur Push benötigt eine Ziel-Visu. Beispiel Waschmaschine: Gruppe **Fertigmelder**, Push einschalten, **Auf LaMetric anzeigen** und **Über Voice Monkey ansagen** aktivieren.
+3. Übernehmen und die Regel öffnen. Jede konfigurierte Ausgabe hat einen eigenen Schalter. Push, LaMetric, Sprache und E-Mail lassen sich frei kombinieren. Nur Push benötigt eine Ziel-Visu. Beispiel Waschmaschine: Gruppe **Fertigmelder**, Push einschalten, **Auf LaMetric anzeigen** und **Über Voice Monkey ansagen** aktivieren.
 4. **Markierte Regel testen** sendet wirklich über die eingeschalteten Ausgaben, auch bei deaktivierter Regel. Der Text kann hörbar vorgelesen werden. Die Bestätigung zeigt die Annahme durch den Dienst. Eine tatsächliche Wiedergabe lässt sich daraus nicht ableiten.
 
 ### Voice Monkey V3 ist verbunden, aber es bleibt still
