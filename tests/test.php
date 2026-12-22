@@ -1130,6 +1130,7 @@ $m->Tick();
 $group=$m->tile['groups'][0];
 $done=$group['items'][0];
 check(str_contains($group['summary'],'Waschmaschine fertig um '.date('H:i',$end).' Uhr') && str_contains($group['summary'],'Tumbler läuft') && count($out)===1,'Fertige und laufende Geräte gleichzeitig');
+check($group['items'][0]['sourceID']===700 && $group['machines'][0]['sourceID']===705,'Fertigmelder behalten ihre Variablen-ID für die Detailansicht');
 check(count($group['items'])+count($group['machines'])===2 && str_contains($group['items'][0]['device'],'Waschmaschine') && str_contains($group['machines'][0]['device'],'Tumbler'),'Geräte in getrennten Zeilen');
 check($done['start']===date('H:i',$start) && $done['end']===date('H:i',$end) && $done['duration']==='0:40:00','Aufgeklappte Zeitangaben ohne Wartezeit');
 check(!isset($done['taskId']) && !$group['ok'],'Fertiges Gerät und laufendes Gerät ohne Quittierung');

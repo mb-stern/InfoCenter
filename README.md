@@ -89,7 +89,7 @@ Füge die Instanz **InfoCenter** als eigene Kachel zur gewünschten Visualisieru
 
 - Jede aktive Meldung erscheint genau einmal unter ihrer Rubrik. Bei normalem Zustand verschwindet sie automatisch. Ein grüner Haken zeigt an, dass alles in Ordnung ist. Störungen und fehlende Messwerte bleiben sichtbar.
 - Aktive Regeln ohne eigene Gruppe erscheinen unter **Meldungen**. Bei **Kontakte** siehst du nur offene Fenster und Türen. **Batterien** zeigt die betroffenen Geräte mit dem aktuellen Wert.
-- Unter **Geräte** am Ende der Kachel hat jeder aktive Fertigmelder eine eigene Zeile. Die Reihenfolge bleibt beim Starten und Beenden eines Geräts gleich.
+- Am Ende der Kachel hat jeder aktive Fertigmelder eine eigene aufklappbare Zeile ohne gemeinsame Überschrift. Die Reihenfolge bleibt beim Starten und Beenden eines Geräts gleich.
 - Tippe auf eine Rubrik für zusätzliche Informationen und den manuellen Gruppenalarm. Der Haken ist eine Statusanzeige. Eine Quittierung ist nicht erforderlich.
 - Beim Update entfällt die bisherige Aufgabenansicht. Bereits versendete Nachrichten bleiben auf dem jeweiligen Endgerät erhalten.
 
@@ -131,7 +131,7 @@ Für reine Kachelanzeige behalte die Gruppe **Fertigmelder**, aktiviere die Rege
 
 Vor dem ersten erkannten Lauf zeigt die Kachel beim Gerät „Nicht in Betrieb“. Während des Programms siehst du zum Beispiel „Waschmaschine läuft seit 42 Minuten“. In der Wartezeit zeigt sie „Ende wird geprüft“. Steigt die Leistung wieder an, läuft die Zeit mit dem ursprünglichen Start weiter. Nach Ablauf der Wartezeit steht dort etwa „Waschmaschine fertig um 20:15 Uhr“. Die Uhrzeit bezieht sich auf den Beginn der bestätigten Ruhephase.
 
-Tippe auf **Geräte**, um Startzeit und Laufzeit einzublenden. Nach dem Ende bleibt die Zeile mit grünem Haken und Endzeit sichtbar. Beim nächsten Lauf wird sie automatisch auf „läuft“ gesetzt. Jedes Programmende löst die gewählten Nachrichten erneut aus. **Markierte Regel testen** zeigt den aktuellen Wert, ohne einen Lauf zu simulieren.
+Tippe auf einen Fertigmelder, um Startzeit, Endzeit und Laufzeit einzublenden. Mehrere Zeilen können gleichzeitig geöffnet bleiben. Nach dem Ende bleibt die Zeile mit grünem Haken und Endzeit sichtbar. Beim nächsten Lauf wird sie automatisch auf „läuft“ gesetzt. Jedes Programmende löst die gewählten Nachrichten erneut aus. **Markierte Regel testen** zeigt den aktuellen Wert, ohne einen Lauf zu simulieren.
 
 ## Melder finden
 

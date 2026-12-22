@@ -181,6 +181,7 @@ class InfoCenter extends IPSModuleStrict
                     if ($name === 'Fertigmelder') {
                         $cycle = $this->cycleStatus($rule, $value);
                         $cycle['order'] = $index;
+                        $cycle['sourceID'] = $id;
                         if ($cycle['phase'] !== 'finished') {
                             $groups[$name]['machines'][$id] = $cycle;
                             continue;

@@ -52,46 +52,72 @@ function line(icon,text,extra){
     row.append(icon,label);
     return row;
 }
+const openMachines=new Set();
+function showIssues(group,block){
+    for(const issue of group.issues||[])block.append(line(mark('!','issue'),issue));
+    const missing=group.invalid-(group.issues||[]).length;
+    if(missing>0)block.append(line(mark('!','issue'),missing+' nicht verfügbar'));
+}
+function alarmButton(name){
+    const alarm=node('button','Gruppenalarm senden');
+    alarm.onclick=()=>askAlarm(name);
+    return alarm;
+}
+function showMachines(group,list){
+    const rows=[...group.items,...(group.machines||[])].sort((a,b)=>a.order-b.order);
+    for(const key of openMachines){
+        if(!rows.some(item=>item.sourceID===key))openMachines.delete(key);
+    }
+    for(const item of rows){
+        const key=item.sourceID, open=openMachines.has(key);
+        const block=node('section'), btn=node('button',undefined,'heading');
+        const done=item.phase==='finished'||item.phase==='idle';
+        const icon=done?mark('✓','ok'):mark(item.phase==='pending'?'…':'▶','running');
+        btn.setAttribute('aria-expanded',String(open));
+        btn.append(icon,node('span',item.device+' · '+item.status.replace(/^·\s*/,''),'content'));
+        btn.onclick=()=>{
+            if(open)openMachines.delete(key);
+            else openMachines.add(key);
+            cancelAlarm();
+            render();
+        };
+        block.append(btn);
+        if(open){
+            const times=['Start '+(item.start||'–'),'Ende '+(item.end||'–'),'Laufzeit '+(item.duration||'–')];
+            block.append(node('div',times.join(' · '),'meta'));
+        }
+        list.append(block);
+    }
+    showIssues(group,list);
+    if(group.items.some(item=>openMachines.has(item.sourceID)))list.append(alarmButton(group.name));
+}
 function render(){
     const list=byId('list'), pos=byId('main').scrollTop;
     list.replaceChildren();
     for(const group of groups){
         const open=active===group.name;
-        const machines=group.name==='Fertigmelder';
-        const rows=[...group.items,...(group.machines||[])];
-        if(machines)rows.sort((a,b)=>a.order-b.order);
+        if(group.name==='Fertigmelder'){
+            showMachines(group,list);
+            continue;
+        }
+        const rows=group.items;
         const block=node('section'), btn=node('button',undefined,'heading');
-        const title=machines?'Geräte':group.name;
+        const title=group.name;
         const label=rows.length||group.invalid?title:group.summary;
-        const icon=group.invalid?mark('!','issue'):group.ok?mark('✓','ok'):machines?mark('▶','running'):mark('●');
+        const icon=group.invalid?mark('!','issue'):group.ok?mark('✓','ok'):mark('●');
         btn.setAttribute('aria-expanded',String(open));
         btn.append(icon,node('span',label,'content'));
         btn.onclick=()=>{active=open?'':group.name;cancelAlarm();render();};
         block.append(btn);
         for(const item of rows){
-            if(item.phase){
-                const done=item.phase==='finished'||item.phase==='idle', pending=item.phase==='pending';
-                const times=[];
-                if(item.start && item.start!=='–')times.push('Start '+item.start);
-                if(item.duration && item.duration!=='–')times.push('Laufzeit '+item.duration);
-                block.append(line(done?mark('✓','ok'):mark(pending?'…':'▶','running'),
-                    item.device+' · '+item.status.replace(/^·\s*/,''),open?times.join(' · '):''));
-            }else{
-                let value=item.value;
-                if(group.name==='Kontakte' && /^(geöffnet|offen|opened|open)$/i.test(value))value='offen';
-                block.append(line(mark('●',item.priority),item.device+' · '+value,open && item.source!==item.device?item.source:''));
-            }
+            let value=item.value;
+            if(group.name==='Kontakte' && /^(geöffnet|offen|opened|open)$/i.test(value))value='offen';
+            block.append(line(mark('●',item.priority),item.device+' · '+value,open && item.source!==item.device?item.source:''));
         }
-        for(const issue of group.issues||[])block.append(line(mark('!','issue'),issue));
-        const missing=group.invalid-(group.issues||[]).length;
-        if(missing>0)block.append(line(mark('!','issue'),missing+' nicht verfügbar'));
+        showIssues(group,block);
         if(open){
             block.append(node('div',group.total+' überwacht','meta'));
-            if(group.items.length){
-                const alarm=node('button','Gruppenalarm senden');
-                alarm.onclick=()=>askAlarm(group.name);
-                block.append(alarm);
-            }
+            if(group.items.length)block.append(alarmButton(group.name));
         }
         list.append(block);
     }
@@ -122,6 +148,7 @@ function handleMessage(data){
     const next=typeof data==='string'?JSON.parse(data):data;
     if(!next)return;
     groups=next.groups||[];
+    if(!groups.some(g=>g.name==='Fertigmelder'))openMachines.clear();
     if(!groups.some(g=>g.name===active))active='';
     if(!groups.some(g=>g.name===alarmGroup&&g.items.length))cancelAlarm();
     clearTimeout(timer);
