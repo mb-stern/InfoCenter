@@ -795,14 +795,13 @@ class InfoCenter extends IPSModuleStrict
 
     private function channelPanels(array $fields, array $row): array
     {
-        $base = $active = $inactive = [];
+        $result = [];
         $switches = array_flip(array_map(static fn($config) => $config[0], self::PREVIEW_CHANNELS));
         $channel = null;
         foreach ($fields as $field) {
             $name = $field['name'];
             if (isset($switches[$name])) {
                 $channel = $switches[$name];
-                $enabled = (bool) $row[$name];
                 $panel = [
                     'type'=>'ExpansionPanel', 'name'=>'Channel'.$channel,
                     'caption'=>$this->channelCaption($channel, $row),
@@ -810,21 +809,16 @@ class InfoCenter extends IPSModuleStrict
                 ];
             }
             if ($channel === null) {
-                $base[] = $field;
+                $result[] = $field;
                 continue;
             }
             $panel['items'][] = $field;
             if ($name === 'ClearPreview'.$channel) {
-                if ($enabled) {
-                    $active[] = $panel;
-                } else {
-                    $inactive[] = $panel;
-                }
+                $result[] = $panel;
                 $channel = null;
             }
         }
-        // Sort only when opening the dialog so the current panel never moves during edits.
-        return array_merge($base, $active, $inactive);
+        return $result;
     }
 
     private function channelCaption(string $channel, array $row): string

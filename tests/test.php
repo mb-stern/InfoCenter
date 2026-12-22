@@ -1546,14 +1546,16 @@ $editorModule->mailTargets=[['MailID'=>91],['MailID'=>92]];
 $panelRow=['AutoPush'=>false,'ToLaMetric'=>false,'VoiceTarget2'=>'office']+$editorModule->rules[0];
 $rawEditor=json_decode($editorModule->RuleEditor(json_encode($panelRow)),true);
 $panels=array_values(array_filter($rawEditor,fn($f)=>str_starts_with($f['name'],'Channel')));
-check(array_column($panels,'name')===['ChannelSpeech','ChannelMail','ChannelSMS','ChannelPush','ChannelDisplay'],'Aktive Bereiche stehen beim Öffnen zuerst');
-check(array_column($panels,'caption')===['Voice Monkey · Aktiv · 2 Lautsprecher','E-Mail · Aktiv · 1 SMTP-Instanz','SMS · Aktiv · 1 Empfänger','Push · Aus','LaMetric · Aus'],'Kanalstatus und Empfängerzahl im Titel');
+check(array_column($panels,'name')===['ChannelPush','ChannelDisplay','ChannelSpeech','ChannelMail','ChannelSMS'],'Feste Reihenfolge auch bei inaktivem Push und LaMetric');
+check(array_column($panels,'caption')===['Push · Aus','LaMetric · Aus','Voice Monkey · Aktiv · 2 Lautsprecher','E-Mail · Aktiv · 1 SMTP-Instanz','SMS · Aktiv · 1 Empfänger'],'Kanalstatus und Empfängerzahl im Titel');
 foreach ($panels as $panel) {
     $key=substr($panel['name'],7);
     $items=array_column($panel['items'],'name');
     check($panel['visible'] && !$panel['expanded'] && $panel['type']==='ExpansionPanel' && $panel['items'][0]['type']==='CheckBox'
         && in_array('Test'.$key,$items) && in_array('Preview'.$key,$items) && in_array('Placeholders'.$key,$items),'Geschlossener Bereich mit Schalter, Vorschau und Test '.$key);
 }
+$reopened=json_decode($editorModule->RuleEditor(json_encode(['AutoPush'=>true,'ToSMS'=>false,'ToVoiceMonkey'=>false]+$panelRow)),true);
+check(array_column($reopened,'name')===array_column($rawEditor,'name'),'Reihenfolge nach Kanalwechsel und erneutem Öffnen unverändert');
 $d=$open($panelRow);
 $runEditor($d['AutoPush']['onChange'],['AutoPush'=>true]+$panelRow);
 check($editorModule->fields['ChannelPush']==='Push · Aktiv · 1 Visu','Push-Titel beim Einschalten aktualisieren');
