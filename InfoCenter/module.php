@@ -567,7 +567,6 @@ class InfoCenter extends IPSModuleStrict
         $count = count(json_decode($Rows, true, 512, JSON_THROW_ON_ERROR));
         $this->UpdateFormField('GateRows', 'value', $Rows);
         $this->UpdateFormField('GateMode', 'visible', $count > 1);
-        $this->UpdateFormField('GateSend', 'visible', $count > 0);
     }
 
     public function ConditionEditor(int $Source, string $Op): string
@@ -646,8 +645,8 @@ class InfoCenter extends IPSModuleStrict
             $options[] = ['caption'=>$Op . ' (bisher)', 'value'=>$Op];
         }
         foreach ($form as &$field) {
-            if (in_array($field['name'], ['GateMode','GateSend'], true)) {
-                $field['visible'] = $field['name'] === 'GateMode' ? $gateCount > 1 : $gateCount > 0;
+            if ($field['name'] === 'GateMode') {
+                $field['visible'] = $gateCount > 1;
             } elseif (in_array($field['name'], ['MailSubject','MailText','MailClear'], true)) {
                 $field['visible'] = $mail;
             } elseif (in_array($field['name'], self::PUSH_FIELDS, true)) {
@@ -698,7 +697,7 @@ class InfoCenter extends IPSModuleStrict
             $input = ($layout[$input['name']] ?? []) + $input;
         }
         unset($input);
-        $order = array_flip(['Enabled','Source','GateMode','GateSend','DeviceLabel','GroupName','CustomGroup','SensorKind',
+        $order = array_flip(['Enabled','Source','GateMode','DeviceLabel','GroupName','CustomGroup','SensorKind',
             'BatteryMode','CellType','Op','Limit','StageEmpty','FinishMinutes','Finish','IntervalMinutes']);
         usort($form, static fn($a, $b) => ($order[$a['name']] ?? 99) <=> ($order[$b['name']] ?? 99));
         $position = array_search('ToVoiceMonkey', array_column($form, 'name'), true);
@@ -764,9 +763,9 @@ class InfoCenter extends IPSModuleStrict
             }
         }
         $start = array_search('GateMode', array_column($result, 'name'), true);
-        $items = [$this->gateList($draft), $result[$start], $result[$start + 1]];
+        $items = [$this->gateList($draft), $result[$start]];
         $items[] = ['type'=>'ValidationTextBox','name'=>'GateRows','visible'=>false];
-        array_splice($result, $start, 2, [[
+        array_splice($result, $start, 1, [[
             'type'=>'ExpansionPanel', 'name'=>'GatePanel', 'caption'=>'Zusatzbedingungen',
             'expanded'=>false, 'items'=>$items
         ]]);
@@ -2403,7 +2402,7 @@ class InfoCenter extends IPSModuleStrict
                     }
                 }
             }
-            if ($r['Op'] === 'Intervall' && (!$r['GateSend'] || $this->gateOpen($r))) {
+            if ($r['Op'] === 'Intervall' && $this->gateOpen($r)) {
                 $keep[$key]['next'] ??= time() + 60 * (int) $r['IntervalMinutes'];
             }
             if ($r['Finish']) {
@@ -2483,9 +2482,11 @@ class InfoCenter extends IPSModuleStrict
         if (($r['Op'] ?? '') !== 'Intervall') {
             unset($r['IntervalMinutes']);
         }
-        if (empty($r['UseGate']) || !isset($r['Target']) || !$r['GateSend']) {
+        if (empty($r['UseGate']) || !isset($r['Target'])) {
             unset($r['UseGate'], $r['GateID'], $r['GateOp'], $r['GateValue'], $r['GateSend'], $r['GateRows'], $r['GateMode']);
         } else {
+            // Preserve existing history keys for rules that already gated delivery.
+            $r['GateSend'] = true;
             $conditions = $this->conditions($r);
             if (count($conditions) === 1) {
                 $r = $conditions[0] + $r;
@@ -2554,7 +2555,7 @@ class InfoCenter extends IPSModuleStrict
                     continue;
                 }
                 try {
-                    if ($r['UseGate'] && $r['GateSend'] && !$this->gateOpen($r)) {
+                    if ($r['UseGate'] && !$this->gateOpen($r)) {
                         $history[$key] = [];
                         continue;
                     }

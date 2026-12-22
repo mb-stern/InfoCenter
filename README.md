@@ -25,18 +25,18 @@ Beispiel für eine Warnung bei offenem Fenster während der Abwesenheit
 
 1. Fensterkontakt als Variable und **Geöffnet** als Auslöser wählen.
 2. Unter **Zusatzbedingungen** über **+** für **Anwesenheit** den Zustand **Abwesend** wählen. Soll die Warnung nur bei eingeschalteter Heizung erfolgen, füge **Heizung → Ein** hinzu und wähle **Alle Bedingungen (UND)**.
-3. **Auch für den Versand verwenden** eingeschaltet lassen. Das Fenster erscheint bei Abwesenheit in der Kachel und die Warnung geht über die gewählten Kanäle raus. Auch ein bereits offenes Fenster löst die Warnung aus, sobald du gehst.
+3. Die gewünschten Kanäle aktivieren. Sind alle gewählten Bedingungen erfüllt, erscheint das offene Fenster in der Kachel und du erhältst die Warnung. Das gilt auch, wenn das Fenster beim Verlassen bereits offen ist.
 
-Schaltest du die Versandbedingung aus, filtern die Zusatzbedingungen nur die Kachel. Manuelle Tests senden unabhängig von beiden Bedingungen.
+Zusatzbedingungen gelten immer für die Kachel und alle automatischen Ausgaben. Manuell ausgelöste Tests bleiben unabhängig davon.
 
 ## Solarleistung regelmässig melden
 
 1. Leistungsvariable in Watt auswählen. Unter **Gruppe** den Eintrag **Intervallmeldungen** wählen und als Gerätebezeichnung **Solarleistung** eintragen.
 2. Im Feld **Intervall in Minuten** beispielsweise **30** einstellen. Möglich sind 1 bis 1440 Minuten. Bestehende Regeln mit **Regelmässig nach Intervall** bleiben in ihrer bisherigen Gruppe aktiv.
-3. Bei Bedarf als Zusatzbedingung **Wechselrichter eingeschaltet** wählen und die Bedingung auch für den Versand verwenden.
+3. Bei Bedarf als Zusatzbedingung **Wechselrichter eingeschaltet** wählen.
 4. Den gewünschten Kanal aktivieren. Mit `Solarleistung aktuell {messwert}` erhältst du etwa „Solarleistung aktuell 1234 W“, wenn die Variable in Symcon die Einheit W hat.
 
-Die erste Meldung folgt nach einem vollständigen Intervall. Wird die Versandbedingung falsch, stoppt das Intervall. Beim erneuten Einschalten beginnt es von vorn. Die Kachel zeigt den aktuellen Wert ohne zusätzliche Aufgabe. Der Timer prüft alle 15 Sekunden. Verpasste Termine werden nicht gesammelt nachgesendet.
+Die erste Meldung folgt nach einem vollständigen Intervall. Ist die Zusatzbedingung nicht mehr erfüllt, stoppt das Intervall. Beim erneuten Einschalten beginnt es von vorn. Die Kachel zeigt den aktuellen Wert ohne zusätzliche Aufgabe. Der Timer prüft alle 15 Sekunden. Verpasste Termine werden nicht gesammelt nachgesendet.
 
 ## E-Mail über Symcon
 

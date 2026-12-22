@@ -1166,7 +1166,7 @@ $values[201]=1;
 $mailOut=$out=[];
 $m->mailTargets=[['MailID'=>91]];
 $rule=['Enabled'=>true,'Source'=>1,'Op'=>'Ein','GroupName'=>'Sensoren','AutoPush'=>true,
-    'UseGate'=>true,'GateID'=>201,'GateOp'=>'Status 3','GateSend'=>true,
+    'UseGate'=>true,'GateID'=>201,'GateOp'=>'Status 3',
     'ToMail'=>true,'MailSubject'=>'Hinweis {name}','MailText'=>'Status {wert}','MailClear'=>'Wieder OK'];
 $m->rules=[$rule];
 $m->ApplyChanges();
@@ -1201,10 +1201,11 @@ $m->ApplyChanges();
 check($m->status===201 && str_contains($m->fields['RuleErrors'],'Bedingung 1 – Variable fehlt'),'Gelöschte Zusatzvariable sichtbar');
 $values[1]=true;
 $values[201]=1;
+$out=$mailOut=[];
 $m->rules=[['GateSend'=>false]+$rule];
 $m->ApplyChanges();
 $m->Tick();
-check($m->status===102 && !$m->fields['RuleErrorsVisible'] && !$m->tile && count($out)===3,'Anzeige allein sperren und weiterhin senden');
+check($m->status===102 && !$m->fields['RuleErrorsVisible'] && !$m->tile && !$out && !$mailOut,'Alte Versand-Ausnahme sperrt bei unerfüllter Bedingung nun auch Push und Mail');
 
 $m=new InfoCenter();
 $out=$mailOut=[];
@@ -1212,7 +1213,7 @@ $samples[950]=['VariableType'=>2,'VariablePresentation'=>['SUFFIX'=>' W']];
 $values[950]=450;
 $values[4]=0;
 $solar=['Enabled'=>true,'Source'=>950,'Op'=>'Intervall','DeviceLabel'=>'Solarleistung','GroupName'=>'Sensoren',
-    'IntervalMinutes'=>30,'UseGate'=>true,'GateID'=>4,'GateOp'=>'>','GateValue'=>'0,5','GateSend'=>true,
+    'IntervalMinutes'=>30,'UseGate'=>true,'GateID'=>4,'GateOp'=>'>','GateValue'=>'0,5',
     'AutoPush'=>false,'ToMail'=>true,'MailSubject'=>'PV','MailText'=>'{gerät} aktuell {messwert}'];
 $m->mailTargets=[['MailID'=>91]];
 $m->rules=[$solar];
@@ -1257,7 +1258,7 @@ $savedRow=$savedForm['elements'][0]['values'][0];
 $d=$open($savedRow);
 check(!array_diff_assoc($solar,$savedRow) && $d['MailText']['visible'] && array_column($d['GatePanel']['items'],null,'name')['GateList']['visible'] && $d['IntervalMinutes']['visible'],'Regel mit Intervall, SMTP und Zusatzbedingung wieder öffnen');
 $gateItems=array_column($d['GatePanel']['items'],null,'name');
-check(!isset($gateItems['UseGate']) && $gateItems['GateList']['visible'] && !$gateItems['GateMode']['visible'] && $gateItems['GateSend']['visible'],'Eine Bedingung ohne Aktivschalter oder Verknüpfung');
+check(!isset($gateItems['UseGate']) && $gateItems['GateList']['visible'] && !$gateItems['GateMode']['visible'] && !isset($gateItems['GateSend']),'Eine Bedingung ohne Aktivschalter oder Verknüpfung');
 $runEditor($d['ToMail']['onChange'],['ToMail'=>false]+$savedRow);
 check(!$editorModule->fields['MailTextVisible'] && !$editorModule->fields['TestMailVisible'],'E-Mail direkt ausblenden');
 $runEditor($d['Op']['onChange'],['Op'=>'<']+$savedRow);
@@ -1361,7 +1362,7 @@ function PZST_ConditionEditor(int $id,int $source,string $op): string {
 }
 $editorModule=new OutputTest();
 $oldGate=['GateID'=>201,'GateOp'=>'Status 3','GateValue'=>''];
-$row=['Source'=>1,'Enabled'=>true,'AutoPush'=>true,'Op'=>'Ein','GroupName'=>'Sensoren','UseGate'=>true,'GateSend'=>true]+$oldGate;
+$row=['Source'=>1,'Enabled'=>true,'AutoPush'=>true,'Op'=>'Ein','GroupName'=>'Sensoren','UseGate'=>true]+$oldGate;
 $form=$open($row);
 $panel=$form['GatePanel'];
 check($panel['type']==='ExpansionPanel' && !$panel['expanded'] && array_search('GatePanel',array_keys($form))===array_search('Source',array_keys($form))+1,'Zusatzbedingungen direkt unter Variable eingeklappt');
@@ -1412,10 +1413,10 @@ $out=[];
 $m->Tick();
 check(count($out)===1 && count($m->tile['tasks'])===1,'Ohne Zusatzbedingungen gilt der Hauptauslöser sofort');
 $emptyPanel=array_column($open($row)['GatePanel']['items'],null,'name');
-check(!isset($emptyPanel['UseGate']) && $emptyPanel['GateList']['visible'] && !$emptyPanel['GateList']['values'] && !$emptyPanel['GateMode']['visible'] && !$emptyPanel['GateSend']['visible'],'Leere Liste direkt zum Hinzufügen bereit');
-check(!$editorModule->fields['GateModeVisible'] && !$editorModule->fields['GateSendVisible'],'Letzte Zeile blendet Zusatzoptionen aus');
+check(!isset($emptyPanel['UseGate']) && $emptyPanel['GateList']['visible'] && !$emptyPanel['GateList']['values'] && !$emptyPanel['GateMode']['visible'] && !isset($emptyPanel['GateSend']),'Leere Liste direkt zum Hinzufügen bereit');
+check(!$editorModule->fields['GateModeVisible'],'Letzte Zeile blendet Zusatzoptionen aus');
 $runEditor($list['onAdd'],['GateList'=>[$oldGate]]);
-check(!$editorModule->fields['GateModeVisible'] && $editorModule->fields['GateSendVisible'],'Erste Zeile aktiviert Bedingungen automatisch');
+check(!$editorModule->fields['GateModeVisible'] && count(json_decode($editorModule->fields['GateRows'],true))===1,'Erste Zeile aktiviert Bedingungen automatisch');
 $runEditor($list['onAdd'],['GateList'=>[$oldGate,$second]]);
 check($editorModule->fields['GateModeVisible'],'Ab zwei Bedingungen UND und ODER einblenden');
 $m->rules=[['UseGate'=>false,'GateRows'=>$editorModule->fields['GateRows']]+$row];
@@ -1423,3 +1424,21 @@ $m->ApplyChanges();
 $out=[];
 $m->Tick();
 check(!$out && isset($m->watch[201],$m->watch[4]),'Gefüllte Liste gilt unabhängig vom früheren Schalter');
+
+$m=new OutputTest();
+$m->settings=$settings;
+$values[4]=0;
+$m->rules=[['GateSend'=>false,'IntervalMinutes'=>2,'ToMail'=>false,'ToLaMetric'=>true,'GroupName'=>'Intervallmeldungen']+$solar];
+$m->ApplyChanges();
+$m->Tick();
+check(!$m->tile && !$m->requests && !current(json_decode($m->history,true)),'LaMetric startet trotz früherer Ausnahme kein Intervall bei gesperrter Regel');
+$values[4]=1;
+$m->MessageSink(time(),4,VM_UPDATE,[1,true]);
+$next=current(json_decode($m->history,true))['next'];
+check(abs($next-time()-120)<3 && !$m->requests,'LaMetric wartet nach Freigabe volle zwei Minuten');
+$hist=json_decode($m->history,true);
+$hist[array_key_first($hist)]['next']=time()-1;
+$m->history=json_encode($hist);
+$values[4]=0;
+$m->Tick();
+check(!$m->requests && !$m->tile && !current(json_decode($m->history,true)),'Fällige Intervallmeldung bei gesperrter Bedingung verworfen');
