@@ -4,7 +4,7 @@ Das InfoCenter bündelt aktive Meldungen, Alarme und Gerätezustände in einer I
 
 ## Installation
 
-Das InfoCenter hiess bisher PushZentrale. Bibliotheks-ID, Modul-ID und Funktionspräfix `PZST` bleiben gleich. Für den aktuellen Entwicklungsstand wähle den Branch `development`.
+Bei einem Update bleiben Bibliotheks-ID, Modul-ID und Funktionspräfix `PZST` gleich. Git-Updates behalten den bisherigen lokalen Ordnernamen bei. Für den aktuellen Entwicklungsstand wähle den Branch `development`.
 
 1. Öffne in der Symcon-Verwaltungskonsole **Module Control** und füge die Bibliothek über `https://github.com/mb-stern/InfoCenter.git` hinzu. Bei einem privaten Repository benötigt der Symcon-Server Lesezugriff. Alternativ den entpackten Quellordner mit library.json als lokale Bibliothek verwenden.
 2. Lege eine Instanz **InfoCenter** an. Öffne unten **Nachrichtenkanäle** und richte die gewünschten Ausgaben ein. Für Push wählst du unter **Push → Visualisierungen für Push-Benachrichtigungen** über **+** eine oder mehrere Kachel- oder WebFront-Visualisierungen. Die Endgeräte müssen für Push registriert und die Symcon-Subskription gültig sein.
