@@ -3,9 +3,7 @@
     "name": "InfoCenter",
     "type": 3,
     "vendor": "",
-    "aliases": [
-        "PushZentrale"
-    ],
+    "aliases": [],
     "parentRequirements": [],
     "childRequirements": [],
     "implemented": [],

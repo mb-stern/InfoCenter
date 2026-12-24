@@ -66,6 +66,7 @@ function check($ok,$name) {
 $manifest=json_decode(file_get_contents(__DIR__.'/../InfoCenter/module.json'),true,512,JSON_THROW_ON_ERROR);
 check(!array_diff(['id','name','type','vendor','aliases','url','parentRequirements','childRequirements','implemented','prefix'],array_keys($manifest))
     && filter_var($manifest['url'], FILTER_VALIDATE_URL),'Modulbeschreibung und URL');
+check($manifest['name']==='InfoCenter' && $manifest['aliases']===[],'Einheitlicher Modulname ohne alten Alias');
 require __DIR__.'/../InfoCenter/module.php';
 $values=[1=>false,4=>-14.5,5=>false];
 $out=[];
