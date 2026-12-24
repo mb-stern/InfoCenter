@@ -45,7 +45,6 @@ class InfoCenter extends IPSModuleStrict
         $this->RegisterAttributeString('History', '{}');
         $this->RegisterAttributeString('Ignored', '{}');
         $this->RegisterTimer('Check', 0, 'PZST_Tick($_IPS["TARGET"]);');
-        $this->RegisterTimer('HideInterval', 0, 'IPS_RequestAction($_IPS["TARGET"], "HideInterval", 0);');
     }
 
     private function reachabilityMap(array $ids): array
@@ -111,7 +110,9 @@ class InfoCenter extends IPSModuleStrict
         return (IPS_GetVariable($id)['VariableUpdated'] ?? 1) === 0 ? 'Noch kein Messwert' : '';
     }
 
-    private function liveGroups(?float &$expires = null): array
+    private const CHECK_SECONDS = 15;
+
+    private function liveGroups(): array
     {
         $groups = [];
         $seen = $states = [];
@@ -139,7 +140,6 @@ class InfoCenter extends IPSModuleStrict
                 if (!$snapshot || $snapshot['until'] <= microtime(true)) {
                     continue;
                 }
-                $expires = min($expires ?? INF, $snapshot['until']);
             }
             $name = $name ?: ($problem === '' ? 'Meldungen' : 'Kommunikation');
             $groups[$name] ??= ['name'=>$name, 'items'=>[], 'invalid'=>0, 'issues'=>[]];
@@ -315,9 +315,7 @@ class InfoCenter extends IPSModuleStrict
 
     private function refreshTile(bool $force = false, string $feedback = ''): void
     {
-        $groups = $this->liveGroups($expires);
-        // Only refresh the tile at the earliest expiry. Never trigger another delivery.
-        $this->SetTimerInterval('HideInterval', $expires === null ? 0 : max(1, (int) ceil(($expires - microtime(true)) * 1000)));
+        $groups = $this->liveGroups();
         $data = $groups ? ['groups'=>$groups] : [];
         $signature = hash('sha256', json_encode($data));
         if (!$force && $signature === $this->GetBuffer('GroupState')) {
@@ -368,10 +366,6 @@ class InfoCenter extends IPSModuleStrict
 
     public function RequestAction(string $Ident, mixed $Value): void
     {
-        if ($Ident === 'HideInterval') {
-            $this->refreshTile();
-            return;
-        }
         if ($Ident === 'GroupAlarm' && is_string($Value)) {
             $feedback = $this->sendGroupAlarm($Value);
             $this->refreshTile(true, $feedback);
@@ -2591,7 +2585,7 @@ class InfoCenter extends IPSModuleStrict
         $this->SetBuffer('Reachability', json_encode($this->reachabilityMap(array_keys($configured))));
         $this->WriteAttributeString('History', json_encode($keep));
         $this->refreshTile(true);
-        $this->SetTimerInterval('Check', $configured ? 15000 : 0);
+        $this->SetTimerInterval('Check', $configured ? self::CHECK_SECONDS * 1000 : 0);
         $this->SetStatus($valid ? 102 : 201);
         $errors = trim(($valid ? '' : $this->ruleErrors()) . PHP_EOL . $this->smsRecipientErrors());
         $this->UpdateFormField('RuleErrors', 'visible', $errors !== '');
@@ -2686,6 +2680,14 @@ class InfoCenter extends IPSModuleStrict
                         $history[$key] = [];
                         continue;
                     }
+                    if ($r['Op'] === 'Intervall') {
+                        // Updates can open or close the gate. Only the periodic check publishes a reading.
+                        if ($sender) {
+                            $history[$key]['next'] ??= time() + 60 * (int) $r['IntervalMinutes'];
+                            continue;
+                        }
+                        unset($history[$key]['tile']);
+                    }
                     if (($r['Finish'] || $r['Op'] === 'Intervall') && $this->communicationError($id, json_decode($this->GetBuffer('Reachability'), true) ?: []) !== '') {
                         unset($history[$key]['belowSince']);
                         continue;
@@ -2695,13 +2697,6 @@ class InfoCenter extends IPSModuleStrict
                 } catch (Throwable $e) {
                     $history[$key]['retry'] = time() + 300;
                     $this->LogMessage('Zeile ' . ($i + 1) . ' / ' . $this->destinationName($r['Target'], $r['MailID'], $r['SMSKey']) . ' – ' . $e->getMessage(), KL_ERROR);
-                }
-            }
-            // Start the display window after all channels have finished sending.
-            $until = microtime(true) + 10;
-            foreach ($history as $key => $state) {
-                if (($state['tile']['until'] ?? null) === 0) {
-                    $history[$key]['tile']['until'] = $until;
                 }
             }
             $new = json_encode($history);
@@ -2767,7 +2762,7 @@ class InfoCenter extends IPSModuleStrict
             $s['next'] ??= $now + $seconds;
             if ($now >= max($s['next'], $s['retry'] ?? 0) && is_numeric($value)) {
                 if (!isset($s['retry'])) {
-                    $s['tile'] = ['value'=>$value, 'until'=>0];
+                    $s['tile'] = ['value'=>$value, 'until'=>microtime(true) + self::CHECK_SECONDS];
                 }
                 if ($r['AutoPush']) {
                     $this->notify($r, $r['Body'], $value, false);

@@ -1333,19 +1333,20 @@ check($editorModule->status===102 && !$out && !$editorModule->tile,'Intervallgru
 $hist=json_decode($editorModule->history,true);
 $hist[array_key_first($hist)]['next']=time()-2;
 $editorModule->history=json_encode($hist);
-$editorModule->Tick();
+$editorModule->MessageSink(time(),950,VM_UPDATE,[1234,true]);
+check(!$out && !$editorModule->tile,'Fällige Meldung wartet auf den gemeinsamen Prüfzyklus');
 $editorModule->Tick();
 check(count($out)===1 && !isset($editorModule->tile['tasks']),'Intervallgruppe sendet einmal je Termin ohne Gruppenzeile');
-check(str_contains($editorModule->tile['groups'][0]['summary'],'Intervallmeldungen · Solarleistung · 1234 W') && abs($editorModule->timerIntervals['HideInterval']-10000)<500,'Messwert zum Termin für zehn Sekunden einblenden');
+check(str_contains($editorModule->tile['groups'][0]['summary'],'Intervallmeldungen · Solarleistung · 1234 W') && $editorModule->timerIntervals===['Check'=>15000],'Ein gemeinsamer Timer für Messwert und Anzeige während 15 Sekunden');
 $values[950]=2345;
-$editorModule->Tick();
+$editorModule->MessageSink(time(),950,VM_UPDATE,[2345,true]);
 check(str_contains($editorModule->tile['groups'][0]['summary'],'1234 W'),'Weitere Messwerte überschreiben die fällige Meldung nicht');
 $values[950]=1234;
 $hist=json_decode($editorModule->history,true);
-$hist[array_key_first($hist)]['tile']['until']=microtime(true)-1;
-$editorModule->history=json_encode($hist);
-$editorModule->RequestAction('HideInterval',0);
-check(!$editorModule->tile && !$editorModule->timerIntervals['HideInterval'] && count($out)===1,'Ausblenden ohne erneuten Versand');
+check(abs(current($hist)['tile']['until']-microtime(true)-15)<1,'Anzeige für etwa 15 Sekunden');
+$editorModule->Tick();
+$hist=json_decode($editorModule->history,true);
+check(!$editorModule->tile && !isset(current($hist)['tile']) && count($out)===1,'Ausblenden beim nächsten Prüflauf ohne erneuten Versand');
 $hist[array_key_first($hist)]['next']=time()-1;
 $editorModule->history=json_encode($hist);
 $editorModule->Tick();
@@ -1614,13 +1615,13 @@ check(count($m->tile['groups'][1]['items'])===2,'Intervallmessungen getrennt unt
 $hist=json_decode($m->history,true);
 foreach($hist as $key=>$state) {
     if(isset($state['tile'])) {
-        $hist[$key]['tile']['until']=microtime(true)-1;
+        $hist[$key]['next']=time()-1;
         break;
     }
 }
 $m->history=json_encode($hist);
-$m->RequestAction('HideInterval',0);
-check(count($m->tile['groups'][1]['items'])===1 && $m->timerIntervals['HideInterval']>0 && count($m->tile['groups'][0]['items'])===2,'Nur abgelaufene Meldung entfernen und übrige Anzeigen erhalten');
+$m->Tick();
+check(count($m->tile['groups'][1]['items'])===1 && $m->timerIntervals===['Check'=>15000] && count($m->tile['groups'][0]['items'])===2,'Nur abgelaufene Meldung entfernen und übrige Anzeigen erhalten');
 
 $smsOut=[];
 $smsResult='accepted';
