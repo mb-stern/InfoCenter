@@ -36,7 +36,7 @@ Zusatzbedingungen gelten immer für die Kachel und alle automatischen Ausgaben. 
 3. Bei Bedarf als Zusatzbedingung **Wechselrichter eingeschaltet** wählen.
 4. Den gewünschten Kanal aktivieren. Mit `Solarleistung aktuell {messwert}` erhältst du etwa „Solarleistung aktuell 1234 W“, wenn die Variable in Symcon die Einheit W hat.
 
-Die erste Meldung folgt nach einem vollständigen Intervall. Ist die Zusatzbedingung nicht mehr erfüllt, stoppt das Intervall. Beim erneuten Einschalten beginnt es von vorn. Die Gruppe **Intervallmeldungen** erscheint ganz unten in der Kachel, auch unter den Fertigmeldern. Der Messwert bleibt ab der Fälligkeit für einen Prüfzyklus von etwa 15 Sekunden sichtbar. Beim nächsten Prüflauf verschwindet die Meldung automatisch. Dazwischen bleibt die Intervallmeldung ausgeblendet. Das gilt auch ohne Versandkanal. Die Prüfung auf fällige Meldungen läuft alle 15 Sekunden. Verpasste Termine werden nicht gesammelt nachgesendet.
+Die erste Meldung folgt nach einem vollständigen Intervall. Ist die Zusatzbedingung nicht mehr erfüllt, stoppt das Intervall. Beim erneuten Einschalten beginnt es von vorn. Jede fällige Intervallmeldung erscheint ohne Gruppenüberschrift in einer eigenen Zeile unter den Fertigmeldern, zum Beispiel „Solarleistung · 1234 W“. Der Messwert bleibt ab der Fälligkeit für einen Prüfzyklus von etwa 15 Sekunden sichtbar. Beim nächsten Prüflauf verschwindet die Meldung automatisch. Dazwischen bleibt die Intervallmeldung ausgeblendet. Das gilt auch ohne Versandkanal. Die Prüfung auf fällige Meldungen läuft alle 15 Sekunden. Verpasste Termine werden nicht gesammelt nachgesendet.
 
 ## SMS über Symcon
 

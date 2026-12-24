@@ -1337,7 +1337,7 @@ $editorModule->MessageSink(time(),950,VM_UPDATE,[1234,true]);
 check(!$out && !$editorModule->tile,'Fällige Meldung wartet auf den gemeinsamen Prüfzyklus');
 $editorModule->Tick();
 check(count($out)===1 && !isset($editorModule->tile['tasks']),'Intervallgruppe sendet einmal je Termin ohne Gruppenzeile');
-check(str_contains($editorModule->tile['groups'][0]['summary'],'Intervallmeldungen · Solarleistung · 1234 W') && $editorModule->timerIntervals===['Check'=>15000],'Ein gemeinsamer Timer für Messwert und Anzeige während 15 Sekunden');
+check($editorModule->tile['groups'][0]['summary']==='Solarleistung · 1234 W' && $editorModule->timerIntervals===['Check'=>15000],'Ein gemeinsamer Timer für Messwert und Anzeige während 15 Sekunden');
 $values[950]=2345;
 $editorModule->MessageSink(time(),950,VM_UPDATE,[2345,true]);
 check(str_contains($editorModule->tile['groups'][0]['summary'],'1234 W'),'Weitere Messwerte überschreiben die fällige Meldung nicht');
@@ -1612,6 +1612,8 @@ $m->Tick();
 check(array_column($m->tile['groups'],'name')===['Tür-/Fensterkontakte','Fertigmelder','Intervallmeldungen'],'Intervallmeldungen ganz am Schluss nach den Fertigmeldern');
 check(count($m->tile['groups'][0]['items'])===2,'Beide offenen Kontakte unter Kontakte');
 check(count($m->tile['groups'][2]['items'])===2,'Intervallmessungen getrennt untereinander');
+$readings=$m->tile['groups'][2];
+check(array_column($readings['items'],'sourceID')===[950,4] && $readings['summary']===implode("\n",array_map(static fn($item)=>$item['device'].' · '.$item['value'],$readings['items'])),'Intervallwerte einzeln ohne Gruppenüberschrift');
 $hist=json_decode($m->history,true);
 foreach($hist as $key=>$state) {
     if(isset($state['tile'])) {

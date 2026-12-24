@@ -210,6 +210,7 @@ class InfoCenter extends IPSModuleStrict
                 if ($name === 'Intervallmeldungen') {
                     $device = $tokens['{gerät}'];
                     $reading = $tokens['{messwert}'];
+                    $cycle['sourceID'] = $id;
                 }
                 if ($name === 'Tür-/Fensterkontakte') {
                     $reading = $display;
@@ -264,7 +265,7 @@ class InfoCenter extends IPSModuleStrict
             if ($group['invalid']) {
                 $items[] = $group['invalid'] . ' nicht verfügbar';
             }
-            return $name . (count($items) === 1 ? ' · ' : "\n") . implode("\n", $items);
+            return implode("\n", $items);
         }
         if ($name === 'Tür-/Fensterkontakte' && $count) {
             $labels = [];

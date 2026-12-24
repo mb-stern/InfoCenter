@@ -52,7 +52,7 @@ function line(icon,text,extra){
     row.append(icon,label);
     return row;
 }
-const openMachines=new Set();
+const openMachines=new Set(), openIntervals=new Set();
 function showIssues(group,block){
     for(const issue of group.issues||[])block.append(line(mark('!','issue'),issue));
     const missing=group.invalid-(group.issues||[]).length;
@@ -63,41 +63,45 @@ function alarmButton(name){
     alarm.onclick=()=>askAlarm(name);
     return alarm;
 }
-function showMachines(group,list){
-    const rows=[...group.items,...(group.machines||[])].sort((a,b)=>a.order-b.order);
-    for(const key of openMachines){
-        if(!rows.some(item=>item.sourceID===key))openMachines.delete(key);
+function showIndividualRows(group,list){
+    const interval=group.name==='Intervallmeldungen';
+    const expanded=interval?openIntervals:openMachines;
+    const rows=interval?group.items:[...group.items,...(group.machines||[])].sort((a,b)=>a.order-b.order);
+    for(const key of expanded){
+        if(!rows.some(item=>item.sourceID===key))expanded.delete(key);
     }
     for(const item of rows){
-        const key=item.sourceID, open=openMachines.has(key);
+        const key=item.sourceID, open=expanded.has(key);
         const block=node('section'), btn=node('button',undefined,'heading');
         const done=item.phase==='finished'||item.phase==='idle';
-        const icon=done?mark('✓','ok'):mark(item.phase==='pending'?'…':'▶','running');
+        const icon=interval?mark('●',item.priority):done?mark('✓','ok'):mark(item.phase==='pending'?'…':'▶','running');
         btn.setAttribute('aria-expanded',String(open));
-        btn.append(icon,node('span',item.device+' · '+item.status.replace(/^·\s*/,''),'content'));
+        btn.append(icon,node('span',item.device+' · '+(interval?item.value:item.status.replace(/^·\s*/,'')),'content'));
         btn.onclick=()=>{
-            if(open)openMachines.delete(key);
-            else openMachines.add(key);
+            if(open)expanded.delete(key);
+            else expanded.add(key);
             cancelAlarm();
             render();
         };
         block.append(btn);
-        if(open){
+        if(open && interval){
+            block.append(node('div',item.source,'meta'));
+        }else if(open){
             const times=['Start '+(item.start||'–'),'Ende '+(item.end||'–'),'Laufzeit '+(item.duration||'–')];
             block.append(node('div',times.join(' · '),'meta'));
         }
         list.append(block);
     }
     showIssues(group,list);
-    if(group.items.some(item=>openMachines.has(item.sourceID)))list.append(alarmButton(group.name));
+    if(group.items.some(item=>expanded.has(item.sourceID)))list.append(alarmButton(group.name));
 }
 function render(){
     const list=byId('list'), pos=byId('main').scrollTop;
     list.replaceChildren();
     for(const group of groups){
         const open=active===group.name;
-        if(group.name==='Fertigmelder'){
-            showMachines(group,list);
+        if(group.name==='Fertigmelder'||group.name==='Intervallmeldungen'){
+            showIndividualRows(group,list);
             continue;
         }
         const rows=group.items;
@@ -149,6 +153,7 @@ function handleMessage(data){
     if(!next)return;
     groups=next.groups||[];
     if(!groups.some(g=>g.name==='Fertigmelder'))openMachines.clear();
+    if(!groups.some(g=>g.name==='Intervallmeldungen'))openIntervals.clear();
     if(!groups.some(g=>g.name===active))active='';
     if(!groups.some(g=>g.name===alarmGroup&&g.items.length))cancelAlarm();
     clearTimeout(timer);
