@@ -36,7 +36,7 @@ Zusatzbedingungen gelten immer für die Kachel und alle automatischen Ausgaben. 
 3. Bei Bedarf als Zusatzbedingung **Wechselrichter eingeschaltet** wählen.
 4. Den gewünschten Kanal aktivieren. Mit `Solarleistung aktuell {messwert}` erhältst du etwa „Solarleistung aktuell 1234 W“, wenn die Variable in Symcon die Einheit W hat.
 
-Die erste Meldung folgt nach einem vollständigen Intervall. Ist die Zusatzbedingung nicht mehr erfüllt, stoppt das Intervall. Beim erneuten Einschalten beginnt es von vorn. Die Kachel zeigt den Messwert ab der Fälligkeit für einen Prüfzyklus von etwa 15 Sekunden. Beim nächsten Prüflauf verschwindet die Meldung automatisch. Dazwischen bleibt die Intervallmeldung ausgeblendet. Das gilt auch ohne Versandkanal. Die Prüfung auf fällige Meldungen läuft alle 15 Sekunden. Verpasste Termine werden nicht gesammelt nachgesendet.
+Die erste Meldung folgt nach einem vollständigen Intervall. Ist die Zusatzbedingung nicht mehr erfüllt, stoppt das Intervall. Beim erneuten Einschalten beginnt es von vorn. Die Gruppe **Intervallmeldungen** erscheint ganz unten in der Kachel, auch unter den Fertigmeldern. Der Messwert bleibt ab der Fälligkeit für einen Prüfzyklus von etwa 15 Sekunden sichtbar. Beim nächsten Prüflauf verschwindet die Meldung automatisch. Dazwischen bleibt die Intervallmeldung ausgeblendet. Das gilt auch ohne Versandkanal. Die Prüfung auf fällige Meldungen läuft alle 15 Sekunden. Verpasste Termine werden nicht gesammelt nachgesendet.
 
 ## SMS über Symcon
 
@@ -90,7 +90,7 @@ Füge die Instanz **InfoCenter** als eigene Kachel zur gewünschten Visualisieru
 
 - Jede aktive Meldung erscheint genau einmal unter ihrer Rubrik. Bei normalem Zustand verschwindet sie automatisch. Ein grüner Haken zeigt an, dass alles in Ordnung ist. Störungen und fehlende Messwerte bleiben sichtbar.
 - Aktive Regeln ohne eigene Gruppe erscheinen unter **Meldungen**. Bei **Tür-/Fensterkontakte** siehst du nur offene Fenster und Türen. **Batterien** zeigt die betroffenen Geräte mit dem aktuellen Wert.
-- Am Ende der Kachel hat jeder aktive Fertigmelder eine eigene aufklappbare Zeile ohne gemeinsame Überschrift. Die Reihenfolge bleibt beim Starten und Beenden eines Geräts gleich.
+- Unter den dauerhaft angezeigten Gruppen hat jeder aktive Fertigmelder eine eigene aufklappbare Zeile ohne gemeinsame Überschrift. Die Reihenfolge bleibt beim Starten und Beenden eines Geräts gleich.
 - Tippe auf eine Rubrik für zusätzliche Informationen und den manuellen Gruppenalarm. Der Haken ist eine Statusanzeige. Eine Quittierung ist nicht erforderlich.
 - Beim Update entfällt die bisherige Aufgabenansicht. Bereits versendete Nachrichten bleiben auf dem jeweiligen Endgerät erhalten.
 

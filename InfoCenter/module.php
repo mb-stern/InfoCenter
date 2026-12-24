@@ -243,10 +243,12 @@ class InfoCenter extends IPSModuleStrict
         if (isset($groups['Meldungen']) && !$groups['Meldungen']['items'] && !$groups['Meldungen']['invalid']) {
             unset($groups['Meldungen']);
         }
-        if (isset($groups['Fertigmelder'])) {
-            $machines = $groups['Fertigmelder'];
-            unset($groups['Fertigmelder']);
-            $groups['Fertigmelder'] = $machines;
+        foreach (['Fertigmelder', 'Intervallmeldungen'] as $name) {
+            if (isset($groups[$name])) {
+                $last = $groups[$name];
+                unset($groups[$name]);
+                $groups[$name] = $last;
+            }
         }
         return array_values($groups);
     }

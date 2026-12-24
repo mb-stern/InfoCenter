@@ -1609,9 +1609,9 @@ $hist=json_decode($m->history,true);
 foreach($hist as $key=>$state)if(isset($state['next']))$hist[$key]['next']=time()-1;
 $m->history=json_encode($hist);
 $m->Tick();
-check(array_column($m->tile['groups'],'name')===['Tür-/Fensterkontakte','Intervallmeldungen','Fertigmelder'],'Fertigmelder immer als letzte Gruppe');
+check(array_column($m->tile['groups'],'name')===['Tür-/Fensterkontakte','Fertigmelder','Intervallmeldungen'],'Intervallmeldungen ganz am Schluss nach den Fertigmeldern');
 check(count($m->tile['groups'][0]['items'])===2,'Beide offenen Kontakte unter Kontakte');
-check(count($m->tile['groups'][1]['items'])===2,'Intervallmessungen getrennt untereinander');
+check(count($m->tile['groups'][2]['items'])===2,'Intervallmessungen getrennt untereinander');
 $hist=json_decode($m->history,true);
 foreach($hist as $key=>$state) {
     if(isset($state['tile'])) {
@@ -1621,7 +1621,9 @@ foreach($hist as $key=>$state) {
 }
 $m->history=json_encode($hist);
 $m->Tick();
-check(count($m->tile['groups'][1]['items'])===1 && $m->timerIntervals===['Check'=>15000] && count($m->tile['groups'][0]['items'])===2,'Nur abgelaufene Meldung entfernen und übrige Anzeigen erhalten');
+check(count($m->tile['groups'][2]['items'])===1 && $m->timerIntervals===['Check'=>15000] && count($m->tile['groups'][0]['items'])===2,'Nur abgelaufene Meldung entfernen und übrige Anzeigen erhalten');
+$m->Tick();
+check(array_column($m->tile['groups'],'name')===['Tür-/Fensterkontakte','Fertigmelder'],'Nach Ausblenden der Intervallmeldungen bleiben die Fertigmelder am Schluss');
 
 $smsOut=[];
 $smsResult='accepted';
