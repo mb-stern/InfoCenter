@@ -38,7 +38,8 @@ class IPSModuleStrict {
     function RegisterReference($id) {}
     function RegisterMessage($id,$msg) {$this->watch[$id]=[$msg];}
     function UnregisterMessage($id,$msg) {unset($this->watch[$id]);}
-    function SetTimerInterval($k,$i) {}
+    public array $timerIntervals=[];
+    function SetTimerInterval($k,$i) { $this->timerIntervals[$k]=$i; }
     function SetStatus($s) {$this->status=$s;}
     function LogMessage($text,$level) {throw new Exception($text);}
 }
@@ -1235,7 +1236,7 @@ $hist=json_decode($m->history,true);
 check(abs(current($hist)['next']-time()-1800)<3 && !$mailOut,'Erste Meldung nach vollständigem Intervall');
 $values[950]=1234;
 $m->MessageSink(time(),950,VM_UPDATE,[1234,true]);
-check(!$mailOut && count($m->tile['groups'][0]['items'])===1,'Messwertänderung aktualisiert Kachel ohne sofortige Mail');
+check(!$mailOut && !$m->tile,'Messwertänderung vor dem Termin bleibt unsichtbar und ohne Mail');
 $hist[array_key_first($hist)]['next']=time()-5;
 $m->history=json_encode($hist);
 $m->ApplyChanges();
@@ -1328,13 +1329,27 @@ $out=[];
 $editorModule->rules=[$interval];
 $editorModule->ApplyChanges();
 $editorModule->Tick();
-check($editorModule->status===102 && !$out && str_contains($editorModule->tile['groups'][0]['summary'],'Intervallmeldungen · Solarleistung · 1234 W'),'Intervallgruppe mit aktuellem Messwert statt Grenzwertalarm');
+check($editorModule->status===102 && !$out && !$editorModule->tile,'Intervallgruppe vor dem ersten Termin ausgeblendet');
 $hist=json_decode($editorModule->history,true);
 $hist[array_key_first($hist)]['next']=time()-2;
 $editorModule->history=json_encode($hist);
 $editorModule->Tick();
 $editorModule->Tick();
 check(count($out)===1 && !isset($editorModule->tile['tasks']),'Intervallgruppe sendet einmal je Termin ohne Gruppenzeile');
+check(str_contains($editorModule->tile['groups'][0]['summary'],'Intervallmeldungen · Solarleistung · 1234 W') && abs($editorModule->timerIntervals['HideInterval']-10000)<500,'Messwert zum Termin für zehn Sekunden einblenden');
+$values[950]=2345;
+$editorModule->Tick();
+check(str_contains($editorModule->tile['groups'][0]['summary'],'1234 W'),'Weitere Messwerte überschreiben die fällige Meldung nicht');
+$values[950]=1234;
+$hist=json_decode($editorModule->history,true);
+$hist[array_key_first($hist)]['tile']['until']=microtime(true)-1;
+$editorModule->history=json_encode($hist);
+$editorModule->RequestAction('HideInterval',0);
+check(!$editorModule->tile && !$editorModule->timerIntervals['HideInterval'] && count($out)===1,'Ausblenden ohne erneuten Versand');
+$hist[array_key_first($hist)]['next']=time()-1;
+$editorModule->history=json_encode($hist);
+$editorModule->Tick();
+check(count($out)===2 && !empty($editorModule->tile['groups']),'Beim nächsten Intervall wieder sichtbar');
 
 function PZST_MailChanged(int $id,string $targets): void {
     $GLOBALS['editorModule']->MailChanged($targets);
@@ -1588,10 +1603,24 @@ $m->rules=[
 ];
 $values[4]=500;
 $m->ApplyChanges();
+check(array_column($m->tile['groups'],'name')===['Tür-/Fensterkontakte','Fertigmelder'],'Auch reine Kachelmeldungen warten auf den Termin');
+$hist=json_decode($m->history,true);
+foreach($hist as $key=>$state)if(isset($state['next']))$hist[$key]['next']=time()-1;
+$m->history=json_encode($hist);
 $m->Tick();
 check(array_column($m->tile['groups'],'name')===['Tür-/Fensterkontakte','Intervallmeldungen','Fertigmelder'],'Fertigmelder immer als letzte Gruppe');
 check(count($m->tile['groups'][0]['items'])===2,'Beide offenen Kontakte unter Kontakte');
 check(count($m->tile['groups'][1]['items'])===2,'Intervallmessungen getrennt untereinander');
+$hist=json_decode($m->history,true);
+foreach($hist as $key=>$state) {
+    if(isset($state['tile'])) {
+        $hist[$key]['tile']['until']=microtime(true)-1;
+        break;
+    }
+}
+$m->history=json_encode($hist);
+$m->RequestAction('HideInterval',0);
+check(count($m->tile['groups'][1]['items'])===1 && $m->timerIntervals['HideInterval']>0 && count($m->tile['groups'][0]['items'])===2,'Nur abgelaufene Meldung entfernen und übrige Anzeigen erhalten');
 
 $smsOut=[];
 $smsResult='accepted';
