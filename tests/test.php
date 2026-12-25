@@ -310,9 +310,9 @@ function editor($id,$op) {
     return array_column(editorFields(json_decode($m->RuleForm($id,$op,'Manuell',''),true)),null,'name');
 }
 $dialog=editor(201,'Status 3');
-check($dialog['Op']['options'][0]['caption']==='Bereit (0)' && !$dialog['Limit']['visible'],'Status 0 im klassischen Profil');
-check(editor(103,'Status 4')['Op']['options'][0]['caption']==='Ein (4)','Neue Aufzählung');
-check(editor(202,'Aus')['Op']['options'][1]['caption']==='Geschlossen' && !editor(202,'Aus')['Limit']['visible'],'Boolesche Beschriftung');
+check($dialog['State']['options'][0]['caption']==='Bereit (0)' && !$dialog['Limit']['visible'],'Status 0 im klassischen Profil');
+check(editor(103,'Status 4')['State']['options'][0]['caption']==='Ein (4)','Neue Aufzählung');
+check(editor(202,'Aus')['State']['options'][1]['caption']==='Geschlossen' && !editor(202,'Aus')['Limit']['visible'],'Boolesche Beschriftung');
 check(count(editor(203,'=')['Op']['options'])===2 && editor(4,'<')['Limit']['visible'],'Freie Text- und Zahlenvergleiche');
 $m->rules=[['Enabled'=>true,'Source'=>201,'Op'=>'Status 3','Body'=>'{wert} ({roh})','Clear'=>'{wert}']];
 $m->ApplyChanges();
@@ -323,7 +323,7 @@ $values[202]=false;
 $m->TestRule('[2]',json_encode(['Source'=>202,'Body'=>'{wert}']));
 check($out[2][2]==='Geschlossen','Beschriftung beim Test');
 $m->SourceChanged(201);
-check($m->fields['Op']==='Status 3' && $m->fields['Limit']==='3' && $m->fields['GroupName']==='Fertigmelder','Läuft und Fertig erkennen den Programmstatus ohne Gerätenamen');
+check($m->fields['Op']==='=' && $m->fields['State']==='Status 3' && $m->fields['GroupName']==='Fertigmelder','Läuft und Fertig erkennen den Programmstatus ohne Gerätenamen');
 $m->ConditionChanged('>');
 check($m->fields['Limit']===true,'Wert nur bei freiem Vergleich');
 $dynamic=json_decode($m->GetConfigurationForm(),true);
@@ -405,7 +405,7 @@ check($list[302]['Delivery']==='Push · Alarm' && $list[302]['GroupLabel']==='Se
 check($list[303]['Delivery']==='Push · Alarm' && $list[304]['Delivery']==='Nur Liste','Feuchtigkeit mit Alarm, Sammelstatus ohne Push');
 check($list[102]['Delivery']==='Push · Warnung' && $list[107]['GroupLabel']==='Batterien','Batterien mit Warnung');
 $m->SourceChanged(301);
-check($m->fields['Op']==='Status 1' && $m->fields['AutoPush']===false,'Manuelle Fensterauswahl');
+check($m->fields['Op']==='=' && $m->fields['State']==='Status 1' && $m->fields['AutoPush']===false,'Manuelle Fensterauswahl');
 $m->SourceChanged(302);
 check($m->fields['AutoPush']===true && $m->fields['Priority']==='Alarm' && $m->fields['Sound']==='alarm','Manuelle Wassererkennung');
 
@@ -941,7 +941,7 @@ $samples[704]=['VariableType'=>2,'VariablePresentation'=>['SUFFIX'=>' kW']];
 $m->Suggest('[]',0,'[700,701,702,703,704]');
 $found=array_column($m->fields['Rules'],null,'Source');
 check($found[700]['GroupName']==='Fertigmelder' && $found[700]['Op']==='<=' && $found[700]['Limit']==='5' && !in_array(false,array_column($found,'Enabled'),true),'Mehrfachauswahl übernimmt alle Fertigmelder aktiv');
-check($found[701]['Op']==='Status 3' && $found[702]['Op']==='Aus','Status und Laufvariable');
+check($found[701]['State']==='Status 3' && $found[702]['State']==='Aus','Status und Laufvariable');
 check(!isset($found[703]) && $found[704]['Limit']==='0.005','Keine Energiesumme und Umrechnung kW');
 $values[700]=0;
 $m->rules=[['Enabled'=>true,'ToLaMetric'=>true,'VoiceTarget1'=>'kitchen','ToVoiceMonkey'=>true]+$found[700]];
@@ -1090,7 +1090,7 @@ $m->Suggest('[]',0);
 $ids=array_map('intval',array_column($m->fields['Suggestions'],'ID'));
 check(array_values(array_intersect([911,912,913,921,922,931,941,942,943],$ids))===[913,922,931,942],'Je Gerät LOW_BAT vor Prozent vor Volt, uninitialisierten Status auslassen');
 $m->Suggest('[]',913);
-check($m->fields['Rules'][0]['Op']==='Ein' && $m->fields['Rules'][0]['AutoPush'],'LOW_BAT true als Warnung vorschlagen');
+check($m->fields['Rules'][0]['State']==='Ein' && $m->fields['Rules'][0]['AutoPush'],'LOW_BAT true als Warnung vorschlagen');
 $existing=['Enabled'=>true,'Source'=>911,'BatteryMode'=>'Volt','CellType'=>'V3','GroupName'=>'Batterien','Title'=>'Batterie','Priority'=>'Warnung','Op'=>'<','Limit'=>'2.58','Body'=>'Eigener Text {zustand}','VoiceTarget1'=>'office','SpeechText'=>'Meine Ansage'];
 $m->rules=[$existing,['Source'=>921,'Enabled'=>false]+$existing,['Source'=>931]+$existing];
 $formRows=json_decode($m->GetConfigurationForm(),true)['elements'][0]['values'];
@@ -1228,7 +1228,7 @@ $converted=json_decode($legacyGroups->GetConfigurationForm(),true)['elements'][0
 check(!$converted['loadValuesFromConfiguration'] && array_column($converted['values'],'GroupName')===[
     'Warnmeldungen','Warnmeldungen','Warnmeldungen','Warnmeldungen','Tür-/Fensterkontakte','Eigene Gruppe'
 ] && $converted['values'][5]['CustomGroup']==='Wasser','Vier Warnmelder und alte Kontakte im Formular zuordnen, andere Gruppen erhalten');
-check(array_column($converted['values'],'Op')===array_column($legacyGroups->rules,'Op'),'Auslöser bei Gruppenumbenennung erhalten');
+check(array_column($converted['values'],'State')===array_column($legacyGroups->rules,'Op') && array_unique(array_column($converted['values'],'Op'))===['='],'Auslöser bei Gruppenumbenennung erhalten');
 $values[600]=10;
 $values[202]=false;
 $m->Tick();
@@ -1399,7 +1399,7 @@ foreach (['ToMail','MailText','MailSubject'] as $field) {
     token_get_all('<?php '.$dialog[$field]['onChange'],TOKEN_PARSE);
 }
 $m->GateVariableChanged(201);
-check(in_array('Status 3',array_column($m->fields['GateOpOptions'],'value')),'Assoziationen der zweiten Variable auswählbar');
+check(in_array('Status 3',array_column($m->fields['GateStateOptions'],'value')),'Assoziationen der zweiten Variable auswählbar');
 $m->rules=[['IntervalMinutes'=>0]+$solar];
 $m->ApplyChanges();
 check($m->status===201,'Kein Versand bei Intervall null');
@@ -1528,8 +1528,8 @@ check(!$open(['ToMail'=>false])['MailChoices']['visible'],'SMTP-Auswahl bei deak
 function PZST_StoreConditions(int $id,string $rows): void {
     $GLOBALS['editorModule']->StoreConditions($rows);
 }
-function PZST_ConditionEditor(int $id,int $source,string $op): string {
-    return $GLOBALS['editorModule']->ConditionEditor($source,$op);
+function PZST_StateConditionEditor(int $id,int $source,string $op,string $state): string {
+    return $GLOBALS['editorModule']->StateConditionEditor($source,$op,$state);
 }
 $editorModule=new OutputTest();
 $oldGate=['GateID'=>201,'GateOp'=>'Status 3','GateValue'=>''];
@@ -1538,11 +1538,11 @@ $form=$open($row);
 $panel=$form['GatePanel'];
 check($panel['type']==='ExpansionPanel' && !$panel['expanded'] && array_search('GatePanel',array_keys($form))===array_search('Source',array_keys($form))+1,'Zusatzbedingungen direkt unter Variable eingeklappt');
 $list=array_column($panel['items'],null,'name')['GateList'];
-check($list['values']===[$oldGate] && $list['add'] && $list['delete'],'Einzelbedingung als erste bearbeitbare Zeile');
+check($list['values']===[['GateID'=>201,'GateOp'=>'=','GateValue'=>'','GateState'=>'Status 3']] && $list['add'] && $list['delete'],'Einzelbedingung als erste bearbeitbare Zeile');
 $id=32997;
 $GateList=$oldGate;
 $conditionFields=array_column(eval($list['form']),null,'name');
-check(in_array('Status 3',array_column($conditionFields['GateOp']['options'],'value')) && !$conditionFields['GateValue']['visible'],'Zeileneditor zeigt Assoziationen ohne Vergleichswert');
+check(in_array('Status 3',array_column($conditionFields['GateState']['options'],'value')) && !$conditionFields['GateValue']['visible'],'Zeileneditor zeigt Assoziationen ohne Vergleichswert');
 $second=['GateID'=>4,'GateOp'=>'>','GateValue'=>'0,5'];
 $runEditor($list['onAdd'],['GateList'=>[$oldGate,$second]]);
 $row['GateRows']=$editorModule->fields['GateRows'];
@@ -1959,6 +1959,45 @@ foreach ([['!=','Unbekannt'],['>','Normal'],['=','Inaktiv']] as [$op,$limit]) {
     $row=['GateID'=>9512,'GateOp'=>$op,'GateValue'=>$limit];
     check($validateGate->invoke($m,$row)!=='' && !$gate->invoke($m,$row),'Ungültiger Vergleich blockiert '.$op.' '.$limit);
 }
-check(editor(9512,'Status 1.5')['Op']['options'][0]['caption']==='Normal (1.5 bis 3.5)','Beschrifteter Wertebereich im Editor');
+check(editor(9512,'Status 1.5')['State']['options'][0]['caption']==='Normal (1.5 bis 3.5)','Beschrifteter Wertebereich im Editor');
 check(editor(9510,'=')['Limit']['visible'],'Freier Vergleich für Schalter');
+
+$m = new InfoCenter();
+$m->rules = [['Op'=>'Status FF'] + $alarmRule];
+$converted = json_decode($m->GetConfigurationForm(), true)['elements'][0]['values'][0];
+check($converted['Op']==='=' && $converted['State']==='Status FF' && $converted['Limit']==='', 'Bisherige direkte Zustandswahl bleibt Gleich');
+$converted['Op']='!=';
+$fields = array_column(editorFields(json_decode($m->RuleEditor(json_encode($converted)), true)), null, 'name');
+check(array_column($fields['Op']['options'],'caption')===['Gleich','Ungleich'] && $fields['State']['visible'] && !$fields['Limit']['visible']
+    && $fields['State']['options'][0]['caption']==='NO ALARM (FF)', 'PontosBase mit getrenntem Vergleich und Zustand');
+$gateRow=['GateID'=>9502,'GateOp'=>'!=','GateState'=>'Status FF','GateValue'=>''];
+$GateList=$gateRow;
+$fields2=array_column(eval($list['form']),null,'name');
+check($fields2['GateOp']['options']===$fields['Op']['options'] && $fields2['GateState']['options']===$fields['State']['options']
+    && !$fields2['GateValue']['visible'], 'Zusatzbedingung mit gleicher Auswahl');
+$runEditor($list['onEdit'],['GateList'=>[$gateRow]]);
+check(json_decode($editorModule->fields['GateRows'],true)==[$gateRow], 'Ungleich samt Zustand in Zusatzbedingung gespeichert');
+foreach ([[9502,'Status FF','FF','A3'],[9510,'Aus',false,true],[9511,'Status 3',3,0],[9512,'Status 1.5',2.5,4.1]] as [$id,$state,$same,$different]) {
+    foreach (['=','!='] as $op) {
+        $m = new InfoCenter();
+        $out=[];
+        $m->rules=[['Source'=>$id,'Op'=>$op,'State'=>$state,'Limit'=>'veraltet']+$alarmRule];
+        $values[$id]=$op==='!=' ? $same : $different;
+        $g=['GateID'=>$id,'GateOp'=>$op,'GateState'=>$state,'GateValue'=>'veraltet'];
+        $m->ApplyChanges();
+        $m->Tick();
+        check($m->status===102 && !$out && !$gate->invoke($m,$g),'Inaktiv für '.$op.' '.$state);
+        $values[$id]=$op==='!=' ? $different : $same;
+        $m->Tick();
+        check(count($out)===1 && $gate->invoke($m,$g),'Aktiv für '.$op.' '.$state);
+    }
+}
+$m->GateComparisonChanged(9511,'!=','');
+check($m->fields['GateValueVisible'] && $m->fields['GateStateVisible'],'Freier Wert trotz Zustandsliste');
+$m->GateComparisonChanged(9511,'<','Status 3');
+check($m->fields['GateValueVisible'] && !$m->fields['GateStateVisible'],'Grenzwert ohne Zustandsliste');
+$m->UpdatePreview(json_encode(['_field'=>'Op','Source'=>9511,'Op'=>'>','State'=>'Status 3']));
+check(!$m->fields['StateVisible'] && $m->fields['LimitVisible'],'Numerischer Vergleich zeigt Grenzwert');
+$m->UpdatePreview(json_encode(['_field'=>'State','Source'=>9511,'Op'=>'!=','State'=>'Status 3']));
+check($m->fields['StateVisible'] && !$m->fields['LimitVisible'],'Ungleich mit Zustand ohne Grenzwert');
 

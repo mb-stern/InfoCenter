@@ -416,6 +416,8 @@ class InfoCenter extends IPSModuleStrict
             if ($this->restoreMessageTexts($row, $defaults)) {
                 $changed = true;
             }
+            $row['Op'] ??= 'Ein';
+            $changed = $this->splitState($row) || $changed;
             $row += $defaults;
             $row['ChannelPreview'] = $this->channelPreview($row);
             $row['MessagePreview'] = $this->listMessage($row);
@@ -487,25 +489,36 @@ class InfoCenter extends IPSModuleStrict
         return $labels;
     }
 
+    // Split legacy operators for editing only. Never infer a state from a stale limit.
+    private function splitState(array &$row, string $prefix = ''): bool
+    {
+        $op = $row[$prefix.'Op'] ?? '';
+        if (!in_array($op, ['Ein','Aus'], true) && !str_starts_with($op, 'Status ')) {
+            return false;
+        }
+        $row[$prefix.'State'] = $op;
+        $row[$prefix.'Op'] = '=';
+        $row[$prefix === '' ? 'Limit' : 'GateValue'] = '';
+        return true;
+    }
+
+    private function stateChoices(int $id, string $selected = ''): array
+    {
+        $states = $id && IPS_VariableExists($id) ? $this->stateOptions(IPS_GetVariable($id)) : [];
+        if ($selected !== '' && !in_array($selected, array_column($states, 'value'), true)) {
+            $states[] = ['caption'=>$selected.' (bisher)', 'value'=>$selected];
+        }
+        $states[] = ['caption'=>'Freier Wert', 'value'=>''];
+        return $states;
+    }
+
     private function choices(int $id, bool $interval = false): array
     {
         if (!$id || !IPS_VariableExists($id)) {
-            return [['caption'=>'Zuerst Variable auswählen', 'value'=>'Ein']];
+            return [['caption'=>'Zuerst Variable auswählen', 'value'=>'=']];
         }
         $v = IPS_GetVariable($id);
-        $labels = $this->labelsFor($v, null, $ranges);
         $options = [];
-        if ($v['VariableType'] === 0) {
-            $options = [
-                ['caption'=>$labels[1] ?? 'Ein', 'value'=>'Ein'],
-                ['caption'=>$labels[0] ?? 'Aus', 'value'=>'Aus']
-            ];
-        } else {
-            foreach ($labels as $value => $caption) {
-                $bounds = isset($ranges[$value]) ? $value . ' bis ' . $ranges[$value] : $value;
-                $options[] = ['caption'=>$caption . ' (' . $bounds . ')', 'value'=>'Status ' . $value];
-            }
-        }
         $ops = ['='=>'Gleich', '!='=>'Ungleich'];
         if (in_array($v['VariableType'], [1,2], true)) {
             $ops += ['<'=>'Kleiner als', '<='=>'Kleiner oder gleich', '>'=>'Grösser als', '>='=>'Grösser oder gleich'];
@@ -519,23 +532,50 @@ class InfoCenter extends IPSModuleStrict
         return $options;
     }
 
+    private function stateOptions(array $v): array
+    {
+        $labels = $this->labelsFor($v, null, $ranges);
+        $options = [];
+        if ($v['VariableType'] === 0) {
+            $options = [
+                ['caption'=>$labels[1] ?? 'Ein', 'value'=>'Ein'],
+                ['caption'=>$labels[0] ?? 'Aus', 'value'=>'Aus']
+            ];
+        } else {
+            foreach ($labels as $value => $caption) {
+                $bounds = isset($ranges[$value]) ? $value . ' bis ' . $ranges[$value] : $value;
+                $options[] = ['caption'=>$caption . ' (' . $bounds . ')', 'value'=>'Status ' . $value];
+            }
+        }
+        return $options;
+    }
+
     private function gateList(array $draft): array
     {
+        $rows = $this->conditions($draft);
+        foreach ($rows as &$entry) {
+            $this->splitState($entry, 'Gate');
+        }
+        unset($entry);
         $sync = '$entries = []; foreach ($GateList as $entry) { $entries[] = [
             "GateID"=>(int) $entry["GateID"], "GateOp"=>(string) $entry["GateOp"],
-            "GateValue"=>(string) ($entry["GateValue"] ?? "")]; }
+            "GateValue"=>(string) ($entry["GateValue"] ?? "")];
+            if (!empty($entry["GateState"]) && in_array($entry["GateOp"], ["=","!="], true)) {
+                $entries[count($entries)-1]["GateState"] = (string) $entry["GateState"];
+            } }
             PZST_StoreConditions($id, json_encode($entries, JSON_THROW_ON_ERROR));';
-        $form = 'return json_decode(PZST_ConditionEditor($id, (int) ($GateList["GateID"] ?? 0),
-            (string) ($GateList["GateOp"] ?? "Ein")), true, 512, JSON_THROW_ON_ERROR);';
+        $form = 'return json_decode(PZST_StateConditionEditor($id, (int) ($GateList["GateID"] ?? 0),
+            (string) ($GateList["GateOp"] ?? "="), (string) ($GateList["GateState"] ?? "")), true, 512, JSON_THROW_ON_ERROR);';
         return [
             'type'=>'List','name'=>'GateList','caption'=>'Bedingungen','visible'=>true,
             'add'=>true,'delete'=>true,'rowCount'=>3,'loadValuesFromConfiguration'=>false,
             'columns'=>[
                 ['name'=>'GateID','caption'=>'Variable','width'=>'auto','add'=>0,'edit'=>['type'=>'SelectVariable']],
-                ['name'=>'GateOp','caption'=>'Vergleich','width'=>'115px','add'=>'Ein','edit'=>['type'=>'ValidationTextBox']],
-                ['name'=>'GateValue','caption'=>'Wert','width'=>'90px','add'=>'','edit'=>['type'=>'ValidationTextBox']]
+                ['name'=>'GateOp','caption'=>'Vergleich','width'=>'95px','add'=>'=','edit'=>['type'=>'ValidationTextBox']],
+                ['name'=>'GateState','caption'=>'Zustand','width'=>'100px','add'=>'','edit'=>['type'=>'ValidationTextBox']],
+                ['name'=>'GateValue','caption'=>'Grenzwert','width'=>'90px','add'=>'','edit'=>['type'=>'ValidationTextBox']]
             ],
-            'form'=>$form,'values'=>$this->conditions($draft),
+            'form'=>$form,'values'=>$rows,
             'onAdd'=>$sync,'onEdit'=>$sync,'onDelete'=>$sync
         ];
     }
@@ -550,6 +590,18 @@ class InfoCenter extends IPSModuleStrict
 
     public function ConditionEditor(int $Source, string $Op): string
     {
+        return $this->StateConditionEditor($Source, $Op, '');
+    }
+
+    public function StateConditionEditor(int $Source, string $Op, string $State): string
+    {
+        $selection = ['Op'=>$Op, 'State'=>$State];
+        $this->splitState($selection);
+        $Op = $selection['Op'];
+        $State = $selection['State'];
+        $states = $this->stateChoices($Source, $State);
+        $equality = in_array($Op, ['=', '!='], true);
+        $change = 'PZST_GateComparisonChanged($id, (int) $GateID, (string) $GateOp, (string) ($GateState ?? ""));';
         $options = $this->choices($Source);
         if (!in_array($Op, array_column($options, 'value'), true)) {
             $options[] = ['caption'=>$Op.' (bisher)','value'=>$Op];
@@ -557,9 +609,11 @@ class InfoCenter extends IPSModuleStrict
         return json_encode([
             ['type'=>'SelectVariable','name'=>'GateID','caption'=>'Variable',
                 'onChange'=>'PZST_GateVariableChanged($id, (int) $GateID);'],
-            ['type'=>'Select','name'=>'GateOp','caption'=>'Bedingung','options'=>$options,
-                'onChange'=>'PZST_GateOperatorChanged($id, (string) $GateOp);'],
-            ['type'=>'ValidationTextBox','name'=>'GateValue','caption'=>'Vergleichswert','visible'=>$this->needsLimit($Op)]
+            ['type'=>'Select','name'=>'GateOp','caption'=>'Vergleich','options'=>$options,
+                'onChange'=>$change],
+            ['type'=>'Select','name'=>'GateState','caption'=>'Zustand','options'=>$states,
+                'visible'=>$equality && count($states)>1,'onChange'=>$change],
+            ['type'=>'ValidationTextBox','name'=>'GateValue','caption'=>'Vergleichswert','visible'=>!$equality || $State === '']
         ], JSON_THROW_ON_ERROR);
     }
 
@@ -569,7 +623,22 @@ class InfoCenter extends IPSModuleStrict
         $this->UpdateFormField('GateOp', 'options', json_encode($options));
         $this->UpdateFormField('GateOp', 'value', $options[0]['value']);
         $this->UpdateFormField('GateValue', 'value', '');
-        $this->GateOperatorChanged($options[0]['value']);
+        $states = $this->stateChoices($Source);
+        $this->UpdateFormField('GateState', 'options', json_encode($states));
+        $this->UpdateFormField('GateState', 'value', $states[0]['value']);
+        $this->GateComparisonChanged($Source, '=', $states[0]['value']);
+    }
+
+    public function GateComparisonChanged(int $Source, string $Op, string $State): void
+    {
+        $equality = in_array($Op, ['=', '!='], true);
+        if (!$equality && $State !== '') {
+            $this->UpdateFormField('GateState', 'value', '');
+        } elseif ($equality && $State !== '') {
+            $this->UpdateFormField('GateValue', 'value', '');
+        }
+        $this->UpdateFormField('GateState', 'visible', $equality && count($this->stateChoices($Source, $State)) > 1);
+        $this->UpdateFormField('GateValue', 'visible', !$equality || $State === '');
     }
 
     public function GateOperatorChanged(string $Op): void
@@ -618,6 +687,10 @@ class InfoCenter extends IPSModuleStrict
             'ToMail'=>$mail || !empty($this->mailOptions()),
             'ToSMS'=>$sms || ($this->channel($this->ReadPropertyInteger('SMSInstance')) === 'SMS' && $this->smsRecipients())
         ];
+        $selection = ['Op'=>$Op] + $draft;
+        $this->splitState($selection);
+        $Op = $selection['Op'];
+        $state = $selection['State'] ?? '';
         $gateCount = count($this->conditions($draft));
         $options = $this->choices($Source, true);
         $automatic = $Mode !== 'Manuell' && $Mode !== '';
@@ -628,7 +701,7 @@ class InfoCenter extends IPSModuleStrict
                 str_starts_with($Mode, 'Volt') => 'Spannung (V)',
                 default => 'Ladestand (%)'
             };
-            array_unshift($options, ['caption'=>$summary . ' – automatisch', 'value'=>$Op]);
+            $options[] = ['caption'=>$summary . ' – automatisch', 'value'=>$Op];
         } elseif (!in_array($Op, array_column($options, 'value'), true)) {
             $options[] = ['caption'=>$Op . ' (bisher)', 'value'=>$Op];
         }
@@ -681,6 +754,9 @@ class InfoCenter extends IPSModuleStrict
                 }
                 $field['options'][] = $custom;
             }
+            if ($field['name'] === 'State') {
+                $field['options'] = $this->stateChoices($Source, $state);
+            }
             if ($field['name'] === 'Op') {
                 $field['options'] = $options;
             }
@@ -692,13 +768,13 @@ class InfoCenter extends IPSModuleStrict
             }
         }
         unset($field);
-        $layout = $this->criteria($Source, $Finish ? 'Fertigmelder' : $Group, $Mode, $Op);
+        $layout = $this->criteria($Source, $Finish ? 'Fertigmelder' : $Group, $Mode, $Op, $state);
         foreach ($form as &$input) {
             $input = ($layout[$input['name']] ?? []) + $input;
         }
         unset($input);
         $order = array_flip(['Enabled','Source','GateMode','DeviceLabel','GroupName','CustomGroup','SensorKind',
-            'BatteryMode','CellType','Op','Limit','StageEmpty','FinishMinutes','Finish','IntervalMinutes']);
+            'BatteryMode','CellType','Op','State','Limit','StageEmpty','FinishMinutes','Finish','IntervalMinutes']);
         usort($form, static fn($a, $b) => ($order[$a['name']] ?? 99) <=> ($order[$b['name']] ?? 99));
         $position = array_search('ToVoiceMonkey', array_column($form, 'name'), true);
         array_splice($form, $position + 1, 0, $extra);
@@ -714,7 +790,7 @@ class InfoCenter extends IPSModuleStrict
             'SMSClear'=>['SMS','SMS testen',$sms,'Kostenpflichtige Test-SMS an alle hier eingeschalteten Empfänger senden?']
         ];
         $initial = json_decode($Draft, true) ?: [];
-        $initial += ['Source'=>$Source, 'Op'=>$Op, 'BatteryMode'=>$Mode, 'Limit'=>$Limit, 'GroupName'=>$Group,
+        $initial += ['Source'=>$Source, 'Op'=>$Op, 'State'=>$state, 'BatteryMode'=>$Mode, 'Limit'=>$Limit, 'GroupName'=>$Group,
             'Finish'=>$Finish,'AutoPush'=>$Push,'ToLaMetric'=>$Display,'ToVoiceMonkey'=>$Speech,'ToMail'=>$mail,'ToSMS'=>$sms];
         foreach (json_decode($Targets, true) ?: [] as $index => $speaker) {
             $initial['VoiceTarget'.($index + 1)] = $speaker;
@@ -732,7 +808,7 @@ class InfoCenter extends IPSModuleStrict
         }
         $result = [];
         foreach ($form as $field) {
-            if (in_array($field['name'], ['Source','DeviceLabel','Op','Limit','GroupName','CustomGroup','Priority','Title','Body','Clear',
+            if (in_array($field['name'], ['Source','DeviceLabel','Op','State','Limit','GroupName','CustomGroup','Priority','Title','Body','Clear',
                 'DisplayIcon','DisplayIconID','DisplayText','DisplayClear','SpeechText','SpeechClear','BatteryMode','StageEmpty','CellType','FinishMinutes','SensorKind',
                 'AutoPush','ToLaMetric','ToVoiceMonkey','ToMail','MailSubject','MailText','MailClear','ToSMS','SMSText','SMSClear'], true)) {
                 $event = $field['name'];
@@ -1057,13 +1133,30 @@ class InfoCenter extends IPSModuleStrict
                 $this->UpdateFormField('Op', 'options', json_encode($this->choices($source, true)));
             }
         }
+        if ($field === 'Source' || $field === 'GroupName') {
+            $states = $this->stateChoices($source);
+            if ($field === 'Source') {
+                $changes['State'] = $states[0]['value'];
+            }
+            $selectedState = $this->splitState($changes);
+            if (!$selectedState && isset($changes['Op']) && ($draft || $changes['Op'] !== '=')) {
+                $changes['State'] = '';
+            }
+            $this->UpdateFormField('State', 'options', json_encode($states));
+        }
+        if ($field === 'Op' && !in_array($row['Op'], ['=', '!='], true)) {
+            $changes['State'] = '';
+        }
+        if ($field === 'State' && $row['State'] !== '') {
+            $changes['Limit'] = '';
+        }
         foreach ($changes as $key => $value) {
             if ($row[$key] !== $value) {
                 $this->UpdateFormField($key, 'value', $value);
                 $row[$key] = $value;
             }
         }
-        foreach ($this->criteria($source, $row['GroupName'], $row['BatteryMode'], $row['Op']) as $key => $properties) {
+        foreach ($this->criteria($source, $row['GroupName'], $row['BatteryMode'], $row['Op'], $row['State']) as $key => $properties) {
             foreach ($properties as $property => $value) {
                 $this->UpdateFormField($key, $property, $value);
             }
@@ -1079,7 +1172,7 @@ class InfoCenter extends IPSModuleStrict
         if (isset($restored[$field])) {
             $this->UpdateFormField($field, 'value', $restored[$field]);
         }
-        if (in_array($field, ['Source','GroupName','Op','BatteryMode','SensorKind'], true)) {
+        if (in_array($field, ['Source','GroupName','Op','State','BatteryMode','SensorKind'], true)) {
             $this->updateCriteria($row, $field);
         }
         if (in_array($field, ['Source','GroupName','CustomGroup','SensorKind','DeviceLabel','Op'], true)) {
@@ -1326,7 +1419,7 @@ class InfoCenter extends IPSModuleStrict
         return $draft;
     }
 
-    private function criteria(int $source, string $group, string $mode, string $op): array
+    private function criteria(int $source, string $group, string $mode, string $op, string $state): array
     {
         $numeric = $source && IPS_VariableExists($source) && in_array(IPS_GetVariable($source)['VariableType'], [1,2], true);
         $battery = $group === 'Batterien' && $numeric;
@@ -1348,8 +1441,9 @@ class InfoCenter extends IPSModuleStrict
             'CellType'=>['visible'=>$battery && $mode === 'Volt'],
             'StageEmpty'=>['visible'=>$levels],
             'Op'=>['visible'=>$manual, 'caption'=>$caption],
-            'Limit'=>['visible'=>$levels || ($manual && $this->needsLimit($op)),
-                'caption'=>$levels ? 'Warnen bis Stufe' : ($finished ? 'Grenzwert' : 'Wert')],
+            'State'=>['visible'=>$manual && in_array($op, ['=','!='], true) && count($this->stateChoices($source, $state)) > 1],
+            'Limit'=>['visible'=>$levels || ($manual && $this->needsLimit($op) && ($state === '' || !in_array($op, ['=','!='], true))),
+                'caption'=>$levels ? 'Warnen bis Stufe' : ($finished || in_array($op, ['<','<=','>','>='], true) ? 'Grenzwert' : 'Wert')],
             'IntervalMinutes'=>['visible'=>$group === 'Intervallmeldungen' || $op === 'Intervall'],
             'FinishMinutes'=>['visible'=>$finished && in_array($op, ['<','<='], true)]
         ];
@@ -1371,6 +1465,9 @@ class InfoCenter extends IPSModuleStrict
         foreach (['GroupName','AutoPush','Priority','Sound'] as $field) {
             $this->UpdateFormField($field, 'value', $draft[$field] ?? 'bell');
         }
+        $this->splitState($draft);
+        $this->UpdateFormField('State', 'options', json_encode($this->stateChoices($Source)));
+        $this->UpdateFormField('State', 'value', $draft['State'] ?? '');
         $this->GroupChanged($draft['GroupName']);
         $this->PushChanged($draft['AutoPush'], $Display, $Speech);
         if (in_array($draft['Op'], array_column($options, 'value'), true)) {
@@ -2105,6 +2202,7 @@ class InfoCenter extends IPSModuleStrict
         if ($added) {
             foreach ($rules as &$draft) {
                 $this->restoreMessageTexts($draft, $defaults);
+                $this->splitState($draft);
                 $draft['ChannelPreview'] = $this->channelPreview($draft + $defaults);
                 $draft['MessagePreview'] = $this->listMessage($draft + $defaults);
             }
@@ -2179,6 +2277,7 @@ class InfoCenter extends IPSModuleStrict
         $targets = array_unique(array_filter($targets, static fn($id) => $id > 0)) ?: [0];
         foreach (json_decode($this->ReadPropertyString('Rules'), true) ?? [] as $i => $row) {
             $row['Enabled'] ??= false;
+            $row['Op'] ??= 'Ein';
             $row = array_intersect_key($this->withMailSelection($row), $defaults) + $defaults;
             $this->restoreMessageTexts($row, $defaults);
             // Derive this legacy key to preserve the history of existing rules.
@@ -2633,8 +2732,15 @@ class InfoCenter extends IPSModuleStrict
         }
         $result = [];
         foreach ($rows as $row) {
+            if (!empty($row['GateState']) && $row['GateOp'] === '=') {
+                $row['GateOp'] = $row['GateState'];
+                $row['GateValue'] = '';
+            }
             $result[] = ['GateID'=>(int) ($row['GateID'] ?? 0), 'GateOp'=>(string) ($row['GateOp'] ?? 'Ein'),
                 'GateValue'=>(string) ($row['GateValue'] ?? '')];
+            if (!empty($row['GateState']) && $row['GateOp'] === '!=') {
+                $result[count($result)-1]['GateState'] = $row['GateState'];
+            }
         }
         return $result;
     }
@@ -2657,6 +2763,13 @@ class InfoCenter extends IPSModuleStrict
             return 'Variable fehlt.';
         }
         $op = $r['GateOp'];
+        $states = array_column($this->stateOptions(IPS_GetVariable($id)), 'value');
+        if (in_array($op, $states, true)) {
+            return '';
+        }
+        if (!empty($r['GateState']) && in_array($op, ['=','!='], true)) {
+            return in_array($r['GateState'], $states, true) ? '' : 'Zustand der Zusatzbedingung prüfen.';
+        }
         if (!in_array($op, array_column($this->choices($id), 'value'), true)) {
             return 'Vergleich der Zusatzbedingung prüfen.';
         }
@@ -2688,24 +2801,36 @@ class InfoCenter extends IPSModuleStrict
             return false;
         }
         $value = GetValue($id);
-        $compare = ['Op'=>$r['GateOp'], 'Limit'=>$r['GateValue'], 'Source'=>$id];
+        $compare = ['Op'=>$r['GateOp'], 'Limit'=>$r['GateValue'], 'Source'=>$id, 'State'=>$r['GateState'] ?? ''];
         $this->normalizeStatus($compare);
         return $value !== null && $this->matches($compare, $value);
     }
 
     private function normalizeStatus(array &$r): void
     {
+        $state = $r['State'] ?? '';
+        unset($r['State']);
+        $negative = false;
+        if ($state !== '' && in_array($r['Op'], ['=', '!='], true)) {
+            $negative = $r['Op'] === '!=';
+            $r['Op'] = $state;
+            if (in_array($state, ['Ein','Aus'], true)) {
+                $r['Op'] = $negative ? ($state === 'Ein' ? 'Aus' : 'Ein') : $state;
+                $r['Limit'] = '';
+                return;
+            }
+        }
         if (!str_starts_with($r['Op'], 'Status ')) {
             return;
         }
         $r['Limit'] = substr($r['Op'], 7);
-        $r['Op'] = '=';
+        $r['Op'] = $negative ? '!=' : '=';
         $r['BatteryMode'] = 'Manuell';
         $id = (int) $r['Source'];
         if ($id && IPS_VariableExists($id)) {
             $this->labelsFor(IPS_GetVariable($id), null, $ranges);
             if (isset($ranges[$r['Limit']])) {
-                $r['Op'] = 'Bereich';
+                $r['Op'] = $negative ? 'Ausserhalb' : 'Bereich';
             }
         }
     }
@@ -2899,6 +3024,7 @@ class InfoCenter extends IPSModuleStrict
 
     private function keyFor(array $r): string
     {
+        unset($r['State']);
         unset($r['ToSMS'], $r['SMSSelection'], $r['SMSText'], $r['SMSClear']);
         if (($r['Target'] ?? 0) !== self::SMS) {
             unset($r['SMSKey']);
@@ -3021,9 +3147,9 @@ class InfoCenter extends IPSModuleStrict
             return $v === ($op === 'Ein');
         }
         $limit = (string) $r['Limit'];
-        if ($op === 'Bereich') {
+        if ($op === 'Bereich' || $op === 'Ausserhalb') {
             $this->labelsFor(IPS_GetVariable((int) $r['Source']), null, $ranges);
-            return isset($ranges[$limit]) && $v >= $limit && $v <= $ranges[$limit];
+            return isset($ranges[$limit]) && (($v >= $limit && $v <= $ranges[$limit]) === ($op === 'Bereich'));
         }
         $number = str_replace(',', '.', $limit);
         if (!is_string($v) && is_numeric($number)) {
