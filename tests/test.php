@@ -140,8 +140,8 @@ check(array_column($out,0)===[2,3,2,3],'Alle Regeln nutzen dieselben globalen Zi
 function IPS_GetVariableList() {return array_keys($GLOBALS['samples']);}
 function IPS_GetLocation($id) {return $GLOBALS["fixture"][$id]["ObjectName"] ?? "Raum / $id";}
 function IPS_GetObject($id) {return $GLOBALS['fixture'][$id] ?? ['ObjectName'=>$id===106?'Akku':'Gerät','ObjectIdent'=>$id===107?'LOWBAT':''];}
-function IPS_VariableProfileExists($key) {return $key==='Program';}
-function IPS_GetVariableProfile($key) {return ['Associations'=>[['Value'=>0,'Name'=>'Bereit'],['Value'=>2,'Name'=>'Läuft'],['Value'=>3,'Name'=>'Fertig']]];}
+function IPS_VariableProfileExists($key) {return $key==='Program' || isset($GLOBALS['testProfiles'][$key]);}
+function IPS_GetVariableProfile($key) {return $GLOBALS['testProfiles'][$key] ?? ['Associations'=>[['Value'=>0,'Name'=>'Bereit'],['Value'=>2,'Name'=>'Läuft'],['Value'=>3,'Name'=>'Fertig']]];}
 $samples=[
     101=>['VariableType'=>0,'VariablePresentation'=>['PRESENTATION'=>'{60AE6B26-B3E2-BDB1-A3A1-BE232940664B}']],
     102=>['VariableType'=>2,'VariableCustomPresentation'=>['ICON'=>'battery-half','SUFFIX'=>'%'],'VariableProfile'=>'~Switch'],
@@ -1895,3 +1895,31 @@ foreach ([2=>'Mein Push',-1=>'Meine Uhr',-2=>'Meine Ansage',-3=>'Meine Mail',-4=
     $rendered=$renderExample->invoke($exampleModule,$rule,$rule['Body'],1,false);
     check($rendered[$target===2?1:3]===$expected,'Eigener Text unverändert für Ziel '.$target);
 }
+
+$testProfiles['AlarmCodes']=['Associations'=>[['Value'=>'FF','Name'=>'NO ALARM'],['Value'=>'A3','Name'=>'ALARM VOLUME LEAKAGE']]];
+$samples[9502]=['VariableType'=>3,'VariableUpdated'=>1,'VariableProfile'=>'AlarmCodes'];
+$alarmRule=['Source'=>9502,'Enabled'=>true,'GroupName'=>'Warnmeldungen','Op'=>'!=','Limit'=>'NO ALARM','Priority'=>'Warnung','AutoPush'=>true];
+foreach (['NO ALARM','FF'] as $limit) {
+    $m=new InfoCenter();
+    $out=[];
+    $m->rules=[['Limit'=>$limit]+$alarmRule];
+    $values[9502]='FF';
+    $m->ApplyChanges();
+    $m->Tick();
+    check(!$out && $m->tile['groups'][0]['ok'],'Kein Alarm bei FF mit Grenzwert '.$limit);
+    $values[9502]='A3';
+    $m->Tick();
+    $m->Tick();
+    check(count($out)===1 && str_contains($out[0][2],'ALARM VOLUME LEAKAGE') && !$m->tile['groups'][0]['ok'],'Ein Alarm beim Wechsel auf A3 mit '.$limit);
+    $values[9502]='FF';
+    $m->Tick();
+    check(count($out)===1 && $m->tile['groups'][0]['ok'],'Automatische Rückkehr zum Normalzustand '.$limit);
+}
+$samples[9502]=['VariableType'=>3,'VariableUpdated'=>1,'VariablePresentation'=>['OPTIONS'=>[['Value'=>'FF','Caption'=>'NO ALARM'],['Value'=>'A3','Caption'=>'FF']]]];
+$compare=new ReflectionMethod(InfoCenter::class,'matches');
+check($compare->invoke($m,['Op'=>'=']+$alarmRule,'FF'),'Textvergleich mit Beschriftung aus der Variablendarstellung');
+check($compare->invoke($m,['Limit'=>'FF']+$alarmRule,'A3'),'Rohwert hat Vorrang vor gleicher Beschriftung');
+check($compare->invoke($m,$alarmRule,'UNKNOWN'),'Unbekannter Code bleibt sichtbar');
+$gate=new ReflectionMethod(InfoCenter::class,'conditionMet');
+check($gate->invoke($m,['GateID'=>9502,'GateOp'=>'=','GateValue'=>'NO ALARM']),'Textassoziation auch in Zusatzbedingungen');
+

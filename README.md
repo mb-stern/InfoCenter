@@ -100,7 +100,7 @@ Wähle eine beliebige Variable im Objektbaum. Unter **Melden bei** erscheinen di
 
 - Schalter zeigen die beiden beschrifteten Zustände, beispielsweise **Offen** oder **Geschlossen**.
 - Bei einem Integer mit Assoziationen wählst du beispielsweise **Fertig (3)**. Die Regel vergleicht den hinterlegten Wert. Die Beschriftung kann sich ändern.
-- Bei Zahlen sind auch freie Vergleiche möglich. Für Text stehen Gleich und Ungleich zur Auswahl. Erst beim freien Vergleich erscheint das Feld **Wert**.
+- Bei Zahlen sind auch freie Vergleiche möglich. Für Text stehen Gleich und Ungleich zur Auswahl. Bei Textvariablen mit Assoziationen kannst du in Regeln und Zusatzbedingungen den Rohwert oder die exakte Beschriftung angeben. Beispiel für PontosBase — **Ungleich** mit `FF` oder `NO ALARM` meldet einen abweichenden Status. Ein vorhandener Rohwert hat Vorrang, falls er zugleich eine andere Beschriftung ist. Der Rohwert bleibt auch bei einer Umbenennung der Beschriftung gültig.
 - Übernommene Batterievorschläge nutzen zunächst die automatische Auswertung. Ein anderer Auslöser wechselt zum manuellen Vergleich.
 
 **Hinweis zum Update:** Zeitfenster, Anwesenheit, Verzögerung, Sperrzeit und Wiederholungen entfallen auch bei vorhandenen Regeln. Prüfe vor dem Update, welche aktiven Regeln dadurch sofort auslösen könnten.

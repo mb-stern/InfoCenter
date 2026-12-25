@@ -2691,7 +2691,7 @@ class InfoCenter extends IPSModuleStrict
         $compare = str_starts_with($op, 'Status ')
             ? ['Op'=>'=', 'Limit'=>substr($op, 7)]
             : ['Op'=>$op, 'Limit'=>$r['GateValue']];
-        return $value !== null && $this->matches($compare, $value);
+        return $value !== null && $this->matches($compare + ['Source'=>$id], $value);
     }
 
     private function errorFor(array $r): string
@@ -2981,6 +2981,13 @@ class InfoCenter extends IPSModuleStrict
     private function matches(array $r, mixed $v): bool
     {
         $limit = is_string($v) ? $r['Limit'] : (float) str_replace(',', '.', $r['Limit']);
+        if (is_string($v) && $v !== $limit && in_array($r['Op'], ['=', '!='], true)) {
+            // An explicit raw code wins if it is also the caption of another value.
+            $labels = $this->labelsFor(IPS_GetVariable((int) $r['Source']));
+            if (!array_key_exists($limit, $labels) && isset($labels[$v]) && $labels[$v] === $limit) {
+                $limit = $v;
+            }
+        }
         $equal = is_string($v) ? $v === $limit : (float) $v === $limit;
         return match ($r['Op']) {
             'Ein' => $v === true, 'Aus' => $v === false,
