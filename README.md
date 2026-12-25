@@ -205,6 +205,18 @@ Beim Öffnen der Konfiguration werden die beiden alten Standardtexte „Batterie
 
 Unter **Gerätebezeichnung** kannst du den automatisch aus dem Objektpfad ermittelten Namen überschreiben.
 
+## Standardtexte nach Kanal
+
+| Kanal | Beispiel | Verhalten |
+| --- | --- | --- |
+| Push | Warnung – Batterie wechseln | Der Titel nennt das Ereignis. Bei Batterien steht der Messwert im Text, falls verfügbar. |
+| LaMetric | Waschmaschine · Wasser erkannt | Der Kurztext enthält Gerät oder Ort und Zustand. |
+| Voice Monkey | Die aktuelle Solarleistung beträgt 3400 Watt. | Die Ansage verwendet ausgeschriebene Einheiten für bekannte Messwerte. |
+| E-Mail | Aussentemperatur · 24 °C | Bei der Standardvorlage `{meldung}` folgen der aus dem Objektpfad ermittelte Standort, falls bekannt, und der Zeitpunkt der Ausgabe. |
+| SMS | Waschmaschine fertig um 18:42 Uhr | Die Standardvorlage `{kurztext}` ergänzt bei Fertigmeldern die bekannte Endzeit und bei Batterien die Restladung oder Spannung. |
+
+Eigene Texte bleiben erhalten. Für natürlich klingende Ansagen kannst du die Gerätebezeichnung in der Regel anpassen. Bei Warnmeldungen bleibt der vom Sensor gemeldete Zustand entscheidend. Die Textvorlagen ändern weder Auslöser noch Versandziele.
+
 ## Live-Vorschau und Platzhalter
 
 Löschst du den Nachrichtentext eines Kanals vollständig, setzt das InfoCenter die Standardvorlage wieder ins Feld ein. Die Vorschau direkt darunter zeigt die formatierte Meldung. Push und E-Mail verwenden `{meldung}`, LaMetric und SMS `{kurztext}` und Voice Monkey `{ansage}`. Beim Versand werden die Werte neu ermittelt. Eigene Texte in anderen Kanälen bleiben erhalten. Leere Entwarnungen bleiben ausgeschaltet.

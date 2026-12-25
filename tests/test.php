@@ -477,7 +477,7 @@ $out=[];
 $bat=['Source'=>600,'Enabled'=>true,'Title'=>'Batterie','GroupName'=>'Batterien','Priority'=>'Warnung',
     'BatteryMode'=>'Prozent','Body'=>'Batterie prüfen – {name} ({wert})'];
 $m->TestRule('[2]',json_encode($bat));
-check($out[0][1]==='TEST – Batterie in Ordnung' && $out[0][2]==="Fenster Bett · Schlafzimmer · Obergeschoss\nBatteriestand: 100 %",'Gesunde Batterie im Test mit Gerät, Raum und Prozent');
+check($out[0][1]==='TEST – Batterie in Ordnung' && $out[0][2]==="Fenster Bett · Schlafzimmer · Obergeschoss\nBatteriestand · 100 %",'Gesunde Batterie im Test mit Gerät, Raum und Prozent');
 $m->targets=[['VisuID'=>2]];
 $m->rules=[$bat];
 $m->ApplyChanges();
@@ -1829,3 +1829,59 @@ check(!$m->tile['groups'][0]['items'] && $m->tile['groups'][0]['machines'][0]['p
 $values[4]=0;
 $m->Tick();
 check(count($out)===2 && count($m->tile['groups'][0]['items'])===1 && $m->tile['groups'][0]['ok'],'Zweites Ende meldet erneut ohne Quittierung');
+
+$exampleModule=new InfoCenter();
+$exampleDefaults=(new ReflectionMethod(InfoCenter::class,'ruleDefaults'))->invoke($exampleModule);
+$renderExample=new ReflectionMethod(InfoCenter::class,'renderOutput');
+$examples=[];
+$exampleRows=[
+    ['Fenster','Tür-/Fensterkontakte','Obergeschoss\Ankleide\Fenster Ankleide\Status',true,[]],
+    ['Haustüre','Tür-/Fensterkontakte','Erdgeschoss\Eingang\Schalter Haustüre\Status',true,[]],
+    ['Batterie wechseln','Batterien','Aussen\Wetterstation\Batterie',15,['BatteryMode'=>'Prozent','Priority'=>'Warnung']],
+    ['Batterie leer','Batterien','Aussen\Wetterstation\Batterie',3,['BatteryMode'=>'Prozent','Priority'=>'Alarm']],
+    ['Wasser','Sensoren','Keller\Wassersensor Waschmaschine\Wasser',true,['Priority'=>'Alarm','SensorKind'=>'Wasser']],
+    ['Feuchtigkeit','Sensoren','Erdgeschoss\Küche\Wassersensor Küche\Feuchtigkeit',true,['Priority'=>'Alarm','SensorKind'=>'Feuchtigkeit']],
+    ['Warnmeldung','Warnmeldungen','Keller\Grundwasserpumpe\Alarm',true,['Priority'=>'Alarm'],'','Alarm'],
+    ['Messwert','Sensoren','Aussen\Aussentemperatur\Wert',24,['Op'=>'>','Limit'=>'23'],' °C'],
+    ['Intervall','Intervallmeldungen','Dach\Solarleistung\Leistung',3400,['Op'=>'Intervall'],' W'],
+    ['Fertigmelder','Fertigmelder','Keller\Waschmaschine\Power',1,['Finish'=>true,'Op'=>'<=','Limit'=>'5','Timing'=>['ready'=>true,'started'=>strtotime('17:00'),'ended'=>strtotime('18:42')]],' W'],
+    ['Schalter','Schalter','Keller\Kellerlicht\Schalter',true,[]],
+    ['Eigene Gruppe','Lüftung','Büro\Lüftungsanlage\Status',1,['Op'=>'=','Limit'=>'1'],'','Automatik']
+];
+foreach ($exampleRows as $case) {
+    [$kind,$group,$path,$value,$changes]=$case;
+    $fixture[9501]=['ObjectName'=>$path];
+    $samples[9501]=['VariableType'=>is_bool($value)?0:1,'VariableUpdated'=>1,'VariablePresentation'=>['SUFFIX'=>$case[5]??'','OPTIONS'=>isset($case[6])?[['Value'=>$value,'Caption'=>$case[6]]]:[]]];
+    $rule=$changes+['GroupName'=>$group,'Source'=>9501,'Op'=>'Ein']+$exampleDefaults;
+    foreach (['Push'=>2,'LaMetric'=>-1,'Voice Monkey'=>-2,'E-Mail'=>-3,'SMS'=>-4] as $channel=>$target) {
+        $rule['Target']=$target;
+        [, $body, $heading, $external]=$renderExample->invoke($exampleModule,$rule,$rule['Body'],$value,false);
+        $examples[$kind][$channel]=match ($channel) {
+            'Push'=>$heading."\n".$body,
+            'E-Mail'=>$heading."\n".$external,
+            default=>$external
+        };
+    }
+}
+
+check($examples['Fenster']['Voice Monkey']==='Das Fenster in der Ankleide wurde geöffnet.' && $examples['Haustüre']['LaMetric']==='Haustüre geöffnet','Kontaktnamen ohne technischen Schalterzusatz');
+check($examples['Batterie wechseln']['Voice Monkey']==='Die Batterie der Wetterstation muss gewechselt werden.' && $examples['Batterie leer']['SMS']==='Wetterstation · Batterie leer (3 %)','Batterieansage und SMS mit Restladung');
+check($examples['Wasser']['LaMetric']==='Waschmaschine · Wasser erkannt' && $examples['Feuchtigkeit']['Voice Monkey']==='Achtung! In der Küche wurde Feuchtigkeit erkannt.','Sensorstandort und kompakte Warnung');
+check($examples['Warnmeldung']['Voice Monkey']==='Achtung! Die Grundwasserpumpe meldet einen Alarm.','Warnmeldung nach Assoziation');
+check($examples['Messwert']['Voice Monkey']==='Die Aussentemperatur beträgt 24 Grad.' && $examples['Intervall']['Voice Monkey']==='Die aktuelle Solarleistung beträgt 3400 Watt.','Ausgeschriebene Einheiten und Artikel');
+check($examples['Fertigmelder']['SMS']==='Waschmaschine fertig um 18:42 Uhr' && $examples['Fertigmelder']['LaMetric']==='Waschmaschine fertig','Fertigzeit in der SMS und Kurztext auf LaMetric');
+check($examples['Schalter']['Voice Monkey']==='Das Kellerlicht wurde eingeschaltet.' && $examples['Eigene Gruppe']['SMS']==='Lueftungsanlage · Automatik','Schalter und eigene Gruppen');
+foreach ($examples as $kind=>$channels) {
+    check(count($channels)===5 && str_contains($channels['E-Mail'],'Standort · ') && str_contains($channels['E-Mail'],'Zeitpunkt · ') && !str_contains(implode('',$channels),'{'),'Vollständige Kanaltexte für '.$kind);
+}
+$rule['Title']='Mein Titel';
+$rule['Body']='Mein Push';
+$rule['DisplayText']='Meine Uhr';
+$rule['SpeechText']='Meine Ansage';
+$rule['MailText']='Meine Mail';
+$rule['SMSText']='Meine SMS';
+foreach ([2=>'Mein Push',-1=>'Meine Uhr',-2=>'Meine Ansage',-3=>'Meine Mail',-4=>'Meine SMS'] as $target=>$expected) {
+    $rule['Target']=$target;
+    $rendered=$renderExample->invoke($exampleModule,$rule,$rule['Body'],1,false);
+    check($rendered[$target===2?1:3]===$expected,'Eigener Text unverändert für Ziel '.$target);
+}

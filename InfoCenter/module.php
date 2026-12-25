@@ -3271,6 +3271,52 @@ class InfoCenter extends IPSModuleStrict
         };
     }
 
+    private function spokenReading(string $reading): string
+    {
+        if (!preg_match('/^([+-]?[\d.,]+)\s*(.*?)$/u', trim($reading), $match)) {
+            return $reading;
+        }
+        $units = [
+            'W'=>'Watt', 'kW'=>'Kilowatt', 'MW'=>'Megawatt', 'Wh'=>'Wattstunden',
+            'kWh'=>'Kilowattstunden', 'V'=>'Volt', 'mV'=>'Millivolt', 'A'=>'Ampere',
+            'mA'=>'Milliampere', '°C'=>'Grad', '°'=>'Grad', '°F'=>'Grad Fahrenheit',
+            '%'=>'Prozent', 'lx'=>'Lux', 'km/h'=>'Kilometer pro Stunde', 'm/s'=>'Meter pro Sekunde',
+            'm³'=>'Kubikmeter', 'l'=>'Liter', 'L'=>'Liter', 'hPa'=>'Hektopascal', 'Hz'=>'Hertz'
+        ];
+        $number = preg_replace('/^([+-]?\d+)\.(\d+)$/', '$1,$2', $match[1]);
+        return trim($number . ' ' . ($units[$match[2]] ?? $match[2]));
+    }
+
+    private function measurementSpeech(string $label, string $reading, bool $interval): string
+    {
+        $value = $this->spokenReading($reading);
+        $article = match (true) {
+            preg_match('/(leistung|temperatur|spannung|feuchte|feuchtigkeit|helligkeit|geschwindigkeit|frequenz|energie|stärke)$/iu', $label) === 1 => 'Die',
+            preg_match('/(verbrauch|strom|druck|stand|ertrag|bedarf)$/iu', $label) === 1 => 'Der',
+            default => ''
+        };
+        if ($article === '') {
+            return $label . ($interval ? ' aktuell ' : ' beträgt ') . $value . '.';
+        }
+        return $article . ' ' . ($interval ? 'aktuelle ' : '') . $label . ' beträgt ' . $value . '.';
+    }
+
+    private function batterySpeech(string $label, string $state): string
+    {
+        $owner = match (true) {
+            preg_match('/(station|tür|türe|pumpe|maschine|kamera|lampe)$/iu', $label) === 1 => 'der ' . $label,
+            preg_match('/^(fenster|thermostat|sensor|melder|türkontakt|fensterkontakt)(\s|$)/iu', $label) === 1 => 'am ' . $label,
+            default => 'von ' . $label
+        };
+        $subject = 'Die Batterie ' . $owner;
+        return match ($state) {
+            'Batterie wechseln' => $subject . ' muss gewechselt werden.',
+            'Batterie leer' => $subject . ' ist leer. Bitte jetzt wechseln.',
+            'Batterie in Ordnung' => $subject . ' ist in Ordnung.',
+            default => 'Der Batteriewert von ' . $label . ' ist ungültig.'
+        };
+    }
+
     private function automaticTexts(array $r, mixed $value, string $device, string $reading, array $labels): array
     {
         $id = (int) $r['Source'];
@@ -3305,6 +3351,9 @@ class InfoCenter extends IPSModuleStrict
             }
         }
         $group = $r['GroupName'];
+        if (trim($r['DeviceLabel'] ?? '') === '') {
+            $label = preg_replace('/^Schalter\s+(?=.*(?:tür|tuer|fenster))/iu', '', $label);
+        }
         $active = $this->condition($r, $value);
         $state = $reading;
         $message = $compact = $speech = $reset = '';
@@ -3344,7 +3393,7 @@ class InfoCenter extends IPSModuleStrict
             };
             $compact = $label . ' · ' . $state;
             $message = is_bool($value) ? $compact : $compact . ' (' . $reading . ')';
-            $speech = $active && $active[0] ? ($active[1] ? 'Batterie leer. ' : '') . 'Bitte die Batterie wechseln bei ' . $label . '.' : $compact . '.';
+            $speech = $this->batterySpeech($label, $state);
             $reset = $label . ' · Batterie wieder in Ordnung';
         } elseif (in_array($group, self::CONTACT_GROUPS, true)) {
             $noun = $this->contactNoun($group, $id, $label);
@@ -3360,28 +3409,51 @@ class InfoCenter extends IPSModuleStrict
             $subject = preg_match('/^(fenster|tür)(kontakt)?(\s|$)/iu', $label)
                 ? ($noun === 'Fenster' ? 'Das Fenster' : 'Die Tür') . ($place ? $where . $place : '') : $label;
             $message = $compact = ($label === $noun && $room ? $label . ' ' . $room : $label) . ' ' . $state;
+            if (preg_match('/^\S+türe?$/iu', $label)) {
+                $subject = 'Die ' . $label;
+            }
             $speech = $subject . (in_array($state, ['geöffnet','geschlossen','gekippt'], true) ? ' wurde ' : ' meldet ') . $state . '.';
             $reset = $speech;
         } elseif (($water = $this->waterType($r)) !== '') {
             $state = $active[0] ? $water . ' erkannt' : 'trocken';
             $reset = $label . ' ist wieder trocken.';
             $message = $active[0] ? $label . ' hat ' . $state : $reset;
-            $compact = $label . ' · ' . $state;
+            $place = preg_replace('/^(?:Wasser|Feuchtigkeits)sensor\s+/iu', '', $label);
+            $compact = $place . ' · ' . $state;
             $speech = $active[0] ? 'Achtung! ' . $message . '.' : $reset;
+            if ($active[0] && $place !== $label && $place === $room) {
+                $where = preg_match('/^(küche|garage|waschküche|werkstatt|ankleide)$/iu', $room) ? 'In der ' : 'Im ';
+                $speech = 'Achtung! ' . $where . $room . ' wurde ' . $state . '.';
+            }
             if ($active[0] && $room && preg_match('/^Wassersensor (Waschmaschine|Spülmaschine|Wärmepumpe)$/iu', $label, $match)) {
                 $where = preg_match('/^(küche|garage|waschküche)$/iu', $room) ? 'In der ' : 'Im ';
                 $speech = 'Achtung! ' . $where . $room . ' wurde bei der ' . $match[1] . ' ' . $state . '.';
             }
         }
-        if (in_array($group, ['Schalter','Licht und Relais'], true) && in_array($state, ['Ein','Aus'], true)) {
+        if ($message === '' && $group === 'Warnmeldungen') {
+            $alarm = preg_match('/^(alarm|warnung|störung|fehler)$/iu', trim($state));
+            $subject = preg_match('/(pumpe|anlage|maschine|station)$/iu', $label) ? 'Die ' . $label : $label;
+            $report = match (strtolower(trim($state))) {
+                'alarm'=>'einen Alarm', 'warnung'=>'eine Warnung', 'fehler'=>'einen Fehler',
+                'störung'=>'eine Störung', 'ok'=>'keine Störung', default=>$state
+            };
+            $message = $label . ' meldet ' . $state;
+            $compact = $label . ' · ' . $state;
+            $speech = ($alarm ? 'Achtung! ' : '') . $subject . ' meldet ' . $report . '.';
+        }
+        if ($message === '' && in_array($group, ['Schalter','Licht und Relais','Sensoren'], true) && in_array($state, ['Ein','Aus'], true)) {
             $state = $state === 'Ein' ? 'eingeschaltet' : 'ausgeschaltet';
             $message = $compact = $label . ' ' . $state;
-            $speech = $label . ' wurde ' . $state . '.';
+            $subject = preg_match('/licht$/iu', $label) ? 'Das ' . $label : $label;
+            $speech = $subject . ' wurde ' . $state . '.';
         }
-        if ($r['Op'] === 'Intervall') {
+        $interval = $r['Op'] === 'Intervall';
+        if ($interval || ($message === '' && ($group !== '' || $unit !== ''))) {
             $state = $reading;
             $message = $compact = $label . ' · ' . $reading;
-            $speech = $label . ' aktuell ' . $reading . '.';
+            $speech = preg_match('/^[+-]?\d/u', $reading) && !$labels
+                ? $this->measurementSpeech($label, $reading, $interval)
+                : $label . ' meldet ' . $reading . '.';
         }
         $message = $message ?: $label . ' meldet ' . $state;
         return $times + [
@@ -3433,7 +3505,7 @@ class InfoCenter extends IPSModuleStrict
         $isBattery = $mode !== 'Manuell' || $group === 'Batterien' || $title === 'Batterie';
         if ($isBattery) {
             $heading = $condition === null ? 'Batteriewert ungültig' : $vars['{zustand}'];
-            $detail = is_bool($value) ? '' : (str_starts_with($mode, 'Volt') ? 'Spannung' : 'Batteriestand') . ': ' . $reading;
+            $detail = is_bool($value) ? '' : (str_starts_with($mode, 'Volt') ? 'Spannung' : 'Batteriestand') . ' · ' . $reading;
         } elseif (($water = $this->waterType($r)) !== '') {
             $heading = $condition[0] ? $water . ' erkannt' : ($water === 'Wasser' ? 'Kein Wasser erkannt' : 'Keine Feuchtigkeit');
             $detail = isset($labels[$raw]) ? $reading : '';
@@ -3442,14 +3514,27 @@ class InfoCenter extends IPSModuleStrict
             $heading = $this->contactNoun($group, $id, $vars['{gerät}']) . ' ' . $vars['{zustand}'];
             $detail = '';
         } elseif ($title === 'Symcon') {
-            $heading = IPS_GetName($id);
+            $heading = match (true) {
+                $r['Op'] === 'Intervall' => $vars['{gerät}'],
+                in_array($group, ['Warnmeldungen','Sensoren'], true) => $vars['{gerät}'],
+                $group !== '' => $group,
+                default => IPS_GetName($id)
+            };
         }
         if (in_array($title, ['Symcon','Batterie','Wasser erkannt','Feuchtigkeit erkannt','Kontakt'], true)) {
             $title = $heading;
         }
         if (in_array($body, $defaults, true) || ($isBattery && $body === '{meldung}' && $title === $heading)) {
-            $text = $isBattery
-                ? $device . ($detail !== '' ? "\n" . $detail : '') : $vars['{meldung}'];
+            $text = $vars['{meldung}'];
+            if ($isBattery) {
+                $text = $vars['{gerät}'];
+                foreach (array_unique([$vars['{raum}'], $vars['{etage}']]) as $place) {
+                    if ($place !== '' && !str_contains($text, $place) && !str_contains($place, $vars['{gerät}'])) {
+                        $text .= ' · ' . $place;
+                    }
+                }
+                $text .= $detail !== '' ? "\n" . $detail : '';
+            }
         } elseif (($condition[1] ?? false) && !str_contains($text, 'Batterie leer')) {
             $text = 'Batterie leer – ' . $text;
         }
@@ -3464,6 +3549,13 @@ class InfoCenter extends IPSModuleStrict
             $tokens['{titel}'] = $title;
             $tokens['{nachricht}'] = $text;
             $sms = !empty($r['Problem']) ? $title . ' ' . $text : strtr($clear ? $body : $r['SMSText'], $tokens);
+            if (!$clear && empty($r['Problem']) && $r['SMSText'] === '{kurztext}') {
+                if ($r['Finish'] && ($tokens['{endzeit}'] ?? '–') !== '–' && $tokens['{zustand}'] === 'Fertig') {
+                    $sms .= ' um ' . $tokens['{endzeit}'] . ' Uhr';
+                } elseif ($r['GroupName'] === 'Batterien' && !is_bool($value) && preg_match('/[%V]$/', $tokens['{messwert}'])) {
+                    $sms .= ' (' . $tokens['{messwert}'] . ')';
+                }
+            }
             $sms = trim($sms);
             $sms = strtr($sms, [
                 'ä'=>'ae','ö'=>'oe','ü'=>'ue','Ä'=>'Ae','Ö'=>'Oe','Ü'=>'Ue','ß'=>'ss','ẞ'=>'SS',
@@ -3481,6 +3573,11 @@ class InfoCenter extends IPSModuleStrict
             $subject = trim(preg_replace('/[\r\n]+/', ' ', strtr($r['MailSubject'], $tokens)));
             $subject = ($clear ? 'Entwarnung – ' : (!empty($r['Test']) ? 'TEST – ' : '')) . $subject;
             $mail = $clear || !empty($r['Problem']) ? $text : strtr($r['MailText'], $tokens);
+            if (!$clear && empty($r['Problem']) && $r['MailText'] === '{meldung}') {
+                $place = array_unique(array_filter([$tokens['{raum}'], $tokens['{etage}']]));
+                $mail .= "\n\n" . ($place ? 'Standort · ' . implode(' · ', $place) . "\n" : '')
+                    . 'Zeitpunkt · ' . $tokens['{datum}'] . ' um ' . $tokens['{zeit}'] . ' Uhr';
+            }
             return [$title, $text, $subject, $mail, $tokens];
         }
         $text = $this->shorten($text, 256);
