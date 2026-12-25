@@ -1,6 +1,6 @@
 # InfoCenter
 
-Das InfoCenter bündelt aktive Meldungen, Alarme und Gerätezustände in einer IP-Symcon-Kachel. Pro Regel wählst du Push, LaMetric, Voice Monkey, E-Mail und SMS einzeln oder zusammen. Auch eine reine Anzeige ist möglich.
+Das InfoCenter bündelt aktive Meldungen, Alarme und Gerätezustände in einer IP-Symcon-Kachel. Pro Melder wählst du Push, LaMetric, Voice Monkey, E-Mail und SMS einzeln oder zusammen. Auch eine reine Anzeige ist möglich.
 
 ## Installation
 
@@ -8,9 +8,9 @@ Bei einem Update bleiben Bibliotheks-ID, Modul-ID und Funktionspräfix `PZST` gl
 
 1. Öffne in der Symcon-Verwaltungskonsole **Module Control** und füge die Bibliothek über `https://github.com/mb-stern/InfoCenter.git` hinzu. Bei einem privaten Repository benötigt der Symcon-Server Lesezugriff. Alternativ den entpackten Quellordner mit library.json als lokale Bibliothek verwenden.
 2. Lege eine Instanz **InfoCenter** an. Öffne unten **Nachrichtenkanäle** und richte die gewünschten Ausgaben ein. Für Push wählst du unter **Push → Visualisierungen für Push-Benachrichtigungen** über **+** eine oder mehrere Kachel- oder WebFront-Visualisierungen. Die Endgeräte müssen für Push registriert und die Symcon-Subskription gültig sein.
-3. Füge unter **Melder und Regeln** eine Zeile hinzu und wähle Variable und Gruppe. Aktiviere die gewünschten Ausgaben. Meldungsart und Ton gehören zu Push. Jede ausgewählte Visualisierung erreicht alle ihr zugeordneten Geräte.
-4. Stelle die Bedingung ein. Titel und Nachricht kannst du bei Bedarf anpassen. Neue Melder sind standardmässig aktiv. Schalte **Aktiv** aus, wenn du die Regel vorerst nur speichern möchtest. **Aktiv** einschalten und übernehmen startet die Überwachung. Bereits erfüllte Bedingungen können sofort eine Nachricht auslösen.
-5. Beim **Übernehmen** prüft das InfoCenter alle aktiven Regeln. Fehler stehen mit Zeilennummer und Ausgabe unter der Konfiguration. Gültige Ausgaben bleiben aktiv. Die Prüfung selbst verschickt nichts.
+3. Füge unter **Melder** eine Zeile hinzu und wähle Variable und Gruppe. Aktiviere die gewünschten Ausgaben. Meldungsart und Ton gehören zu Push. Jede ausgewählte Visualisierung erreicht alle ihr zugeordneten Geräte.
+4. Stelle die Bedingung ein. Titel und Nachricht kannst du bei Bedarf anpassen. Neue Melder sind standardmässig aktiv. Schalte **Aktiv** aus, wenn du den Melder vorerst nur speichern möchtest. **Aktiv** einschalten und übernehmen startet die Überwachung. Bereits erfüllte Bedingungen können sofort eine Nachricht auslösen.
+5. Beim **Übernehmen** prüft das InfoCenter alle aktiven Melder. Fehler stehen mit Zeilennummer und Ausgabe unter der Konfiguration. Gültige Ausgaben bleiben aktiv. Die Prüfung selbst verschickt nichts.
 
 ## Zusatzbedingungen
 
@@ -19,7 +19,7 @@ Die Zahl neben **Zusatzbedingungen** zeigt die Anzahl der eingetragenen Bedingun
 - **Alle Bedingungen (UND)** erfordert, dass jede Zeile zutrifft.
 - **Mindestens eine Bedingung (ODER)** lässt bereits einen Treffer genügen.
 
-Die Regel prüft die Bedingungen bei Änderungen der beteiligten Variablen. Eine leere Liste bedeutet, dass nur der Hauptauslöser gilt. Die erste Zeile aktiviert die Zusatzbedingung automatisch. Ab zwei Zeilen erscheint die Auswahl zwischen UND und ODER. Auch früher pausierte Einträge gelten, solange sie in der Liste stehen.
+Der Melder prüft die Bedingungen bei Änderungen der beteiligten Variablen. Eine leere Liste bedeutet, dass nur der Hauptauslöser gilt. Die erste Zeile aktiviert die Zusatzbedingung automatisch. Ab zwei Zeilen erscheint die Auswahl zwischen UND und ODER. Auch früher pausierte Einträge gelten, solange sie in der Liste stehen.
 
 Beispiel für eine Warnung bei offenem Fenster während der Abwesenheit
 
@@ -32,7 +32,7 @@ Zusatzbedingungen gelten immer für die Kachel und alle automatischen Ausgaben. 
 ## Solarleistung regelmässig melden
 
 1. Leistungsvariable in Watt auswählen. Unter **Gruppe** den Eintrag **Intervallmeldungen** wählen und als Gerätebezeichnung **Solarleistung** eintragen.
-2. Im Feld **Intervall in Minuten** beispielsweise **30** einstellen. Möglich sind 1 bis 1440 Minuten. Bestehende Regeln mit **Regelmässig nach Intervall** bleiben in ihrer bisherigen Gruppe aktiv.
+2. Im Feld **Intervall in Minuten** beispielsweise **30** einstellen. Möglich sind 1 bis 1440 Minuten. Bestehende Melder mit **Nach Zeitintervall** bleiben in ihrer bisherigen Gruppe aktiv.
 3. Bei Bedarf als Zusatzbedingung **Wechselrichter eingeschaltet** wählen.
 4. Den gewünschten Kanal aktivieren. Mit `Solarleistung aktuell {messwert}` erhältst du etwa „Solarleistung aktuell 1234 W“, wenn die Variable in Symcon die Einheit W hat.
 
@@ -42,7 +42,7 @@ Die erste Meldung folgt nach einem vollständigen Intervall. Ist die Zusatzbedin
 
 1. Unter **Nachrichtenkanäle → SMS** die eingerichtete Symcon-SMS-Instanz auswählen.
 2. Über **+** für jede Person einen Namen und eine Mobilnummer mit Ländervorwahl eintragen. Sowohl `+41` als auch `0041` sind möglich. Danach **Übernehmen** wählen. Doppelte Nummern werden nur einmal verwendet.
-3. In der gewünschten Regel **Per SMS senden** aktivieren und die Empfänger einzeln einschalten. Die Schalter zeigen den Namen und die letzten vier Ziffern. Eine neue oder geänderte Nummer muss ausdrücklich ausgewählt werden.
+3. Beim gewünschten Melder **Per SMS senden** aktivieren und die Empfänger einzeln einschalten. Die Schalter zeigen den Namen und die letzten vier Ziffern. Eine neue oder geänderte Nummer muss ausdrücklich ausgewählt werden.
 4. Den vorgeschlagenen Kurztext anpassen und bei Bedarf eine Entwarnung hinterlegen. Die Vorschau zeigt den auf 160 Zeichen begrenzten Text. **SMS testen** sendet nach Bestätigung eine echte SMS mit dem Zusatz TEST an jeden eingeschalteten Empfänger.
 
 In SMS schreibt das InfoCenter Umlaute und ß automatisch um. Aus „Tür geöffnet“ wird „Tuer geoeffnet“. Das gilt für Vorschau, Test, Meldung und Entwarnung. Die Umschreibung erfolgt nach dem Einsetzen der Platzhalter und vor der Begrenzung auf 160 Zeichen. Die übrigen Kanäle behalten die Originalschreibweise.
@@ -53,13 +53,13 @@ Jede SMS kann Kosten verursachen. Bei Intervallmeldungen fällt der Versand pro 
 
 Öffne **Nachrichtenkanäle → E-Mail (SMTP)**. Die Liste zeigt die vorhandenen SMTP-Instanzen automatisch an. Schalte die gewünschten Instanzen unter **Aktiv** ein und klicke auf **Übernehmen**. Absender, Empfänger und Zugangsdaten verwaltest du in der jeweiligen Symcon-Instanz.
 
-Aktiviere **Per E-Mail senden** in den gewünschten Regeln. Direkt darunter hat jede zentral aktivierte SMTP-Instanz einen Schalter mit ihrem Namen und ihrer ID. Schalte pro Regel eine oder mehrere Instanzen ein. Ohne Auswahl wird keine E-Mail versendet. Bereits aktive E-Mail-Regeln ohne bisherige Einzelauswahl behalten beim Umstieg die zentral aktivierten Ziele. Betreff und Text unterstützen Platzhalter wie `{gerät}`, `{messwert}` und `{meldung}`. Für Warnungen kannst du einen eigenen Entwarnungstext hinterlegen. **E-Mail testen** sendet nach Bestätigung eine echte Mail über die in der Regel eingeschalteten Instanzen.
+Aktiviere **Per E-Mail senden** bei den gewünschten Meldern. Direkt darunter hat jede zentral aktivierte SMTP-Instanz einen Schalter mit ihrem Namen und ihrer ID. Schalte pro Melder eine oder mehrere Instanzen ein. Ohne Auswahl wird keine E-Mail versendet. Bereits aktive E-Mail-Melder ohne bisherige Einzelauswahl behalten beim Umstieg die zentral aktivierten Ziele. Betreff und Text unterstützen Platzhalter wie `{gerät}`, `{messwert}` und `{meldung}`. Für Warnungen kannst du einen eigenen Entwarnungstext hinterlegen. **E-Mail testen** sendet nach Bestätigung eine echte Mail über die im Melder eingeschalteten Instanzen.
 
 ## Gruppen in der Kachel
 
 Wähle eine Variable und die passende Gruppe. Die Felder darunter passen sich an die Auswahl an. Über **+ Eigene Gruppe** kannst du weitere Gruppen anlegen. Die Ausgabe bleibt für alle Gruppen gleich aufgebaut.
 
-- **Tür-/Fensterkontakte** zeigt den Auslösezustand von Fenstern und Türen. Bestehende Regeln der Gruppe „Kontakte“ bleiben erhalten.
+- **Tür-/Fensterkontakte** zeigt den Auslösezustand von Fenstern und Türen. Bestehende Melder der Gruppe „Kontakte“ bleiben erhalten.
 - **Warnmeldungen** bündelt frei wählbare Warnzustände. Bisherige Gruppen namens „Warnmeldung“ oder „Warnmeldungen“ werden automatisch zugeordnet. Auslöser und Nachrichtenkanäle bleiben unverändert.
 - **Sensoren** bietet Messwert oder Status, Wasser und Feuchtigkeit an.
 - **Batterien** zeigt je nach Variable den Gerätestatus oder die Auswertung für Prozent, Volt und Batteriestufen.
@@ -72,15 +72,15 @@ Wähle eine Variable und die passende Gruppe. Die Felder darunter passen sich an
 | Fenster Küche | Offen | Tür-/Fensterkontakte | Aus |
 | Wassersensor Keller | Wasser erkannt | Sensoren | Ein, Meldungsart Alarm |
 
-Die Analyse zeigt Gruppe und Versandart je Vorschlag an. Auch beim Wechsel der Variable im Regeldialog werden passende Voreinstellungen gesetzt. Prüfe sie vor dem Aktivieren. Fenster und Türen werden zunächst nur angezeigt. Bei eindeutiger Batteriewarnung ist ein Warn-Push voreingestellt. Wasser und erkannte Feuchtigkeit lösen jeweils einen Alarm mit Alarmton aus. Melden beide Signale, können zwei Pushs eintreffen. Der Sammelstatus bleibt auf „Nur Liste“. Einstellungen lassen sich je Melder ändern. Bestehende Regeln werden nicht automatisch umgestellt.
+Die Analyse zeigt Gruppe und Versandart je Vorschlag an. Wenn du die Variable eines Melders wechselst, schlägt das InfoCenter passende Einstellungen vor. Prüfe sie vor dem Aktivieren. Fenster und Türen werden zunächst nur angezeigt. Bei eindeutiger Batteriewarnung ist ein Warn-Push voreingestellt. Wasser und erkannte Feuchtigkeit lösen jeweils einen Alarm mit Alarmton aus. Melden beide Signale, können zwei Pushs eintreffen. Der Sammelstatus bleibt auf „Nur Liste“. Einstellungen lassen sich je Melder ändern. Bestehende Melder werden nicht automatisch umgestellt.
 
-Unter **Melder finden und gruppieren → Variablen analysieren** erscheinen für eindeutige Fenster-, Tür- und Wassertreffer Schaltflächen mit Anzahl. Die Sammelübernahme bereitet alle geladenen eindeutigen Melder dieser Gruppe als aktive Regeln vor. Sie berücksichtigt bereits konfigurierte und ignorierte Variablen, aber nicht den Textfilter. Erst beim Speichern starten die Regeln. Bei Wasser oder Feuchtigkeit kann dann sofort ein Alarm ausgelöst werden. Einzelübernahmen bleiben deaktiviert.
+Unter **Melder suchen und hinzufügen → Variablen analysieren** erscheinen für eindeutige Fenster-, Tür- und Wassertreffer Schaltflächen mit Anzahl. Die Sammelübernahme aktiviert alle eindeutigen Treffer der gewählten Gruppe. Sie berücksichtigt bereits konfigurierte und ignorierte Variablen, aber nicht den Textfilter. Erst beim Speichern starten die Melder. Bei Wasser oder Feuchtigkeit kann dann sofort ein Alarm ausgelöst werden.
 
-Die Liste zeigt für jede Gruppe eine Zusammenfassung. Sind alle überwachten Kontakte als geschlossen gemeldet, erscheint eine einzige Zeile „Alle Tür-/Fensterkontakte geschlossen“. Bei offenen Kontakten erscheinen die betroffenen Fenster und Türen mit Namen. Unbekannte Zustände oder fehlende Werte ergeben keine pauschale Entwarnung. Ein Tipp auf die Zeile öffnet die Gruppe. Grundlage sind die letzten Symcon-Werte der aktiven Regeln. Die Kachel zeigt gelöschte Variablen mit der zuletzt gespeicherten Bezeichnung und ID, fehlende Erstwerte, Instanzfehler und gemeldete Nichterreichbarkeit. Ohne Gruppe erscheinen diese Hinweise unter **Kommunikation**. Bei HomeMatic wird auch UNREACH auf Kanal 0 derselben Geräteadresse und Verbindung geprüft. Ohne Statussignal ist eine Funkstörung nicht zuverlässig erkennbar. Ein unveränderter Zustand allein gilt nicht als Fehler.
+Die Liste zeigt für jede Gruppe eine Zusammenfassung. Sind alle überwachten Kontakte als geschlossen gemeldet, erscheint eine einzige Zeile „Alle Tür-/Fensterkontakte geschlossen“. Bei offenen Kontakten erscheinen die betroffenen Fenster und Türen mit Namen. Unbekannte Zustände oder fehlende Werte ergeben keine pauschale Entwarnung. Ein Tipp auf die Zeile öffnet die Gruppe. Grundlage sind die letzten Symcon-Werte der aktiven Melder. Die Kachel zeigt gelöschte Variablen mit der zuletzt gespeicherten Bezeichnung und ID, fehlende Erstwerte, Instanzfehler und gemeldete Nichterreichbarkeit. Ohne Gruppe erscheinen diese Hinweise unter **Kommunikation**. Bei HomeMatic wird auch UNREACH auf Kanal 0 derselben Geräteadresse und Verbindung geprüft. Ohne Statussignal ist eine Funkstörung nicht zuverlässig erkennbar. Ein unveränderter Zustand allein gilt nicht als Fehler.
 
 Ein Tipp auf die Gruppe blendet zusätzliche Details ein oder aus. Alle aktuellen Meldungen stehen direkt unter der jeweiligen Rubrik.
 
-- **Aktiv** muss auch für reine Anzeige eingeschaltet sein. Schalte alle Ausgaben aus, wenn der Melder nur in der Gruppe erscheinen soll. Hierfür ist keine Ziel-Visu erforderlich. Bestehende Regeln bleiben ohne Gruppe mit automatischem Versand erhalten.
+- **Aktiv** muss auch für reine Anzeige eingeschaltet sein. Schalte alle Ausgaben aus, wenn der Melder nur in der Gruppe erscheinen soll. Hierfür ist keine Ziel-Visu erforderlich. Bestehende Melder bleiben ohne Gruppe mit automatischem Versand erhalten.
 - **Alarm senden** erscheint bei aktiven Meldern. Nach Bestätigung prüft das Modul den aktuellen Stand und sendet je globaler Ziel-Visu einen Sammelalarm mit Alarmton. Dabei werden auch reine Anzeigemelder der Gruppe berücksichtigt. Die Nachricht ist auf 256 Zeichen begrenzt.
 - Die Kachel ist gemeinsam. Wer sie bedienen darf, kann auch Gruppenalarme an die eingerichteten Ziel-Visus auslösen.
 
@@ -89,24 +89,24 @@ Ein Tipp auf die Gruppe blendet zusätzliche Details ein oder aus. Alle aktuelle
 Füge die Instanz **InfoCenter** als eigene Kachel zur gewünschten Visualisierung hinzu. Sie übernimmt Schrift und Farben des Symcon-Themes.
 
 - Jede aktive Meldung erscheint genau einmal unter ihrer Rubrik. Bei normalem Zustand verschwindet sie automatisch. Ein grüner Haken zeigt an, dass alles in Ordnung ist. Störungen und fehlende Messwerte bleiben sichtbar.
-- Aktive Regeln ohne eigene Gruppe erscheinen unter **Meldungen**. Bei **Tür-/Fensterkontakte** siehst du nur offene Fenster und Türen. **Batterien** zeigt die betroffenen Geräte mit dem aktuellen Wert.
+- Aktive Melder ohne eigene Gruppe erscheinen unter **Meldungen**. Bei **Tür-/Fensterkontakte** siehst du nur offene Fenster und Türen. **Batterien** zeigt die betroffenen Geräte mit dem aktuellen Wert.
 - Unter den dauerhaft angezeigten Gruppen hat jeder aktive Fertigmelder eine eigene aufklappbare Zeile ohne gemeinsame Überschrift. Die Reihenfolge bleibt beim Starten und Beenden eines Geräts gleich.
 - Tippe auf eine Rubrik für zusätzliche Informationen und den manuellen Gruppenalarm. Der Haken ist eine Statusanzeige. Eine Quittierung ist nicht erforderlich.
 - Beim Update entfällt die bisherige Aufgabenansicht. Bereits versendete Nachrichten bleiben auf dem jeweiligen Endgerät erhalten.
 
-## Regel bearbeiten
+## Melder bearbeiten
 
 Wähle eine beliebige Variable im Objektbaum. Unter **Melden bei** erscheinen die passenden Bedingungen.
 
 - Schalter zeigen die beiden beschrifteten Zustände, beispielsweise **Offen** oder **Geschlossen**.
-- Bei einem Integer mit Assoziationen wählst du beispielsweise **Fertig (3)**. Die Regel vergleicht den hinterlegten Wert. Die Beschriftung kann sich ändern.
+- Bei einem Integer mit Assoziationen wählst du beispielsweise **Fertig (3)**. Der Melder vergleicht den hinterlegten Wert. Die Beschriftung kann sich ändern.
 - In Meldern und Zusatzbedingungen wählst du zuerst **Gleich** oder **Ungleich** und darunter separat den **Zustand**. Für PontosBase wählst du **Ungleich** und **NO ALARM (FF)**. Damit löst jeder abweichende Code aus. Bestehende direkte Zustandsauswahlen werden als **Gleich** mit dem bisherigen Zustand geöffnet.
 - Über **Freier Wert** kannst du auch den Rohwert oder die exakte Bezeichnung eingeben. Ohne hinterlegte Zustände erscheint das Eingabefeld direkt. Unterstützt werden Schalter, Ganzzahlen, Gleitkommazahlen und Text mit klassischen Profilen oder neuen Variablendarstellungen.
 - Rohwerte haben Vorrang vor gleichlautenden Bezeichnungen. Bei Zahlen vergleichen alle sechs Operatoren eine eingegebene Zahl direkt mit dem Messwert. Dezimalpunkt und Dezimalkomma sind erlaubt. Für **kleiner** oder **grösser** und deren Varianten mit **gleich** ist eine Zahl erforderlich.
 - Bei einem beschrifteten Wertebereich wie **Normal (1.5 bis 3.5)** erfasst die Auswahl oder die Eingabe **Gleich** mit `Normal` den ganzen Bereich einschliesslich beider Grenzen. **Gleich** mit `1,5` prüft ausschliesslich den Zahlenwert 1,5. In Nachrichten zeigt `{wert}` die Bezeichnung und `{roh}` den Rohwert.
 - Übernommene Batterievorschläge nutzen zunächst die automatische Auswertung. Ein anderer Auslöser wechselt zum manuellen Vergleich.
 
-**Hinweis zum Update:** Zeitfenster, Anwesenheit, Verzögerung, Sperrzeit und Wiederholungen entfallen auch bei vorhandenen Regeln. Prüfe vor dem Update, welche aktiven Regeln dadurch sofort auslösen könnten.
+**Hinweis zum Update:** Zeitfenster, Anwesenheit, Verzögerung, Sperrzeit und Wiederholungen entfallen auch bei vorhandenen Meldern. Prüfe vor dem Update, welche aktiven Melder dadurch sofort auslösen könnten.
 
 ## Fertigmelder
 
@@ -122,34 +122,34 @@ Die Laufzeit beginnt mit dem erkannten Start. Bei einem Status mit einer Beschri
 
 Beispiel für eine eigene Meldung — `{gerät} ist fertig. Von {startzeit} bis {endzeit} Uhr, Dauer {laufzeit}.` Die automatische Ansage lautet beispielsweise „Die Waschmaschine ist fertig. Das Programm hat eine Stunde und 42 Minuten gedauert.“
 
-Wähle in einer Regel zuerst die Variable und die Bedingung unter **Melden bei**. Wähle dann unter **Gruppe** den Eintrag **Fertigmelder**. Bei „Kleiner als“ oder „Kleiner oder gleich“ erscheint darunter die Wartezeit. Eine bereits erfüllte Bedingung beim Einrichten löst keine Meldung aus. Erst wenn die Bedingung zunächst nicht erfüllt ist und danach zutrifft, erscheint die Fertigmeldung.
+Wähle bei einem Melder zuerst die Variable und die Bedingung unter **Melden bei**. Wähle dann unter **Gruppe** den Eintrag **Fertigmelder**. Bei „Kleiner als“ oder „Kleiner oder gleich“ erscheint darunter die Wartezeit. Eine bereits erfüllte Bedingung beim Einrichten löst keine Meldung aus. Erst wenn die Bedingung zunächst nicht erfüllt ist und danach zutrifft, erscheint die Fertigmeldung.
 
 - **Programmstatus** — wähle beispielsweise „Fertig“ aus den Zustandsbezeichnungen oder bei einer Laufvariable „Aus“. Auch ein Textvergleich mit „Fertig“ ist möglich.
 - **Leistung** — wähle bei einer Watt-Variable „Kleiner als“, als Beispiel 5 und eine Wartezeit von 2 Minuten. Nach einem Messwert ab 5 W muss die Leistung 2 Minuten durchgehend unter 5 W bleiben. Ein erneuter Wert ab 5 W startet die Wartezeit beim nächsten Abfall neu. Bei „Kleiner oder gleich“ zählt die Grenze mit.
 
 Bisher per Schalter aktivierte Fertigmelder behalten ihre Funktion, bis du die Gruppe neu auswählst.
 
-Die Wartezeit gilt nur für die beiden genannten Vergleiche. 0 Minuten meldet sofort. Die Überprüfung läuft auch ohne Wertänderung alle 15 Sekunden. Bei unveränderter Regel bleibt eine laufende Wartezeit beim Übernehmen erhalten. Passe die Grenze an die Einheit und den Standby-Verbrauch an. Wähle eine längere Wartezeit als die normalen Programmpausen. Ein einzelner Leistungsmesswert oberhalb der Grenze kann bereits als Lauf zählen.
+Die Wartezeit gilt nur für die beiden genannten Vergleiche. 0 Minuten meldet sofort. Die Überprüfung läuft auch ohne Wertänderung alle 15 Sekunden. Bei unverändertem Melder bleibt eine laufende Wartezeit beim Übernehmen erhalten. Passe die Grenze an die Einheit und den Standby-Verbrauch an. Wähle eine längere Wartezeit als die normalen Programmpausen. Ein einzelner Leistungsmesswert oberhalb der Grenze kann bereits als Lauf zählen.
 
-Für reine Kachelanzeige behalte die Gruppe **Fertigmelder**, aktiviere die Regel und deaktiviere alle Ausgaben.
+Für reine Kachelanzeige behalte die Gruppe **Fertigmelder**, aktiviere den Melder und deaktiviere alle Ausgaben.
 
 Vor dem ersten erkannten Lauf zeigt die Kachel beim Gerät „Nicht in Betrieb“. Während des Programms siehst du zum Beispiel „Waschmaschine läuft seit 42 Minuten“. In der Wartezeit zeigt sie „Ende wird geprüft“. Steigt die Leistung wieder an, läuft die Zeit mit dem ursprünglichen Start weiter. Nach Ablauf der Wartezeit steht dort etwa „Waschmaschine fertig um 20:15 Uhr“. Die Uhrzeit bezieht sich auf den Beginn der bestätigten Ruhephase.
 
-Tippe auf einen Fertigmelder, um Startzeit, Endzeit und Laufzeit einzublenden. Mehrere Zeilen können gleichzeitig geöffnet bleiben. Nach dem Ende bleibt die Zeile mit grünem Haken und Endzeit sichtbar. Beim nächsten Lauf wird sie automatisch auf „läuft“ gesetzt. Jedes Programmende löst die gewählten Nachrichten erneut aus. Vorschau und **Markierte Regel testen** verwenden den aktuellen Gerätestatus. Auf LaMetric zeigt `{kurztext}` beispielsweise „Waschmaschine läuft“, „Waschmaschine · Ende wird geprüft“, „Waschmaschine fertig“ oder „Waschmaschine nicht in Betrieb“. Mit `{messwert}` kannst du die Leistung in einem eigenen Text ergänzen. Der automatische Versand erfolgt weiterhin erst bei bestätigtem Programmende.
+Tippe auf einen Fertigmelder, um Startzeit, Endzeit und Laufzeit einzublenden. Mehrere Zeilen können gleichzeitig geöffnet bleiben. Nach dem Ende bleibt die Zeile mit grünem Haken und Endzeit sichtbar. Beim nächsten Lauf wird sie automatisch auf „läuft“ gesetzt. Jedes Programmende löst die gewählten Nachrichten erneut aus. Vorschau und Einzeltests verwenden den aktuellen Gerätestatus. Auf LaMetric zeigt `{kurztext}` beispielsweise „Waschmaschine läuft“, „Waschmaschine · Ende wird geprüft“, „Waschmaschine fertig“ oder „Waschmaschine nicht in Betrieb“. Mit `{messwert}` kannst du die Leistung in einem eigenen Text ergänzen. Der automatische Versand erfolgt weiterhin erst bei bestätigtem Programmende.
 
-## Melder finden
+## Melder suchen und hinzufügen
 
 Zunächst erscheinen höchstens 20 Vorschläge aus den Gruppen Tür-/Fensterkontakte, Sensoren, Batterien und Fertigmelder. **Bis zu 20 weitere anzeigen** behält die Häkchen beim Nachladen bei. Der Textfilter durchsucht nur die geladenen Treffer. Die **Erweiterte Suche** ergänzt Schalter, Relais, Einstellungen sowie unsichere Treffer.
 
 Die Suche berücksichtigt den Objektpfad und die Zustände einer Variablen. Ein Programm mit „Läuft“ und „Fertig“ kann sie auch ohne bekannten Gerätenamen erkennen. Bei derselben Geräteinstanz hat der Programmstatus Vorrang vor der Leistung. Unter **Eigene Suchbegriffe** kannst du abweichende Bezeichnungen ergänzen, etwa „Dachluke“ oder „WM“. Trenne mehrere Begriffe durch Kommas und speichere sie vor der nächsten Analyse.
 
-Öffne den Bereich **Melder finden und gruppieren** und klicke auf **Variablen analysieren**. Filtere die Tabelle nach Raum, Name, ID oder Art. Hake mehrere Zeilen in der Spalte **Auswahl** an und klicke auf **Auswahl übernehmen** oder **Auswahl ignorieren**. Ohne Häkchen zählt die einzelne markierte Zeile. Die übernommenen Melder sind standardmässig aktiv. Prüfe Bedingung, Grenzwert und Nachrichtenkanäle, bevor du die Änderungen speicherst.
+Öffne den Bereich **Melder suchen und hinzufügen** und klicke auf **Variablen analysieren**. Filtere die Tabelle nach Raum, Name, ID oder Art. Hake mehrere Zeilen in der Spalte **Auswahl** an und klicke auf **Auswahl übernehmen** oder **Auswahl ignorieren**. Ohne Häkchen zählt die einzelne markierte Zeile. Die übernommenen Melder sind standardmässig aktiv. Prüfe Bedingung, Grenzwert und Nachrichtenkanäle, bevor du die Änderungen speicherst.
 
 Die lokale Analyse berücksichtigt Namen, Ident, Symbole, Schaltaktionen und Darstellungen, darunter Schalter, Einheiten und Aufzählungen. Die benutzerdefinierte Darstellung hat Vorrang vor der Systemdarstellung. Klassische Profile ergänzen die Erkennung, sind aber keine Voraussetzung. Es werden keine Geräte geschaltet und keine Meldungen gesendet.
 
 - Die erste Seite berücksichtigt alle gefundenen Gruppen. Prüfe insbesondere bei Kontakten, welcher Wert „offen“ bedeutet.
-- Auch schaltbare Einstellungen können erscheinen. Variablen ohne erkennbare Merkmale können fehlen. Manuelle Regeln sind weiterhin möglich.
-- Die Analyse vergleicht die Variablen-IDs mit der gespeicherten und der offenen Regelliste. Auch deaktivierte Regeln zählen. Nach dem Löschen einer Regel erst speichern und neu analysieren. Bei eindeutigen Batteriequellen derselben Geräteinstanz zeigt die Suche nur die bevorzugte Quelle an. Ignorierte IDs werden direkt in der Instanz gespeichert. **Ignorierte wieder anzeigen** hebt alle Ausblendungen auf.
+- Auch schaltbare Einstellungen können erscheinen. Variablen ohne erkennbare Merkmale können fehlen. Manuelle Melder sind weiterhin möglich.
+- Die Analyse vergleicht die Variablen-IDs mit der gespeicherten und der offenen Melderliste. Auch deaktivierte Melder zählen. Nach dem Löschen eines Melders erst speichern und neu analysieren. Bei eindeutigen Batteriequellen derselben Geräteinstanz zeigt die Suche nur die bevorzugte Quelle an. Ignorierte IDs werden direkt in der Instanz gespeichert. **Ignorierte wieder anzeigen** hebt alle Ausblendungen auf.
 
 ## Welche Batteriequelle verwendet das InfoCenter?
 
@@ -157,19 +157,19 @@ Die lokale Analyse berücksichtigt Namen, Ident, Symbole, Schaltaktionen und Dar
 2. **Prozent** wird bevorzugt, wenn kein nutzbares LOW_BAT vorliegt. Für Matter berücksichtigt das Modul halbe Prozentpunkte.
 3. **Spannung** dient als letzte Wahl. Ein niedriger Spannungswert löst keine zusätzliche Warnung aus, wenn LOW_BAT bereits überwacht wird.
 
-Die Reihenfolge gilt für neue Suchvorschläge. Bestehende Regeln behalten ihre Quelle. Für einen neuen Suchlauf nach dem Entfernen von Regeln zuerst **Übernehmen** klicken. Mit **Ignorierte wieder anzeigen** lassen sich zuvor ausgeblendete Treffer einbeziehen. Die Suche vergleicht nur Quellen derselben Geräteinstanz mit vorhandenem Messwert. Bei mehrdeutigen Treffern bleibt die Auswahl dir überlassen.
+Die Reihenfolge gilt für neue Suchvorschläge. Bestehende Melder behalten ihre Quelle. Für einen neuen Suchlauf nach dem Entfernen von Meldern zuerst **Übernehmen** klicken. Mit **Ignorierte wieder anzeigen** lassen sich zuvor ausgeblendete Treffer einbeziehen. Die Suche vergleicht nur Quellen derselben Geräteinstanz mit vorhandenem Messwert. Bei mehrdeutigen Treffern bleibt die Auswahl dir überlassen.
 
 ## Batteriegrenzen
 
 Die Suche läuft unabhängig von Zusatzmodulen auf der eigenen Symcon-Installation. Sie wertet unter anderem LOWBAT, BATTERY_OK, Batteriestand, Batteriesymbole und Einheiten aus. Umgekehrte Statusmeldungen werden berücksichtigt. Bei Spannungswerten schlägt die Analyse eine Wechselgrenze vor. Für benannte, aufsteigende Stufen schlägt die Suche die niedrigste als leer und ab vier Stufen die zweite als schwach vor. Kontrolliere die Reihenfolge vor dem Aktivieren.
 
-Unter **Batteriegrenzen** siehst du zwei Stufen. Bei 20 % erfolgt noch keine Meldung, bei 19 % die Wechselwarnung und bei 5 % der Alarm. Direkt darunter stehen 1 × und 2 × 1,5 V Alkali. Die Grenzen weiterer Batterietypen bleiben im Hintergrund erhalten. Die gemessene Gesamtspannung allein belegt weder die Zellzahl noch den Batterietyp. Ein geräteeigener Batteriestatus wie LOW_BAT kann als eigene Regel verwendet werden. Speichere die Werte vor einer neuen Analyse. Automatische Regeln verwenden die globalen Grenzen. Bei einem direkten Sprung auf leer kommt nur der Alarm. Matter-Werte in halben Prozentpunkten werden umgerechnet.
+Unter **Batteriegrenzen** siehst du zwei Stufen. Bei 20 % erfolgt noch keine Meldung, bei 19 % die Wechselwarnung und bei 5 % der Alarm. Direkt darunter stehen 1 × und 2 × 1,5 V Alkali. Die Grenzen weiterer Batterietypen bleiben im Hintergrund erhalten. Die gemessene Gesamtspannung allein belegt weder die Zellzahl noch den Batterietyp. Ein geräteeigener Batteriestatus wie LOW_BAT kann als eigener Melder verwendet werden. Speichere die Werte vor einer neuen Analyse. Automatische Melder verwenden die globalen Grenzen. Bei einem direkten Sprung auf leer kommt nur der Alarm. Matter-Werte in halben Prozentpunkten werden umgerechnet.
 
 ### Automatische Wechselvorschläge in Volt
 
-Bei **Variablen analysieren** steht der Vorschlag direkt in der Trefferliste, etwa **Wechsel < 1,15 V**. Beim Übernehmen speichert das InfoCenter die ermittelte Spannungsgruppe in der neuen Regel. Der Wert wandert beim Entladen nicht mit. Unter **Batteriegrenzen** kannst du die beiden Voltwerte jeder Gruppe ändern. Die aktiven Voltregeln verwenden jeweils die gespeicherten Gruppengrenzen.
+Bei **Variablen analysieren** steht der Vorschlag direkt in der Trefferliste, etwa **Wechsel < 1,15 V**. Beim Übernehmen speichert das InfoCenter die ermittelte Spannungsgruppe im neuen Melder. Der Wert wandert beim Entladen nicht mit. Unter **Batteriegrenzen** kannst du die beiden Voltwerte jeder Gruppe ändern. Die aktiven Spannungsmelder verwenden jeweils die gespeicherten Gruppengrenzen.
 
-Hinweise im Objektpfad wie CR2032, 2 × AA oder 9 V haben Vorrang. Fehlen sie, schätzt die Suche die Gruppe anhand der gemessenen Spannung. Bei 1,2 V wird beispielsweise eine übliche 1,5-V-Alkalibatterie angenommen. Eine einzelne Messung bestimmt weder Bauform noch Ladezustand eindeutig. Prüfe gekennzeichnete Schätzungen vor dem Aktivieren. Bei unplausiblen Werten bleibt die Regel gesperrt. Die Vorschläge gelten für nicht aufladbare Batterien und Messwerte in Volt.
+Hinweise im Objektpfad wie CR2032, 2 × AA oder 9 V haben Vorrang. Fehlen sie, schätzt die Suche die Gruppe anhand der gemessenen Spannung. Bei 1,2 V wird beispielsweise eine übliche 1,5-V-Alkalibatterie angenommen. Eine einzelne Messung bestimmt weder Bauform noch Ladezustand eindeutig. Prüfe gekennzeichnete Schätzungen vor dem Aktivieren. Bei unplausiblen Werten bleibt der Melder gesperrt. Die Vorschläge gelten für nicht aufladbare Batterien und Messwerte in Volt.
 
 | Gruppe | Wechsel unter (V) | Leer bis einschliesslich (V) |
 |---|---:|---:|
@@ -184,15 +184,15 @@ Hinweise im Objektpfad wie CR2032, 2 × AA oder 9 V haben Vorrang. Fehlen sie, s
 | 3 V Lithium (CR) | 2,540 | 2,200 |
 | 1,5 V Lithium | 1,450 | 1,300 |
 
-Die Startwerte sind aus den [DG65-Spannungskurven](https://github.com/DG65/Batteriewaechter/blob/beta/Batteriewaechter/BWACHZelle.php) für 20 % und 5 % interpoliert. Bei mehrdeutigen Gruppen sind es eigene Näherungen aus dem Mittel passender Bauarten. Für 3 V ohne Typangabe zählen eine Lithiumzelle sowie zwei Alkalizellen oder zwei Lithium-AA in Reihe. Die Voltwerte bleiben unabhängig von späteren Änderungen der Prozentgrenzen. Es besteht keine Abhängigkeit vom Batteriewächter. Bestehende manuelle Regeln bleiben unverändert.
+Die Startwerte sind aus den [DG65-Spannungskurven](https://github.com/DG65/Batteriewaechter/blob/beta/Batteriewaechter/BWACHZelle.php) für 20 % und 5 % interpoliert. Bei mehrdeutigen Gruppen sind es eigene Näherungen aus dem Mittel passender Bauarten. Für 3 V ohne Typangabe zählen eine Lithiumzelle sowie zwei Alkalizellen oder zwei Lithium-AA in Reihe. Die Voltwerte bleiben unabhängig von späteren Änderungen der Prozentgrenzen. Es besteht keine Abhängigkeit vom Batteriewächter. Bestehende manuelle Melder bleiben unverändert.
 
 ## Texte pro Ausgabe
 
-Unter **Nachrichtenkanäle** sind alle fünf Kanäle verfügbar. Im Regeldialog erscheinen nur eingerichtete Kanäle. Bereits eingeschaltete Ausgaben bleiben bei fehlender Konfiguration sichtbar, damit du sie korrigieren oder ausschalten kannst. Jeder Kanal hat einen eigenen, zunächst eingeklappten Bereich. Die Überschrift zeigt **Aktiv** oder **Aus**. Bei Push, Voice Monkey, E-Mail und SMS siehst du zusätzlich die Anzahl der ausgewählten Ziele. **Keine Auswahl** bedeutet, dass noch ein Ziel fehlt. Bei **Auswahl prüfen** ist ein gespeichertes Ziel nicht mehr verfügbar.
+Unter **Nachrichtenkanäle** sind alle fünf Kanäle verfügbar. Beim Bearbeiten eines Melders erscheinen nur eingerichtete Kanäle. Bereits eingeschaltete Ausgaben bleiben bei fehlender Konfiguration sichtbar, damit du sie korrigieren oder ausschalten kannst. Jeder Kanal hat einen eigenen, zunächst eingeklappten Bereich. Die Überschrift zeigt **Aktiv** oder **Aus**. Bei Push, Voice Monkey, E-Mail und SMS siehst du zusätzlich die Anzahl der ausgewählten Ziele. **Keine Auswahl** bedeutet, dass noch ein Ziel fehlt. Bei **Auswahl prüfen** ist ein gespeichertes Ziel nicht mehr verfügbar.
 
-Die Reihenfolge bleibt immer gleich, auch nach dem erneuten Öffnen der Regel. Auf Push folgen LaMetric, Voice Monkey, E-Mail und SMS. Die Überschriften aktualisieren sich direkt beim Bearbeiten. Klappe einen Kanal auf, um ihn ein- oder auszuschalten, Texte und Empfänger zu bearbeiten oder eine Testnachricht zu senden. Nur Push hat eine Meldungsart und einen Ton. LaMetric, Voice Monkey, E-Mail und SMS haben je einen eigenen Text und eine optionale Entwarnung. Ohne Entwarnungstext bleibt der jeweilige Kanal bei Rückkehr in den Normalzustand still.
+Die Reihenfolge bleibt immer gleich, auch nach dem erneuten Öffnen des Melders. Auf Push folgen LaMetric, Voice Monkey, E-Mail und SMS. Die Überschriften aktualisieren sich direkt beim Bearbeiten. Klappe einen Kanal auf, um ihn ein- oder auszuschalten, Texte und Empfänger zu bearbeiten oder eine Testnachricht zu senden. Nur Push hat eine Meldungsart und einen Ton. LaMetric, Voice Monkey, E-Mail und SMS haben je einen eigenen Text und eine optionale Entwarnung. Ohne Entwarnungstext bleibt der jeweilige Kanal bei Rückkehr in den Normalzustand still.
 
-Jeder Kanal hat eigene editierbare Felder. Neue Regeln verwenden für Push `{meldung}`, für LaMetric `{kurztext}` und für Voice Monkey `{ansage}`. Du kannst jede Vorlage mit eigenem Text kombinieren oder ganz ersetzen. Bereits eingetragene Vorlagen wie `{titel}. {nachricht}` übernehmen weiterhin den Push-Text ohne Meldungsart. Für die neuen Texte ersetze diese Vorlage durch den gewünschten Platzhalter. Eine leere Entwarnung bleibt stumm.
+Jeder Kanal hat eigene editierbare Felder. Neue Melder verwenden für Push `{meldung}`, für LaMetric `{kurztext}` und für Voice Monkey `{ansage}`. Du kannst jede Vorlage mit eigenem Text kombinieren oder ganz ersetzen. Bereits eingetragene Vorlagen wie `{titel}. {nachricht}` übernehmen weiterhin den Push-Text ohne Meldungsart. Für die neuen Texte ersetze diese Vorlage durch den gewünschten Platzhalter. Eine leere Entwarnung bleibt stumm.
 
 ## Automatische Meldungen
 
@@ -218,15 +218,15 @@ Unter **Gerätebezeichnung** kannst du den automatisch aus dem Objektpfad ermitt
 | E-Mail | Aussentemperatur · 24 °C | Bei der Standardvorlage `{meldung}` folgen der aus dem Objektpfad ermittelte Standort, falls bekannt, und der Zeitpunkt der Ausgabe. |
 | SMS | Waschmaschine fertig um 18:42 Uhr | Die Standardvorlage `{kurztext}` ergänzt bei Fertigmeldern die bekannte Endzeit und bei Batterien die Restladung oder Spannung. |
 
-Eigene Texte bleiben erhalten. Für natürlich klingende Ansagen kannst du die Gerätebezeichnung in der Regel anpassen. Bei Warnmeldungen bleibt der vom Sensor gemeldete Zustand entscheidend. Die Textvorlagen ändern weder Auslöser noch Versandziele.
+Eigene Texte bleiben erhalten. Für natürlich klingende Ansagen kannst du die Gerätebezeichnung im Melder anpassen. Bei Warnmeldungen bleibt der vom Sensor gemeldete Zustand entscheidend. Die Textvorlagen ändern weder Auslöser noch Versandziele.
 
 ## Live-Vorschau und Platzhalter
 
 Löschst du den Nachrichtentext eines Kanals vollständig, setzt das InfoCenter die Standardvorlage wieder ins Feld ein. Die Vorschau direkt darunter zeigt die formatierte Meldung. Push und E-Mail verwenden `{meldung}`, LaMetric und SMS `{kurztext}` und Voice Monkey `{ansage}`. Beim Versand werden die Werte neu ermittelt. Eigene Texte in anderen Kanälen bleiben erhalten. Leere Entwarnungen bleiben ausgeschaltet.
 
-Die Spalte **Nachrichtenkanäle** zeigt pro Melder alle eingeschalteten Ausgaben, zum Beispiel **Push · Voice Monkey · E-Mail**. **Nur Kachel** steht für eine Gruppenanzeige ohne Versand. **Keine Ausgabe** bedeutet, dass weder eine Gruppe noch ein Kanal gewählt ist. Die Spalte **Aktiv** zeigt separat, ob die Regel läuft.
+Die Spalte **Nachrichtenkanäle** zeigt pro Melder alle eingeschalteten Ausgaben, zum Beispiel **Push · Voice Monkey · E-Mail**. **Nur Kachel** steht für eine Gruppenanzeige ohne Versand. **Keine Ausgabe** bedeutet, dass weder eine Gruppe noch ein Kanal gewählt ist. Die Spalte **Aktiv** zeigt separat, ob der Melder aktiv ist.
 
-Die Spalte **Nachricht** zeigt beim Öffnen, Hinzufügen und Bearbeiten den Text mit dem aktuellen Variablenwert. Bei mehreren Ausgaben hat Push Vorrang, danach folgen LaMetric, Voice Monkey, E-Mail und SMS. Bei reiner Listenanzeige siehst du den Nachrichtentext der Regel. Im Editor bleiben alle Platzhalter erhalten. Die Tabelle aktualisiert sich nicht bei jeder Sensoränderung.
+Die Spalte **Nachricht** zeigt beim Öffnen, Hinzufügen und Bearbeiten den Text mit dem aktuellen Variablenwert. Bei mehreren Ausgaben hat Push Vorrang, danach folgen LaMetric, Voice Monkey, E-Mail und SMS. Bei reiner Listenanzeige siehst du den Nachrichtentext des Melders. Im Editor bleiben alle Platzhalter erhalten. Die Tabelle aktualisiert sich nicht bei jeder Sensoränderung.
 
 | Platzhalter | Beispiel oder Bedeutung |
 | --- | --- |
@@ -242,39 +242,39 @@ Die Spalte **Nachricht** zeigt beim Öffnen, Hinzufügen und Bearbeiten den Text
 | `{datum}`, `{zeit}` | Aktuelles Datum und Uhrzeit |
 | `{startzeit}`, `{endzeit}`, `{laufzeit}` | Zeiten bei Fertigmeldern |
 
-Unter jeder aktivierten Ausgabe erscheint beim Öffnen und Bearbeiten der Regel die Vorschau mit dem aktuellen Variablenwert. Sobald Symcon eine Feldänderung meldet, aktualisiert sich die Vorschau automatisch. Dabei wird nichts verschickt. **Verfügbare Platzhalter** zeigt die Ersetzungen für diesen Kanal. Für LaMetric, Voice Monkey, E-Mail und SMS stehen zusätzlich der aufgelöste Push-Titel `{titel}` und der Push-Text `{nachricht}` zur Verfügung. Die Vorschau berücksichtigt die automatische Textbildung, die Zustandsbezeichnungen und die Längenbegrenzung für Push.
+Unter jeder aktivierten Ausgabe erscheint beim Öffnen und Bearbeiten des Melders die Vorschau mit dem aktuellen Variablenwert. Sobald Symcon eine Feldänderung meldet, aktualisiert sich die Vorschau automatisch. Dabei wird nichts verschickt. **Verfügbare Platzhalter** zeigt die Ersetzungen für diesen Kanal. Für LaMetric, Voice Monkey, E-Mail und SMS stehen zusätzlich der aufgelöste Push-Titel `{titel}` und der Push-Text `{nachricht}` zur Verfügung. Die Vorschau berücksichtigt die automatische Textbildung, die Zustandsbezeichnungen und die Längenbegrenzung für Push.
 
 Auch die Entwarnung verwendet zur Vorschau den aktuellen Wert. Der spätere Zustand wird nicht simuliert. Die Vorschau sendet nichts. Bei einer Änderung am Sensor den Dialog erneut öffnen oder ein Textfeld bearbeiten, um den Wert neu einzulesen.
 
 ## Testversand
 
-Im Regeldialog steht direkt unter jeder Entwarnung ein eigener Testbutton. **Push testen**, **LaMetric testen**, **Testansage senden**, **E-Mail testen** und **SMS testen** verwenden den aktuellen Variablenwert und die Eingaben im offenen Dialog. Du kannst auch eine neue Regel vor **OK** und **Übernehmen** testen. Der Test berücksichtigt die aktuellen Schalter für Lautsprecher, SMTP-Instanzen und SMS-Empfänger sowie bei LaMetric das Icon, den Ton und die Durchläufe. Jeder Test sendet nur über diesen Kanal. Die globale Einrichtung der Kanäle und ihrer verfügbaren Ziele muss bereits gespeichert sein.
+Beim Bearbeiten eines Melders steht direkt unter jeder Entwarnung ein eigener Testbutton. **Push testen**, **LaMetric testen**, **Testansage senden**, **E-Mail testen** und **SMS testen** verwenden den aktuellen Variablenwert und die Eingaben im offenen Dialog. Du kannst auch einen neuen Melder vor **OK** und **Übernehmen** testen. Der Test berücksichtigt die aktuellen Schalter für Lautsprecher, SMTP-Instanzen und SMS-Empfänger sowie bei LaMetric das Icon, den Ton und die Durchläufe. Jeder Test sendet nur über diesen Kanal. Die globale Einrichtung der Kanäle und ihrer verfügbaren Ziele muss bereits gespeichert sein.
 
 Bei „Fenster geöffnet“ bedeutet Entwarnung, dass die Bedingung nicht mehr erfüllt ist. Das ist normalerweise beim Schliessen der Fall. Auch ein Wechsel auf „Gekippt“ kann die Bedingung beenden. Die Entwarnung wird nur nach erfolgreicher Meldung und mit eingetragenem Entwarnungstext gesendet.
 
-Der Test funktioniert auch bei deaktivierten Regeln. Er überspringt die Auslösebedingung und verändert den Versandstatus nicht. Die Rückmeldung zeigt für jede Visu, ob Symcon die Nachricht angenommen hat. Sie bestätigt keine Zustellung am Telefon.
+Der Test funktioniert auch bei deaktivierten Meldern. Er überspringt die Auslösebedingung und verändert den Versandstatus nicht. Die Rückmeldung zeigt für jede Visu, ob Symcon die Nachricht angenommen hat. Sie bestätigt keine Zustellung am Telefon.
 
 ## Nachrichtenkanäle
 
-Unten im Menü **Nachrichtenkanäle** richtest du **Push**, **LaMetric**, **Voice Monkey**, **E-Mail** und **SMS** unabhängig voneinander ein. Wähle je Regel einen, mehrere oder keinen Kanal. Für eine reine Anzeige in der Kachel reicht eine Gruppe. Nur für Push brauchst du eine Visualisierung. Das InfoCenter spricht LaMetric und Voice Monkey direkt über PHP cURL an. E-Mail und SMS nutzen die eingerichteten Symcon-Instanzen.
+Unten im Menü **Nachrichtenkanäle** richtest du **Push**, **LaMetric**, **Voice Monkey**, **E-Mail** und **SMS** unabhängig voneinander ein. Wähle je Melder einen, mehrere oder keinen Kanal. Für eine reine Anzeige in der Kachel reicht eine Gruppe. Nur für Push brauchst du eine Visualisierung. Das InfoCenter spricht LaMetric und Voice Monkey direkt über PHP cURL an. E-Mail und SMS nutzen die eingerichteten Symcon-Instanzen.
 
 1. **LaMetric TIME** — Nur die IP-Adresse des Geräts eingeben, z. B. `192.168.1.50`. Das InfoCenter ergänzt Protokoll, Port und Pfad automatisch. Den API-Schlüssel im separaten Feld eintragen und **Schlüssel prüfen** wählen. Nur in einem vertrauenswürdigen lokalen Netz verwenden, da die Übertragung unverschlüsselt erfolgt. [Lokale LaMetric-API](https://lametric-documentation.readthedocs.io/en/latest/guides/first-steps/first-local-notification.html)
-   Im Regel-Editor unter **LaMetric → Icon** zeigt **Automatisch** den aktuellen Vorschlag. Auch bestehende Regeln verwenden diese Voreinstellung. Zum Beispiel bekommen Batterien ein Batteriesymbol, Wassersensoren einen Tropfen und Intervallmeldungen zur Solarleistung eine Sonne. Du kannst stattdessen eines von zwölf eingebetteten Symbolen auswählen, **Ohne Icon** wählen oder über **Eigene LaMetric-ID** die [Icon-Galerie](https://developer.lametric.com/icons) öffnen. Gib die ID mit `i` für ein Standbild oder `a` für eine Animation ein. Eine reine Zahl gilt als Standbild. Die Live-Vorschau zeigt das Icon neben dem aktuellen Text. Eingebaute Icons funktionieren offline. Für eine eigene ID lädt der Symcon-Server das Vorschaubild über HTTPS von developer.lametric.com. Dabei übermittelt er nur die Icon-ID, keine Meldung oder Zugangsdaten. Ist das Bild nicht verfügbar, zeigt die Vorschau die ID und den Text. Die Vorschau simuliert keine Laufschrift.
+   Beim Bearbeiten eines Melders unter **LaMetric → Icon** zeigt **Automatisch** den aktuellen Vorschlag. Auch bestehende Melder verwenden diese Voreinstellung. Zum Beispiel bekommen Batterien ein Batteriesymbol, Wassersensoren einen Tropfen und Intervallmeldungen zur Solarleistung eine Sonne. Du kannst stattdessen eines von zwölf eingebetteten Symbolen auswählen, **Ohne Icon** wählen oder über **Eigene LaMetric-ID** die [Icon-Galerie](https://developer.lametric.com/icons) öffnen. Gib die ID mit `i` für ein Standbild oder `a` für eine Animation ein. Eine reine Zahl gilt als Standbild. Die Live-Vorschau zeigt das Icon neben dem aktuellen Text. Eingebaute Icons funktionieren offline. Für eine eigene ID lädt der Symcon-Server das Vorschaubild über HTTPS von developer.lametric.com. Dabei übermittelt er nur die Icon-ID, keine Meldung oder Zugangsdaten. Ist das Bild nicht verfügbar, zeigt die Vorschau die ID und den Text. Die Vorschau simuliert keine Laufschrift.
 
    Unter **Anzeigedauer** wählst du 1, 2, 3, 5 oder 10 Durchläufe. Standard ist ein Durchlauf. Mit **Bis zur Bestätigung an der Uhr** bleibt die Meldung sichtbar, bis sie quittiert wird. Die Dauer eines Durchlaufs hängt von der Textlänge ab. Der Ton wird einmal abgespielt. **LaMetric testen** verwendet die aktuellen Einstellungen einschliesslich der [Durchläufe](https://lametric-documentation.readthedocs.io/en/latest/reference-docs/device-notifications.html). Die Anzeigedauer in der Symcon-Kachel bleibt unabhängig davon.
 
-   Im Regel-Editor unter **LaMetric → Hinweiston** wählst du einen der [integrierten LaMetric-Töne](https://lametric-documentation.readthedocs.io/en/latest/reference-docs/device-notifications.html). **LaMetric testen** spielt die aktuelle Auswahl einmal mit dem Anzeigetext ab. Neue und bestehende Regeln starten mit **Ohne Ton**. Entwarnungen bleiben stumm. Der Push-Ton ist unabhängig davon.
+   Beim Bearbeiten eines Melders unter **LaMetric → Hinweiston** wählst du einen der [integrierten LaMetric-Töne](https://lametric-documentation.readthedocs.io/en/latest/reference-docs/device-notifications.html). **LaMetric testen** spielt die aktuelle Auswahl einmal mit dem Anzeigetext ab. Neue und bestehende Melder starten mit **Ohne Ton**. Entwarnungen bleiben stumm. Der Push-Ton ist unabhängig davon.
 2. **Voice Monkey** — die voreingestellte URL `https://api-v3.voicemonkey.io/announce` verwenden, API-Token eintragen. Prüfung und Test funktionieren sofort mit den aktuellen Formulareingaben. Mit **Token prüfen und Lautsprecher laden** rufst du die [Geräteliste](https://voicemonkey.io/docs/api/devices) ohne Ansage ab. Die Liste zeigt alle gefundenen Lautsprecher. Markiere eine Zeile und klicke auf **Testansage senden**. Nur dieser Lautsprecher erhält die Testansage. Mit **Übernehmen** speicherst du die Geräteliste.
 
-   **In jeder Regel** wählst du unter **Über Voice Monkey ansagen** bis zu zehn Lautsprecher aus. Regeltests und automatische Ansagen verwenden ausschließlich diese Geräte. Wenn kein Lautsprecher ausgewählt ist oder ein gewähltes Gerät fehlt, bleibt die Ansage aus. Prüfe nach dem Update auch ältere Regeln, die bisher die globale Auswahl verwendet haben.
+   **In jedem Melder** wählst du unter **Über Voice Monkey ansagen** bis zu zehn Lautsprecher aus. Kanaltests und automatische Ansagen verwenden ausschließlich diese Geräte. Wenn kein Lautsprecher ausgewählt ist oder ein gewähltes Gerät fehlt, bleibt die Ansage aus. Prüfe nach dem Update auch ältere Melder, die bisher die globale Auswahl verwendet haben.
 
    Voice Monkey zählt jeden Lautsprecher als eigene Anfrage. Die Sprachausgabe übermittelt den Meldungstext samt enthaltenen Geräte- und Ortsangaben an Voice Monkey. Nur vertrauenswürdige URLs verwenden. Token gehören ins Passwortfeld, nicht in die URL. [Announcement API](https://voicemonkey.io/docs/api/announcement)
-   Verwalte die Geräte in Voice Monkey. Nach Änderungen die Liste neu laden und übernehmen. Entfernte Geräte verschwinden bei erfolgreichem Neuladen. Prüfe danach die Regeln, die solche Geräte verwenden.
+   Verwalte die Geräte in Voice Monkey. Nach Änderungen die Liste neu laden und übernehmen. Entfernte Geräte verschwinden bei erfolgreichem Neuladen. Prüfe danach die Melder, die solche Geräte verwenden.
 
-   **Schlüssel prüfen** liest nur den [LaMetric-Gerätestatus](https://lametric-documentation.readthedocs.io/en/latest/reference-docs/device-state.html). **Testnachricht senden** zeigt eine Nachricht auf LaMetric an. **Testansage senden** spricht auf dem markierten Lautsprecher. Beide Tests sind unabhängig von Regeln.
+   **Schlüssel prüfen** liest nur den [LaMetric-Gerätestatus](https://lametric-documentation.readthedocs.io/en/latest/reference-docs/device-state.html). **Testnachricht senden** zeigt eine Nachricht auf LaMetric an. **Testansage senden** spricht auf dem markierten Lautsprecher. Beide Tests sind unabhängig von Meldern.
 
-3. Übernehmen und die Regel öffnen. Jede konfigurierte Ausgabe hat einen eigenen Schalter. Push, LaMetric, Sprache, E-Mail und SMS lassen sich frei kombinieren. Nur Push benötigt eine Ziel-Visu. Beispiel Waschmaschine: Gruppe **Fertigmelder**, Push einschalten, **Auf LaMetric anzeigen** und **Über Voice Monkey ansagen** aktivieren.
-4. Teste die gewünschte Ausgabe direkt in der Regel. Der Test versendet eine echte Nachricht. Eine Bestätigung von Voice Monkey bedeutet, dass der Dienst die Ansage angenommen hat.
+3. Übernehmen und den Melder öffnen. Jede konfigurierte Ausgabe hat einen eigenen Schalter. Push, LaMetric, Sprache, E-Mail und SMS lassen sich frei kombinieren. Nur Push benötigt eine Ziel-Visu. Beispiel Waschmaschine: Gruppe **Fertigmelder**, Push einschalten, **Auf LaMetric anzeigen** und **Über Voice Monkey ansagen** aktivieren.
+4. Teste die gewünschte Ausgabe direkt im Melder. Der Test versendet eine echte Nachricht. Eine Bestätigung von Voice Monkey bedeutet, dass der Dienst die Ansage angenommen hat.
 
 ### Voice Monkey V3 ist verbunden, aber es bleibt still
 
@@ -282,15 +282,15 @@ Die Annahme durch die API bestätigt keine Wiedergabe. Öffne [Speakers](https:/
 
 **Herstellerportale** — Im [LaMetric-Entwicklerportal](https://developer.lametric.com/) findest du den API-Schlüssel unter **User → My Devices**. In der [Voice-Monkey-Konsole](https://app.voicemonkey.io/) verwaltest du Geräte und Zugangsdaten. Für Abrechnung und Tarifwechsel öffne dort **Settings → Billing**. Die [Preisübersicht](https://voicemonkey.io/pricing) zeigt die verfügbaren Tarife. Die Schaltflächen öffnen nur die Herstellerseiten.
 
-Die Schlüsselfelder sind maskiert. Schütze Instanzkonfiguration und Sicherungen vor fremdem Zugriff. Die Zugangsdaten liegen als Symcon-Eigenschaften vor. Neue Ausgaben sind bei bestehenden Regeln ausgeschaltet. Der manuelle Gruppenalarm bleibt auf die globalen Visus beschränkt.
+Die Schlüsselfelder sind maskiert. Schütze Instanzkonfiguration und Sicherungen vor fremdem Zugriff. Die Zugangsdaten liegen als Symcon-Eigenschaften vor. Neue Ausgaben sind bei bestehenden Meldern ausgeschaltet. Der manuelle Gruppenalarm bleibt auf die globalen Visus beschränkt.
 
 ## Mehrere Empfänger
 
-Wähle beispielsweise oben die Telefon- und die Tablet-Visu aus. Alle aktiven Regeln senden an beide. Um ein Ziel für alle Regeln zu entfernen, lösche seine Zeile in der globalen Liste.
+Wähle beispielsweise oben die Telefon- und die Tablet-Visu aus. Alle aktiven Melder senden an beide. Um ein Ziel für alle Melder zu entfernen, lösche seine Zeile in der globalen Liste.
 
-**Umstieg von Einzelzielen** – Die Liste startet leer. Das bisherige Standardziel und Ziele aus einzelnen Regeln werden ignoriert. Prüfe die aktiven Regeln und wähle die gemeinsamen Empfänger einmal neu aus. Ohne gültige Ziele erfolgt kein Versand.
+**Umstieg von Einzelzielen** – Die Liste startet leer. Das bisherige Standardziel und Ziele aus einzelnen Meldern werden ignoriert. Prüfe die aktiven Melder und wähle die gemeinsamen Empfänger einmal neu aus. Ohne gültige Ziele erfolgt kein Versand.
 
-Pro Regel wird jede Visu nur einmal angesprochen. Ist dasselbe Gerät bei mehreren ausgewählten Visus registriert, kann es dennoch mehrere Nachrichten erhalten.
+Pro Melder wird jede Visu nur einmal angesprochen. Ist dasselbe Gerät bei mehreren ausgewählten Visus registriert, kann es dennoch mehrere Nachrichten erhalten.
 
 Der Versandstatus gilt je Ziel. Ein fehlerhaftes Ziel blockiert die anderen nicht. Bei einer bereits erfüllten Bedingung kann eine neu hinzugefügte Visu eine erste Meldung erhalten.
 
@@ -310,12 +310,12 @@ Für negative Werte das normale Minuszeichen eingeben, etwa `-15`. **Ein/Aus** g
 - **Platzhalter** in Titel und Nachricht sind `{name}` (Variablenname), `{wert}` (Zustandsname, sonst Wert oder Ein/Aus), `{roh}` (Rohwert) und `{zeit}` (Uhrzeit). Der Titel einschliesslich Meldungsart wird auf 32 Zeichen und der Text auf 256 Zeichen begrenzt.
 - Jede Meldung wird einmal beim Eintreten der Bedingung versendet. Erst nach dem Ende des Zustands kann sie erneut auslösen. Eine automatische Batterie-Leermeldung kann auf eine Warnung folgen.
 - **Entwarnung** wird beim Ende der Bedingung nach erfolgreichem Versand gesendet. Ein leeres Feld deaktiviert sie.
-- Änderungen werden direkt verarbeitet. Ein zusätzlicher 15-Sekunden-Timer prüft fällige Meldungen. Identische Regeln teilen sich einen Versandstatus. Bearbeitete Regeln starten neu. Versandfehler erscheinen im Symcon-Log.
-- Für einen ersten Praxistest eine ausgeschaltete Testvariable wählen, Bedingung Ein setzen. Die Regel aktivieren und speichern. Beim Einschalten sollte genau eine Meldung eintreffen. Beim Ausschalten folgt die optionale Entwarnung.
+- Änderungen werden direkt verarbeitet. Ein zusätzlicher 15-Sekunden-Timer prüft fällige Meldungen. Identische Melder teilen sich einen Versandstatus. Bearbeitete Melder starten neu. Versandfehler erscheinen im Symcon-Log.
+- Für einen ersten Praxistest eine ausgeschaltete Testvariable wählen, **Gleich** und den Zustand **Ein** auswählen. Den Melder aktivieren und speichern. Beim Einschalten sollte genau eine Meldung eintreffen. Beim Ausschalten folgt die optionale Entwarnung.
 
 ## Entwicklung
 
-`php -n tests/test.php` prüft die Regellogik mit simulierten Symcon-Funktionen ohne Nachrichtenversand. Die Tests ersetzen keinen Praxistest in der Konsole und auf dem Endgerät.
+`php -n tests/test.php` prüft den Melderlogik mit simulierten Symcon-Funktionen ohne Nachrichtenversand. Die Tests ersetzen keinen Praxistest in der Konsole und auf dem Endgerät.
 
 Bis zur Veröffentlichung bleibt die Version auf 1.0 ohne laufende Revision. Während der Inbetriebnahme erhalten `main`, `beta` und `development` denselben Stand. Nach erfolgreichem Praxistest erfolgen weitere Änderungen nur auf `development`.
 

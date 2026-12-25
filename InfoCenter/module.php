@@ -526,7 +526,7 @@ class InfoCenter extends IPSModuleStrict
             $options[] = ['caption'=>$caption, 'value'=>$key];
         }
         if ($interval && in_array($v['VariableType'], [1,2], true)) {
-            $options[] = ['caption'=>'Regelmässig nach Intervall', 'value'=>'Intervall'];
+            $options[] = ['caption'=>'Nach Zeitintervall', 'value'=>'Intervall'];
         }
         return $options;
     }
@@ -784,7 +784,7 @@ class InfoCenter extends IPSModuleStrict
         $buttons = [
             'Clear'=>['Push', 'Push testen', $Push, 'Testnachricht an die gespeicherten Ziel-Visus senden?'],
             'DisplayClear'=>['Display', 'LaMetric testen', $Display, 'Testnachricht auf LaMetric anzeigen?'],
-            'SpeechClear'=>['Speech', 'Testansage senden', $Speech, 'Testansage an die in dieser Regel ausgewählten Lautsprecher senden?'],
+            'SpeechClear'=>['Speech', 'Testansage senden', $Speech, 'Testansage an die in diesem Melder ausgewählten Lautsprecher senden?'],
             'MailClear'=>['Mail','E-Mail testen',$mail,'Testmail über die hier eingeschalteten SMTP-Instanzen senden?'],
             'SMSClear'=>['SMS','SMS testen',$sms,'Kostenpflichtige Test-SMS an alle hier eingeschalteten Empfänger senden?']
         ];
@@ -1389,7 +1389,7 @@ class InfoCenter extends IPSModuleStrict
         if (count($ids) > 10) {
             $this->UpdateFormField('Speaker'.bin2hex($ids[10]), 'value', false);
             array_splice($ids, 10);
-            echo 'Maximal zehn Lautsprecher pro Regel.';
+            echo 'Maximal zehn Lautsprecher pro Melder.';
         }
         $selection = ['ToVoiceMonkey'=>true];
         for ($i = 1; $i <= 10; $i++) {
@@ -1504,7 +1504,7 @@ class InfoCenter extends IPSModuleStrict
             $ids = array_keys(array_filter(array_replace($selected, $rule['_checked'])));
             if ($speech) {
                 if (count($ids) > 10) {
-                    return 'Maximal zehn Lautsprecher pro Regel.';
+                    return 'Maximal zehn Lautsprecher pro Melder.';
                 }
                 for ($i = 1; $i <= 10; $i++) {
                     $rule['VoiceTarget'.$i] = (string) ($ids[$i-1] ?? '');
@@ -1532,7 +1532,7 @@ class InfoCenter extends IPSModuleStrict
         $rule = $this->withMailSelection(json_decode($Row, true, 512, JSON_THROW_ON_ERROR)) + $defaults;
         $this->restoreMessageTexts($rule, $defaults);
         if (!$rule['Source'] || !IPS_VariableExists((int) $rule['Source'])) {
-            return 'Bitte eine Regel mit gültiger Variable und Nachricht auswählen.';
+            return 'Bitte einen Melder mit gültiger Variable und Nachricht auswählen.';
         }
         $rule['Test'] = true;
         $source = (int) $rule['Source'];
@@ -2079,7 +2079,7 @@ class InfoCenter extends IPSModuleStrict
         }
         $skip = $configured + $hidden;
         if (!$rules && $saved && ($Selection > 0 || $picked || $bulk !== null)) {
-            $this->UpdateFormField('DetectionStatus', 'caption', 'Regelliste leer, aber gespeicherte Regeln vorhanden. Bitte Änderungen zuerst speichern oder die Instanz neu öffnen.');
+            $this->UpdateFormField('DetectionStatus', 'caption', 'Melderliste leer, aber gespeicherte Melder vorhanden. Bitte Änderungen zuerst speichern oder die Instanz neu öffnen.');
             return;
         }
         $names = $this->searchNames();
@@ -2355,7 +2355,7 @@ class InfoCenter extends IPSModuleStrict
             return [$id];
         }
         if (($rule['VoiceTarget1'] ?? '') === '') {
-            throw new RuntimeException('Bitte in dieser Regel mindestens einen Lautsprecher auswählen.');
+            throw new RuntimeException('Bitte in diesem Melder mindestens einen Lautsprecher auswählen.');
         }
         $known = $this->speakerOptions();
         $ids = [];
@@ -2365,7 +2365,7 @@ class InfoCenter extends IPSModuleStrict
                 continue;
             }
             if (!isset($known[$id])) {
-                throw new RuntimeException('Lautsprecher nicht verfügbar. Bitte Auswahl in der Regel prüfen.');
+                throw new RuntimeException('Lautsprecher nicht verfügbar. Bitte Auswahl im Melder prüfen.');
             }
             $ids[] = $id;
         }
@@ -2631,7 +2631,7 @@ class InfoCenter extends IPSModuleStrict
             $missing = count(array_diff_key($this->speakerOptions(), $rows));
             $this->UpdateFormField('VoiceSpeakers', 'values', json_encode(array_values($rows), JSON_THROW_ON_ERROR));
             return 'Voice Monkey – Token OK. ' . count($rows) . ' Lautsprecher gefunden.' .
-                ($missing ? ' Nicht mehr gefunden: ' . $missing . '. Regeln prüfen und Geräteliste übernehmen.' : '');
+                ($missing ? ' Nicht mehr gefunden: ' . $missing . '. Melder prüfen und Geräteliste übernehmen.' : '');
         } catch (Throwable $e) {
             return 'Prüfung fehlgeschlagen – ' . $e->getMessage();
         }
@@ -2680,10 +2680,10 @@ class InfoCenter extends IPSModuleStrict
             return 'Unter Nachrichtenkanäle → SMS eine SMS-Instanz auswählen und übernehmen.';
         }
         if (empty($r['SMSKey'])) {
-            return 'In der Regel mindestens einen SMS-Empfänger einschalten.';
+            return 'Im Melder mindestens einen SMS-Empfänger einschalten.';
         }
         if (!isset($this->smsRecipients()[$r['SMSKey']])) {
-            return 'SMS-Nummer geändert oder entfernt. Empfänger in der Regel neu auswählen.';
+            return 'SMS-Nummer geändert oder entfernt. Empfänger im Melder neu auswählen.';
         }
         return trim($r['SMSText']) === '' ? 'SMS-Text fehlt.' : '';
     }
@@ -2710,7 +2710,7 @@ class InfoCenter extends IPSModuleStrict
     private function mailError(array $r): string
     {
         if (!$r['MailID'] && $this->enabledMailIDs()) {
-            return 'Bitte in der Regel mindestens eine aktive SMTP-Instanz einschalten.';
+            return 'Bitte im Melder mindestens eine aktive SMTP-Instanz einschalten.';
         }
         if ($this->channel((int) $r['MailID']) !== 'SMTP') {
             return 'Bitte unter Nachrichtenkanäle → E-Mail (SMTP) eine gültige SMTP-Instanz auswählen und übernehmen.';
@@ -2920,7 +2920,8 @@ class InfoCenter extends IPSModuleStrict
 
     public function CheckRules(): string
     {
-        return $this->ruleErrors($count) ?: $count . ' aktive Regeln geprüft. Keine Fehler.';
+        $errors = $this->ruleErrors($count);
+        return $errors ?: ($count === 1 ? '1 aktiver Melder' : $count . ' aktive Melder') . ' geprüft. Keine Fehler.';
     }
 
     private function ruleErrors(?int &$count = null): string
