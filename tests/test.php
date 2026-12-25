@@ -1038,8 +1038,10 @@ $editorModule->rules=[
 $table=json_decode($editorModule->GetConfigurationForm(),true)['elements'][0];
 $cols=array_column($table['columns'],null,'name');
 check($cols['Enabled']['add']===true,'Manuell hinzugefügte Melder sind standardmässig aktiv');
+$visibleWidths=array_column(array_filter($cols,static fn($col)=>$col['visible']??true),'width','name');
+check(array_keys($visibleWidths,'auto',true)===['MessagePreview'] && (int)$visibleWidths['Source']>=280 && array_sum(array_map('intval',$visibleWidths))<=1300,'Nur die Nachricht nutzt den Restplatz, Variable bleibt breit');
 check($cols['Limit']['caption']==='Grenzwert','Melderliste kennzeichnet den Grenzwert');
-check(!$cols['Body']['visible'] && !$cols['MessagePreview']['save'] && $cols['MessagePreview']['width']==='420px','Breite Nachrichtenspalte ohne gespeicherte Vorschau');
+check(!$cols['Body']['visible'] && !$cols['MessagePreview']['save'] && $cols['MessagePreview']['width']==='auto','Breite Nachrichtenspalte ohne gespeicherte Vorschau');
 check(array_column($table['values'],'MessagePreview')===['Kontakt Fenster Ankleide · Offen','Anzeige Offen','Ansage Offen'],'Aufgelöste Vorschau pro Kanal in der Liste');
 check($table['values'][0]['Body']==='Kontakt {gerät} · {wert}','Originalvorlage bleibt editierbar');
 check(!$cols['AutoPush']['visible'] && !$cols['ChannelPreview']['save'] && array_column($table['values'],'ChannelPreview')===['Push','LaMetric','Voice Monkey'],'Nachrichtenkanäle je Melder statt einzelner Push-Spalte');
@@ -1052,6 +1054,12 @@ $channelTest->rules=[
 ];
 $displayRows=json_decode($channelTest->GetConfigurationForm(),true)['elements'][0]['values'];
 check(array_column($displayRows,'ChannelPreview')===['Nur Kachel','E-Mail','Push · LaMetric · Voice Monkey · E-Mail','Keine Ausgabe'],'Kanalkombinationen und reine Kachelanzeige unterscheiden');
+$channelWidth=static fn($module)=>array_column(json_decode($module->GetConfigurationForm(),true)['elements'][0]['columns'],'width','name')['ChannelPreview'];
+check($channelWidth($channelTest)==='305px','Platz für vier Kanäle');
+$channelTest->rules[2]['ToSMS']=true;
+check($channelWidth($channelTest)==='350px','Platz für fünf Kanäle');
+$channelTest->rules[2]['ToSMS']=$channelTest->rules[2]['ToMail']=false;
+check($channelWidth($channelTest)==='240px','Schmalere Kanalspalte bei drei Kanälen');
 $channelRows=$table['values'];
 $channelRows[0]['ToMail']=true;
 $runEditor($table['onEdit'],['Rules'=>$channelRows]);

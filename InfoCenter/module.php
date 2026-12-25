@@ -387,12 +387,12 @@ class InfoCenter extends IPSModuleStrict
         $defaults = $this->ruleDefaults();
         $position = array_search('AutoPush', array_column($form['elements'][0]['columns'], 'name'), true);
         array_splice($form['elements'][0]['columns'], $position, 0, [[
-            'name'=>'ChannelPreview', 'caption'=>'Nachrichtenkanäle', 'width'=>'310px',
+            'name'=>'ChannelPreview', 'caption'=>'Nachrichtenkanäle', 'width'=>'240px',
             'add'=>'', 'visible'=>true, 'save'=>false
         ]]);
         $form['elements'][0]['columns'][$position + 1]['add'] = $this->hasPushTarget();
         $form['elements'][0]['columns'][] = [
-            'name'=>'MessagePreview', 'caption'=>'Nachricht', 'width'=>'420px',
+            'name'=>'MessagePreview', 'caption'=>'Nachricht', 'width'=>'auto',
             'add'=>'', 'visible'=>true, 'save'=>false
         ];
         $changed = false;
@@ -421,6 +421,16 @@ class InfoCenter extends IPSModuleStrict
             $row['MessagePreview'] = $this->listMessage($row);
         }
         unset($row);
+        // Leave the remaining space to the message, even with four or five active channels.
+        foreach ($rows as $entry) {
+            $separators = substr_count($entry['ChannelPreview'], ' · ');
+            if ($separators >= 3) {
+                $form['elements'][0]['columns'][$position]['width'] = $separators === 4 ? '350px' : '305px';
+                if ($separators === 4) {
+                    break;
+                }
+            }
+        }
         $form['elements'][0]['values'] = $rows;
         $form['elements'][4]['items'][4]['items'][0]['values'] = $this->mailList();
         $errors = $this->ruleErrors();

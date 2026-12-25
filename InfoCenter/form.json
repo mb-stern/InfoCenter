@@ -44,7 +44,7 @@
                     "name": "Source",
                     "caption": "Variable",
                     "add": 0,
-                    "width": "170px",
+                    "width": "290px",
                     "visible": true,
                     "edit": {
                         "type": "SelectVariable"
@@ -55,7 +55,7 @@
                     "caption": "Gruppe",
                     "add": "",
                     "visible": true,
-                    "width": "185px",
+                    "width": "170px",
                     "edit": {
                         "type": "ValidationTextBox"
                     }
@@ -104,7 +104,7 @@
                     "name": "Priority",
                     "caption": "Meldungsart",
                     "add": "Info",
-                    "width": "100px",
+                    "width": "108px",
                     "visible": true,
                     "edit": {
                         "type": "Select",
@@ -128,7 +128,7 @@
                     "name": "Sound",
                     "caption": "Ton",
                     "add": "bell",
-                    "width": "85px",
+                    "width": "70px",
                     "visible": true,
                     "edit": {
                         "type": "Select",
@@ -216,7 +216,7 @@
                     "name": "Op",
                     "caption": "Bedingung",
                     "add": "Ein",
-                    "width": "135px",
+                    "width": "100px",
                     "visible": true,
                     "edit": {
                         "type": "ValidationTextBox"
@@ -226,7 +226,7 @@
                     "name": "Limit",
                     "caption": "Grenzwert",
                     "add": "",
-                    "width": "110px",
+                    "width": "95px",
                     "visible": true,
                     "edit": {
                         "type": "ValidationTextBox"
@@ -236,7 +236,7 @@
                     "name": "Title",
                     "caption": "Titel",
                     "add": "Symcon",
-                    "width": "105px",
+                    "width": "135px",
                     "visible": true,
                     "edit": {
                         "type": "ValidationTextBox"
