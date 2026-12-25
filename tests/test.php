@@ -1923,3 +1923,42 @@ check($compare->invoke($m,$alarmRule,'UNKNOWN'),'Unbekannter Code bleibt sichtba
 $gate=new ReflectionMethod(InfoCenter::class,'conditionMet');
 check($gate->invoke($m,['GateID'=>9502,'GateOp'=>'=','GateValue'=>'NO ALARM']),'Textassoziation auch in Zusatzbedingungen');
 
+$testProfiles['Phases']=['Associations'=>[['Value'=>0,'Name'=>'Bereit'],['Value'=>3,'Name'=>'Fertig']]];
+$samples[9510]=['VariableType'=>0,'VariableCustomPresentation'=>['OPTIONS'=>json_encode([
+    ['Value'=>false,'Caption'=>'Offen'],['Value'=>true,'Caption'=>'Geschlossen']
+])]];
+$samples[9511]=['VariableType'=>1,'VariableCustomProfile'=>'Phases'];
+$samples[9512]=['VariableType'=>2,'VariablePresentation'=>['INTERVALS_ACTIVE'=>true,'OPTIONS'=>'[]','INTERVALS'=>json_encode([
+    ['IntervalMinValue'=>1.5,'IntervalMaxValue'=>3.5,'ConstantActive'=>true,'ConstantValue'=>'Normal'],
+    ['IntervalMinValue'=>4,'IntervalMaxValue'=>6,'ConstantActive'=>false,'ConstantValue'=>'Inaktiv']
+])]];
+$samples[9513]=['VariableType'=>2,'VariablePresentation'=>['OPTIONS'=>[['Value'=>2.5,'Caption'=>'Mittel']]]];
+$validateGate=new ReflectionMethod(InfoCenter::class,'conditionError');
+foreach ([
+    [9510,false,'=','Offen',true], [9510,true,'!=','Geschlossen',false], [9510,false,'=','0',true],
+    [9511,3,'=','Fertig',true], [9511,0,'!=','Bereit',false], [9511,3,'>','2',true],
+    [9512,2.5,'=','Normal',true], [9512,3.5,'Status 1.5','',true], [9512,1.5,'Status 1.5','',true],
+    [9512,3.51,'Status 1.5','',false], [9512,2.5,'=','1,5',false], [9512,2.5,'<=','2,5',true],
+    [9513,2.5,'=','Mittel',true], [9502,'FF','!=','NO ALARM',false]
+] as [$id,$value,$op,$limit,$expected]) {
+    $m=new InfoCenter();
+    $out=[];
+    $values[$id]=$value;
+    $row=['GateID'=>$id,'GateOp'=>$op,'GateValue'=>$limit];
+    $description=$id.' '.json_encode($value).' '.$op.' '.$limit;
+    check($validateGate->invoke($m,$row)==='' && $gate->invoke($m,$row)===$expected,'Zusatzbedingung '.$description);
+    $m->rules=[['Source'=>$id,'Op'=>$op,'Limit'=>$limit,'Body'=>'{wert} / {roh}']+$alarmRule];
+    $m->ApplyChanges();
+    $m->Tick();
+    check($m->status===102 && count($out)===(int) $expected,'Melder '.$description);
+    if ($id===9512 && $value===2.5 && $expected) {
+        check(str_contains($out[0][2],'Normal / 2.5'),'Bereich und Rohwert in Nachricht');
+    }
+}
+foreach ([['!=','Unbekannt'],['>','Normal'],['=','Inaktiv']] as [$op,$limit]) {
+    $row=['GateID'=>9512,'GateOp'=>$op,'GateValue'=>$limit];
+    check($validateGate->invoke($m,$row)!=='' && !$gate->invoke($m,$row),'Ungültiger Vergleich blockiert '.$op.' '.$limit);
+}
+check(editor(9512,'Status 1.5')['Op']['options'][0]['caption']==='Normal (1.5 bis 3.5)','Beschrifteter Wertebereich im Editor');
+check(editor(9510,'=')['Limit']['visible'],'Freier Vergleich für Schalter');
+

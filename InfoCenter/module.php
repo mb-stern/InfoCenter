@@ -168,7 +168,7 @@ class InfoCenter extends IPSModuleStrict
                     $groups[$name]['invalid']++;
                     continue;
                 }
-                $labels = $this->labelsFor($variable);
+                $labels = $this->labelsFor($variable, $value);
                 $key = is_bool($value) ? (string) (int) $value : (string) $value;
                 $display = $labels[$key] ?? (is_bool($value) ? ($value ? 'Ein' : 'Aus') : (string) $value);
                 if (str_starts_with($rule['BatteryMode'], 'Matter')) {
@@ -450,16 +450,17 @@ class InfoCenter extends IPSModuleStrict
         return json_encode($form);
     }
 
-    private function labelsFor(array $v): array
+    private function labelsFor(array $v, mixed $current = null, ?array &$ranges = null): array
     {
         $presentation = ($v['VariableCustomPresentation'] ?? []) ?: ($v['VariablePresentation'] ?? []);
         $profile = $presentation['PROFILE'] ?? ($presentation ? '' : (($v['VariableCustomProfile'] ?? '') ?: ($v['VariableProfile'] ?? '')));
-        $entries = $presentation['OPTIONS'] ?? [];
-        if (!empty($presentation['INTERVALS_ACTIVE']) && !$entries) {
-            $entries = $presentation['INTERVALS'] ?? [];
-        }
-        if (is_string($entries)) {
-            $entries = json_decode($entries, true) ?: [];
+        $ranges = [];
+        $decode = static function ($entries): array {
+            return is_array($entries) ? $entries : (array) json_decode((string) $entries, true);
+        };
+        $entries = $decode($presentation['OPTIONS'] ?? []);
+        if (!$entries && !empty($presentation['INTERVALS_ACTIVE'])) {
+            $entries = $decode($presentation['INTERVALS'] ?? []);
         }
         if (!$entries && $profile !== '' && IPS_VariableProfileExists($profile)) {
             $entries = IPS_GetVariableProfile($profile)['Associations'] ?? [];
@@ -469,7 +470,18 @@ class InfoCenter extends IPSModuleStrict
             $value = $entry['Value'] ?? $entry['IntervalMinValue'] ?? null;
             $caption = trim((string) ($entry['Caption'] ?? $entry['Name'] ?? $entry['ConstantValue'] ?? ''));
             if ($caption !== '' && $value !== null) {
-                $labels[(string) (is_bool($value) ? (int) $value : $value)] = $caption;
+                $key = (string) (is_bool($value) ? (int) $value : $value);
+                if (isset($entry['IntervalMinValue'])) {
+                    $max = $entry['IntervalMaxValue'] ?? $value;
+                    if (!($entry['ConstantActive'] ?? true) || !is_numeric($value) || !is_numeric($max) || $max < $value) {
+                        continue;
+                    }
+                    $ranges[$key] = $max;
+                    if (is_numeric($current) && $current >= $value && $current <= $max) {
+                        $labels[(string) $current] ??= $caption;
+                    }
+                }
+                $labels[$key] = $caption;
             }
         }
         return $labels;
@@ -481,19 +493,21 @@ class InfoCenter extends IPSModuleStrict
             return [['caption'=>'Zuerst Variable auswählen', 'value'=>'Ein']];
         }
         $v = IPS_GetVariable($id);
-        $labels = $this->labelsFor($v);
+        $labels = $this->labelsFor($v, null, $ranges);
+        $options = [];
         if ($v['VariableType'] === 0) {
-            return [
+            $options = [
                 ['caption'=>$labels[1] ?? 'Ein', 'value'=>'Ein'],
                 ['caption'=>$labels[0] ?? 'Aus', 'value'=>'Aus']
             ];
-        }
-        $options = [];
-        foreach ($labels as $value => $caption) {
-            $options[] = ['caption'=>$caption . ' (' . $value . ')', 'value'=>'Status ' . $value];
+        } else {
+            foreach ($labels as $value => $caption) {
+                $bounds = isset($ranges[$value]) ? $value . ' bis ' . $ranges[$value] : $value;
+                $options[] = ['caption'=>$caption . ' (' . $bounds . ')', 'value'=>'Status ' . $value];
+            }
         }
         $ops = ['='=>'Gleich', '!='=>'Ungleich'];
-        if ($v['VariableType'] !== 3) {
+        if (in_array($v['VariableType'], [1,2], true)) {
             $ops += ['<'=>'Kleiner als', '<='=>'Kleiner oder gleich', '>'=>'Grösser als', '>='=>'Grösser oder gleich'];
         }
         foreach ($ops as $key => $caption) {
@@ -945,11 +959,7 @@ class InfoCenter extends IPSModuleStrict
                     $r['GroupName'] = $this->groupName($r);
                     $this->applyGroupMode($r);
                     $r['Finish'] = $r['GroupName'] === 'Fertigmelder' || $r['Finish'];
-                    if (str_starts_with($r['Op'], 'Status ')) {
-                        $r['Limit'] = substr($r['Op'], 7);
-                        $r['Op'] = '=';
-                        $r['BatteryMode'] = 'Manuell';
-                    }
+                    $this->normalizeStatus($r);
                     if (($this->condition($r, $value)[1] ?? false)) {
                         $r['Priority'] = 'Alarm';
                     }
@@ -1434,11 +1444,7 @@ class InfoCenter extends IPSModuleStrict
         $rule['GroupName'] = $this->groupName($rule);
         $this->applyGroupMode($rule);
         $rule['Finish'] = $rule['GroupName'] === 'Fertigmelder' || $rule['Finish'];
-        if (str_starts_with($rule['Op'], 'Status ')) {
-            $rule['Limit'] = substr($rule['Op'], 7);
-            $rule['Op'] = '=';
-            $rule['BatteryMode'] = 'Manuell';
-        }
+        $this->normalizeStatus($rule);
         $value = GetValue((int) $rule['Source']);
         $results = [];
         $targets = array_unique(array_map('intval', json_decode($Targets, true, 512, JSON_THROW_ON_ERROR)));
@@ -2181,11 +2187,7 @@ class InfoCenter extends IPSModuleStrict
             $this->applyGroupMode($row);
             $row['Finish'] = $row['GroupName'] === 'Fertigmelder' || $row['Finish'];
             unset($row['CustomGroup']);
-            if (str_starts_with($row['Op'], 'Status ')) {
-                $row['Limit'] = substr($row['Op'], 7);
-                $row['Op'] = '=';
-                $row['BatteryMode'] = 'Manuell';
-            }
+            $this->normalizeStatus($row);
             if ($row['Enabled']) {
                 // Track delivery independently for each selected destination.
                 $destinations = $this->destinations($row, $targets);
@@ -2658,9 +2660,8 @@ class InfoCenter extends IPSModuleStrict
         if (!in_array($op, array_column($this->choices($id), 'value'), true)) {
             return 'Vergleich der Zusatzbedingung prüfen.';
         }
-        if ($this->needsLimit($op) && IPS_GetVariable($id)['VariableType'] !== 3 &&
-            !is_numeric(str_replace(',', '.', $r['GateValue']))) {
-            return 'Zahl für die Zusatzbedingung eingeben.';
+        if ($this->needsLimit($op) && !$this->validLimit(IPS_GetVariable($id), $op, $r['GateValue'])) {
+            return 'Vergleichswert der Zusatzbedingung prüfen.';
         }
         return '';
     }
@@ -2687,11 +2688,45 @@ class InfoCenter extends IPSModuleStrict
             return false;
         }
         $value = GetValue($id);
-        $op = $r['GateOp'];
-        $compare = str_starts_with($op, 'Status ')
-            ? ['Op'=>'=', 'Limit'=>substr($op, 7)]
-            : ['Op'=>$op, 'Limit'=>$r['GateValue']];
-        return $value !== null && $this->matches($compare + ['Source'=>$id], $value);
+        $compare = ['Op'=>$r['GateOp'], 'Limit'=>$r['GateValue'], 'Source'=>$id];
+        $this->normalizeStatus($compare);
+        return $value !== null && $this->matches($compare, $value);
+    }
+
+    private function normalizeStatus(array &$r): void
+    {
+        if (!str_starts_with($r['Op'], 'Status ')) {
+            return;
+        }
+        $r['Limit'] = substr($r['Op'], 7);
+        $r['Op'] = '=';
+        $r['BatteryMode'] = 'Manuell';
+        $id = (int) $r['Source'];
+        if ($id && IPS_VariableExists($id)) {
+            $this->labelsFor(IPS_GetVariable($id), null, $ranges);
+            if (isset($ranges[$r['Limit']])) {
+                $r['Op'] = 'Bereich';
+            }
+        }
+    }
+
+    private function comparisonLabels(array $variable, mixed $current = null): array
+    {
+        $labels = $this->labelsFor($variable, $current);
+        return $variable['VariableType'] === 0 ? $labels + [0=>'Aus', 1=>'Ein'] : $labels;
+    }
+
+    private function validLimit(array $variable, string $op, string $limit): bool
+    {
+        $equality = in_array($op, ['=', '!='], true);
+        if ($variable['VariableType'] === 3) {
+            return $equality;
+        }
+        $number = str_replace(',', '.', $limit);
+        if (is_numeric($number)) {
+            return $variable['VariableType'] !== 0 || ($equality && in_array((float) $number, [0.0, 1.0], true));
+        }
+        return $equality && in_array($limit, $this->comparisonLabels($variable), true);
     }
 
     private function errorFor(array $r): string
@@ -2755,7 +2790,8 @@ class InfoCenter extends IPSModuleStrict
         if ($type === 3) {
             return in_array($r['Op'], ['=', '!='], true) ? '' : 'Text nur mit = oder != vergleichen';
         }
-        return is_numeric(str_replace(',', '.', $r['Limit'])) ? '' : 'Zahl als Vergleichswert eingeben';
+        return $this->validLimit(IPS_GetVariable((int) $r['Source']), $r['Op'], $r['Limit'])
+            ? '' : 'Zahl oder gültige Zustandsbezeichnung eingeben';
     }
 
     public function CheckRules(): string
@@ -2980,22 +3016,39 @@ class InfoCenter extends IPSModuleStrict
 
     private function matches(array $r, mixed $v): bool
     {
-        $limit = is_string($v) ? $r['Limit'] : (float) str_replace(',', '.', $r['Limit']);
-        if (is_string($v) && $v !== $limit && in_array($r['Op'], ['=', '!='], true)) {
-            // An explicit raw code wins if it is also the caption of another value.
-            $labels = $this->labelsFor(IPS_GetVariable((int) $r['Source']));
-            if (!array_key_exists($limit, $labels) && isset($labels[$v]) && $labels[$v] === $limit) {
-                $limit = $v;
-            }
+        $op = $r['Op'];
+        if ($op === 'Ein' || $op === 'Aus') {
+            return $v === ($op === 'Ein');
         }
-        $equal = is_string($v) ? $v === $limit : (float) $v === $limit;
-        return match ($r['Op']) {
-            'Ein' => $v === true, 'Aus' => $v === false,
-            '=' => $equal, '!=' => !$equal,
-            '>' => $v > $limit, '<' => $v < $limit,
-            '>=' => $v >= $limit, '<=' => $v <= $limit,
-            default => false
-        };
+        $limit = (string) $r['Limit'];
+        if ($op === 'Bereich') {
+            $this->labelsFor(IPS_GetVariable((int) $r['Source']), null, $ranges);
+            return isset($ranges[$limit]) && $v >= $limit && $v <= $ranges[$limit];
+        }
+        $number = str_replace(',', '.', $limit);
+        if (!is_string($v) && is_numeric($number)) {
+            $threshold = (float) $number;
+            return match ($op) {
+                '=' => (float) $v === $threshold, '!=' => (float) $v !== $threshold,
+                '>' => $v > $threshold, '<' => $v < $threshold,
+                '>=' => $v >= $threshold, '<=' => $v <= $threshold,
+                default => false
+            };
+        }
+        if (!in_array($op, ['=', '!='], true)) {
+            return false;
+        }
+        if ($v === $limit) {
+            return $op === '=';
+        }
+        $labels = $this->comparisonLabels(IPS_GetVariable((int) $r['Source']), $v);
+        if (!is_string($v) && !in_array($limit, $labels, true)) {
+            return false;
+        }
+        // A raw code takes precedence over the same caption on another value.
+        $key = (string) (is_bool($v) ? (int) $v : $v);
+        $equal = !array_key_exists($limit, $labels) && ($labels[$key] ?? null) === $limit;
+        return $op === '=' ? $equal : !$equal;
     }
 
     private function condition(array $r, mixed $value): ?array
@@ -3023,12 +3076,12 @@ class InfoCenter extends IPSModuleStrict
         if ($this->matches($r, $value)) {
             return false;
         }
-        if ($r['Op'] !== '=') {
+        if (!in_array($r['Op'], ['=', 'Bereich'], true)) {
             return true;
         }
-        $labels = $this->labelsFor(IPS_GetVariable((int) $r['Source']));
+        $labels = $this->labelsFor(IPS_GetVariable((int) $r['Source']), $value);
         $running = preg_grep('/^(läuft|aktiv|in betrieb|running|in progress|gestartet)$/iu', $labels);
-        return !$running || isset($running[(string) $value]);
+        return !$running || isset($running[(string) (is_bool($value) ? (int) $value : $value)]);
     }
 
     private function step(array $r, array &$s, mixed $value, int $now): void
@@ -3488,7 +3541,7 @@ class InfoCenter extends IPSModuleStrict
     {
         $id = (int) $r['Source'];
         $raw = is_bool($value) ? (string) (int) $value : (string) $value;
-        $labels = $this->labelsFor(IPS_GetVariable($id));
+        $labels = $this->labelsFor(IPS_GetVariable($id), $value);
         $reading = $this->reading($r, $value, $labels);
         $device = $this->deviceLabel($id);
         $mode = $r['BatteryMode'];
