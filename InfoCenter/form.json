@@ -305,6 +305,7 @@
                 {"name":"VoiceTarget9","caption":"Lautsprecher","add":"","visible":false,"width":"120px","edit":{"type":"ValidationTextBox"}},
                 {"name":"DisplayIcon","caption":"LaMetric-Icon","add":"auto","visible":false,"width":"140px","edit":{"type":"ValidationTextBox"}},
                 {"name":"DisplayIconID","caption":"LaMetric-Icon-ID","add":"","visible":false,"width":"120px","edit":{"type":"ValidationTextBox"}},
+                {"name":"DisplayCycles","caption":"Anzeigedauer","add":1,"visible":false,"width":"120px","edit":{"type":"NumberSpinner","minimum":0}},
                 {"name":"DisplaySound","caption":"LaMetric-Ton","add":"","visible":false,"width":"140px","edit":{"type":"ValidationTextBox"}},
                 {"name":"DisplayText","caption":"DisplayText","add":"{kurztext}","visible":false,"width":"120px","edit":{"type":"ValidationTextBox"}},
                 {"name":"DisplayClear","caption":"DisplayClear","add":"","visible":false,"width":"120px","edit":{"type":"ValidationTextBox"}},
@@ -622,6 +623,14 @@
                 {"type":"Select","name":"DisplayIcon","caption":"Icon","options":[]},
                 {"type":"ValidationTextBox","name":"DisplayIconID","caption":"Icon-ID (z. B. i123 oder a123)"},
                 {"type":"Button","name":"IconGallery","caption":"LaMetric-Icon-Galerie","link":true,"onClick":"echo 'https://developer.lametric.com/icons';"},
+                {"type":"Select","name":"DisplayCycles","caption":"Anzeigedauer","options":[
+                    {"caption":"1 Durchlauf","value":1},
+                    {"caption":"2 Durchläufe","value":2},
+                    {"caption":"3 Durchläufe","value":3},
+                    {"caption":"5 Durchläufe","value":5},
+                    {"caption":"10 Durchläufe","value":10},
+                    {"caption":"Bis zur Bestätigung an der Uhr","value":0}
+                ]},
                 {"type":"Select","name":"DisplaySound","caption":"Hinweiston","options":[]},
                 {"type":"ValidationTextBox","name":"DisplayText","caption":"Anzeigetext auf LaMetric"},
                 {"type":"ValidationTextBox","name":"DisplayClear","caption":"LaMetric-Entwarnung"},

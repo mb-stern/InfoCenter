@@ -13,7 +13,7 @@ class IPSModuleStrict {
     function SetVisualizationType($type) {}
     function UpdateVisualizationValue($json) {$this->tile=json_decode($json,true);}
     public string $ignored='{}';
-    function UpdateFormField($k,$attr,$json) {if ($attr==='options') $this->fields[$k.'Options']=json_decode($json,true); if ($attr==='visible') $this->fields[$k.'Visible']=$json; if ($attr==='visible' && in_array($k,['Priority','Sound','Title','Body','Clear'])) return; $this->fields[$k]=$attr==='values'?json_decode($json,true):$json;}
+    function UpdateFormField($k,$attr,$json) {if ($attr==='image') $this->fields[$k.'Data']=$json; if ($attr==='options') $this->fields[$k.'Options']=json_decode($json,true); if ($attr==='visible') $this->fields[$k.'Visible']=$json; if ($attr==='visible' && in_array($k,['Priority','Sound','Title','Body','Clear'])) return; $this->fields[$k]=$attr==='values'?json_decode($json,true):$json;}
     public string $history = '{}';
     public int $status;
     public function ApplyChanges(): void {}
@@ -295,7 +295,12 @@ function editorFields(array $form): array {
     foreach ($form as $field) {
         $fields[]=$field;
         if (str_starts_with($field['name'],'Channel') && $field['type']==='ExpansionPanel') {
-            array_push($fields,...$field['items']);
+            foreach ($field['items'] as $item) {
+                $fields[]=$item;
+                if ($item['name']==='PreviewDisplayRow') {
+                    array_push($fields,...$item['items']);
+                }
+            }
         }
     }
     return $fields;
@@ -732,6 +737,7 @@ $m->Tick();
 check($beforeSoundChange===$m->history && count($m->requests)===2,'Tonwechsel löst aktive Meldung nicht erneut aus');
 $m->rules[0]['DisplayIcon']='custom';
 $m->rules[0]['DisplayIconID']='i123';
+$m->rules[0]['DisplayCycles']=3;
 $m->ApplyChanges();
 $m->Tick();
 check($beforeSoundChange===$m->history && count($m->requests)===2,'Iconwechsel löst aktive Meldung nicht erneut aus');
@@ -810,6 +816,17 @@ $values[1]=false;
 $soundTest->Tick();
 $values[1]=true;
 check(count($soundTest->requests)===5 && !isset(end($soundTest->requests)[2]['model']['sound']),'Entwarnung ohne erneuten Alarmton');
+$cycleTest=new OutputTest();
+$cycleTest->settings=$settings;
+foreach ([1,2,3,5,10,0] as $cycles) {
+    $cycleTest->TestChannel('Display',json_encode(['DisplayCycles'=>$cycles,'DisplaySound'=>'water1']+json_decode($draft,true)));
+    $model=end($cycleTest->requests)[2]['model'];
+    check(($model['cycles']??1)===$cycles && $model['sound']['repeat']===1,'Durchläufe unabhängig vom Ton '.$cycles);
+}
+$cycleTest->rules=[['Source'=>1,'Enabled'=>true,'Op'=>'Ein','AutoPush'=>false,'ToLaMetric'=>true,'DisplayCycles'=>3]];
+$cycleTest->ApplyChanges();
+$cycleTest->Tick();
+check(end($cycleTest->requests)[2]['model']['cycles']===3,'Durchläufe im automatischen Versand');
 $iconModule=new OutputTest();
 $iconModule->settings=$settings;
 $icons=array_column($displayFields['DisplayIcon']['options'],'caption','value');
@@ -847,6 +864,30 @@ $previewRow=['Source'=>202,'Op'=>'Ein','AutoPush'=>true,'ToLaMetric'=>true,'ToVo
     'SpeechText'=>'{titel}. {nachricht}','SpeechClear'=>'Wieder geschlossen'];
 $draft=json_encode($previewRow);
 $editor=array_column(editorFields(json_decode($m->RuleEditor($draft),true)),null,'name');
+check($editor['PreviewDisplayRow']['type']==='RowLayout' && array_column($editor['PreviewDisplayRow']['items'],'name')===['DisplayPreviewImage','PreviewDisplay'] && $editor['DisplayPreviewImage']['visible'],'Live-Vorschau mit Bild neben dem Text');
+check($editor['DisplayPreviewImage']['image']===$getIcon(['DisplayIcon'=>'info']) && str_contains($editor['DisplayIconID']['onChange'],'PZST_UpdatePreview'),'Dasselbe Symbol wie auf der Uhr und Live-Änderung der ID');
+check($editor['DisplayCycles']['visible'] && str_contains($editor['TestDisplay']['onClick'],'$DisplayCycles'),'Durchläufe im Dialog und im Test');
+$gallery=new class extends OutputTest {
+    public array $urls=[];
+    public string $picture='';
+    protected function readGalleryImage(string $url): string {
+        $this->urls[]=$url;
+        return $this->picture;
+    }
+};
+$gallery->settings=$settings;
+$gallery->picture=base64_decode(explode(',',$editor['DisplayPreviewImage']['image'])[1]);
+$customPreview=['DisplayIcon'=>'custom','DisplayIconID'=>'i34']+$previewRow;
+$gallery->UpdatePreview(json_encode($customPreview));
+$gallery->UpdatePreview(json_encode(['DisplayText'=>'Neu']+$customPreview));
+check($gallery->urls===['https://developer.lametric.com/content/apps/icon_thumbs/34.png'] && $gallery->fields['DisplayPreviewImageData']===$editor['DisplayPreviewImage']['image'] && str_contains($gallery->fields['PreviewDisplay'],'Neu'),'Galeriebild nur einmal laden und Text aktualisieren');
+$gallery->picture='';
+$gallery->UpdatePreview(json_encode(['DisplayIconID'=>'a2867']+$customPreview));
+check(str_ends_with(end($gallery->urls),'2867.gif') && !$gallery->fields['DisplayPreviewImageVisible'] && str_contains($gallery->fields['PreviewDisplay'],'a2867') && str_contains($gallery->fields['PreviewDisplay'],'Anzeige 1'),'Unerreichbare Galerie blendet altes Icon aus und behält den Text');
+$gallery->UpdatePreview(json_encode(['DisplayIcon'=>'none']+$customPreview));
+check(!$gallery->fields['DisplayPreviewImageVisible'] && count($gallery->urls)===2 && !$gallery->requests,'Ohne Icon keine Galerieabfrage und kein Versand');
+$gallery->UpdatePreview(json_encode(['DisplayIcon'=>'water']+$customPreview));
+check($gallery->fields['DisplayPreviewImageVisible'] && $gallery->fields['DisplayPreviewImageData']===$getIcon(['DisplayIcon'=>'water']),'Iconwechsel aktualisiert Vorschau');
 foreach (['Push','Display','Speech'] as $ch) {
     $panel=$editor['Placeholders'.$ch];
     $example=$panel['items'][0]['caption'];
@@ -1623,7 +1664,7 @@ foreach ($panels as $panel) {
     $key=substr($panel['name'],7);
     $items=array_column($panel['items'],'name');
     check($panel['visible'] && !$panel['expanded'] && $panel['type']==='ExpansionPanel' && $panel['items'][0]['type']==='CheckBox'
-        && in_array('Test'.$key,$items) && in_array('Preview'.$key,$items) && in_array('Placeholders'.$key,$items),'Geschlossener Bereich mit Schalter, Vorschau und Test '.$key);
+        && in_array('Test'.$key,$items) && in_array($key==='Display'?'PreviewDisplayRow':'Preview'.$key,$items) && in_array('Placeholders'.$key,$items),'Geschlossener Bereich mit Schalter, Vorschau und Test '.$key);
 }
 $reopened=json_decode($editorModule->RuleEditor(json_encode(['AutoPush'=>true,'ToSMS'=>false,'ToVoiceMonkey'=>false]+$panelRow)),true);
 check(array_column($reopened,'name')===array_column($rawEditor,'name'),'Reihenfolge nach Kanalwechsel und erneutem Öffnen unverändert');

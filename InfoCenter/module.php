@@ -614,7 +614,7 @@ class InfoCenter extends IPSModuleStrict
                 $field['options'] = $this->iconOptions($draft + ['GroupName'=>$Group,'Source'=>$Source,'Finish'=>$Finish,'Op'=>$Op]);
             } elseif (in_array($field['name'], ['DisplayIconID','IconGallery'], true)) {
                 $field['visible'] = $Display && ($draft['DisplayIcon'] ?? '') === 'custom';
-            } elseif (in_array($field['name'], ['DisplaySound','DisplayText','DisplayClear'], true)) {
+            } elseif (in_array($field['name'], ['DisplayCycles','DisplaySound','DisplayText','DisplayClear'], true)) {
                 $field['visible'] = $Display;
                 if ($field['name'] === 'DisplaySound') {
                     foreach (self::displaySounds() as $id => $label) {
@@ -707,7 +707,7 @@ class InfoCenter extends IPSModuleStrict
         $result = [];
         foreach ($form as $field) {
             if (in_array($field['name'], ['Source','DeviceLabel','Op','Limit','GroupName','CustomGroup','Priority','Title','Body','Clear',
-                'DisplayIcon','DisplayText','DisplayClear','SpeechText','SpeechClear','BatteryMode','StageEmpty','CellType','FinishMinutes','SensorKind',
+                'DisplayIcon','DisplayIconID','DisplayText','DisplayClear','SpeechText','SpeechClear','BatteryMode','StageEmpty','CellType','FinishMinutes','SensorKind',
                 'AutoPush','ToLaMetric','ToVoiceMonkey','ToMail','MailSubject','MailText','MailClear','ToSMS','SMSText','SMSClear'], true)) {
                 $event = $field['name'];
                 $callback = in_array($event, ['Source','GroupName','Op'], true) ? '' : ($field['onChange'] ?? '');
@@ -719,8 +719,19 @@ class InfoCenter extends IPSModuleStrict
                 if ($field['name'] !== $body) {
                     continue;
                 }
-                $result[] = ['type'=>'Label', 'name'=>'Preview'.$channel, 'visible'=>(bool) $initial[$enabled],
+                $label = ['type'=>'Label', 'name'=>'Preview'.$channel, 'visible'=>(bool) $initial[$enabled],
                     'caption'=>$preview['Preview'.$channel]];
+                if ($channel === 'Display') {
+                    [$image, $label['caption']] = $this->displayPreview($initial, $label['caption']);
+                    $result[] = ['type'=>'RowLayout','name'=>'PreviewDisplayRow','visible'=>(bool) $initial[$enabled],
+                        'items'=>[
+                            ['type'=>'Image','name'=>'DisplayPreviewImage','width'=>'40px','visible'=>$image !== '',
+                                'image'=>$image ?: 'data:image/png;base64,' . self::DISPLAY_ICONS['info'][1]],
+                            $label
+                        ]];
+                } else {
+                    $result[] = $label;
+                }
                 $result[] = ['type'=>'ExpansionPanel','name'=>'Placeholders'.$channel,
                     'caption'=>'Verfügbare Platzhalter','expanded'=>false,'visible'=>(bool) $initial[$enabled],
                     'items'=>[['type'=>'Label','name'=>'Examples'.$channel,'caption'=>$preview['Examples'.$channel]]]];
@@ -1016,6 +1027,11 @@ class InfoCenter extends IPSModuleStrict
             }
         }
         $data = $this->previewData($row);
+        [$image, $data['PreviewDisplay']] = $this->displayPreview($row, $data['PreviewDisplay']);
+        if ($image !== '') {
+            $this->UpdateFormField('DisplayPreviewImage', 'image', $image);
+        }
+        $this->UpdateFormField('DisplayPreviewImage', 'visible', $image !== '');
         foreach (self::PREVIEW_CHANNELS as $channel => [$enabled]) {
             if ($field === $enabled || ($field === 'Source' && $channel === 'Push')) {
                 $this->UpdateFormField('Channel'.$channel, 'caption', $this->channelCaption($channel, $row));
@@ -2042,7 +2058,7 @@ class InfoCenter extends IPSModuleStrict
         foreach (self::PUSH_FIELDS as $field) {
             $this->UpdateFormField($field, 'visible', $Push);
         }
-        foreach (['DisplayIcon','DisplaySound','DisplayText','DisplayClear'] as $field) {
+        foreach (['PreviewDisplayRow','DisplayIcon','DisplayCycles','DisplaySound','DisplayText','DisplayClear'] as $field) {
             $this->UpdateFormField($field, 'visible', $Display);
         }
         foreach (['SpeakerChoices','SpeechText','SpeechClear'] as $field) {
@@ -2244,6 +2260,47 @@ class InfoCenter extends IPSModuleStrict
         return isset(self::DISPLAY_ICONS[$key]) ? 'data:image/png;base64,' . self::DISPLAY_ICONS[$key][1] : '';
     }
 
+    private function displayPreview(array $row, string $caption): array
+    {
+        if (empty($row['ToLaMetric'])) {
+            return ['', $caption];
+        }
+        try {
+            $icon = $this->displayIcon($row);
+        } catch (RuntimeException $e) {
+            return ['', $caption . PHP_EOL . $e->getMessage()];
+        }
+        if ($icon === '' || str_starts_with($icon, 'data:')) {
+            return [$icon, $caption];
+        }
+        // Only the public icon ID goes to the gallery. Never send device credentials or text.
+        $cache = json_decode($this->GetBuffer('GalleryPreview'), true);
+        if (($cache['id'] ?? '') !== $icon || ($cache['until'] ?? 0) <= time()) {
+            $extension = $icon[0] === 'a' ? 'gif' : 'png';
+            $url = 'https://developer.lametric.com/content/apps/icon_thumbs/' . substr($icon, 1) . '.' . $extension;
+            $image = '';
+            try {
+                $bytes = $this->readGalleryImage($url);
+                $size = @getimagesizefromstring($bytes);
+                if ($size && $size[0] === 8 && $size[1] === 8 && $size['mime'] === 'image/' . $extension) {
+                    $image = 'data:' . $size['mime'] . ';base64,' . base64_encode($bytes);
+                }
+            } catch (Throwable $e) {
+                // Offline previews must not interrupt editing or change the actual notification.
+            }
+            $cache = ['id'=>$icon, 'image'=>$image, 'until'=>time() + ($image === '' ? 30 : 3600)];
+            $this->SetBuffer('GalleryPreview', json_encode($cache));
+        }
+        return [$cache['image'], $caption . ($cache['image'] === '' ? PHP_EOL . 'Icon ' . $icon . ' · Vorschau nicht verfügbar' : '')];
+    }
+
+    protected function readGalleryImage(string $url): string
+    {
+        $context = stream_context_create(['http'=>['timeout'=>2, 'follow_location'=>0]]);
+        $data = @file_get_contents($url, false, $context, 0, 65537);
+        return $data !== false && strlen($data) <= 65536 ? $data : '';
+    }
+
     private static function displaySounds(): array
     {
         $sounds = [''=>'Ohne Ton', 'notification'=>'Benachrichtigung 1',
@@ -2313,6 +2370,10 @@ class InfoCenter extends IPSModuleStrict
             $payload = ['model'=>['frames'=>[['text'=>$message]]]];
             if ($rule && ($icon = $this->displayIcon($rule)) !== '') {
                 $payload['model']['frames'][0]['icon'] = $icon;
+            }
+            $cycles = (string) ($rule['DisplayCycles'] ?? 1);
+            if (in_array($cycles, ['0','2','3','5','10'], true)) {
+                $payload['model']['cycles'] = (int) $cycles;
             }
             $sound = $rule['DisplaySound'] ?? '';
             if ($sound !== '' && isset(self::displaySounds()[$sound])) {
@@ -2746,7 +2807,7 @@ class InfoCenter extends IPSModuleStrict
         if (($r['SensorKind'] ?? '') === 'Messwert') {
             unset($r['SensorKind']);
         }
-        unset($r['DeviceLabel'], $r['Timing'], $r['GroupName'], $r['CustomGroup'], $r['AutoPush'], $r['DisplayIcon'], $r['DisplayIconID'], $r['DisplaySound'], $r['DisplayText'], $r['DisplayClear'], $r['SpeechText'], $r['SpeechClear']);
+        unset($r['DeviceLabel'], $r['Timing'], $r['GroupName'], $r['CustomGroup'], $r['AutoPush'], $r['DisplayIcon'], $r['DisplayIconID'], $r['DisplayCycles'], $r['DisplaySound'], $r['DisplayText'], $r['DisplayClear'], $r['SpeechText'], $r['SpeechClear']);
         if (($r['Body'] ?? '') === '{meldung}') {
             $r['Body'] = '{name} meldet {wert}';
         }
