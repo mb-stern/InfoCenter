@@ -718,12 +718,6 @@
             "onDelete": "if (isset($Rules) && isset($Suggestions)) { foreach ($Suggestions as $entry) { $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Regel nicht lesbar.'; return; } $rows[] = $copy; } PZST_Search($id, json_encode($rows), 0, '[]', false, (bool) ($ExtendedSearch ?? false), '[]'); break; } }"
         },
         {
-            "type": "Button",
-            "caption": "Markierte Regel testen",
-            "confirm": "Markierte Regel unabhängig von Aktivierung und Bedingung als TEST über die gewählten Ausgaben senden? Bei aktivierter SMS entstehen möglicherweise Kosten für jeden gewählten Empfänger. Bei aktivierter E-Mail geht eine Testmail über die in der Regel ausgewählten SMTP-Instanzen. Bei aktivierter Sprachausgabe wird der Text an Voice Monkey übermittelt und hörbar angesagt.",
-            "onClick": "if (empty($Rules['Source'])) { echo 'Bitte eine Regel markieren.'; return; } $row = []; foreach (__RULE_FIELDS__ as $key) { if (isset($Rules[$key])) { $row[$key] = $Rules[$key]; } } $ids = []; foreach (($Targets ?? []) as $entry) { $ids[] = (int) $entry['VisuID']; } echo PZST_TestRule($id, json_encode($ids), json_encode($row));"
-        },
-        {
             "type": "ExpansionPanel",
             "caption": "Melder finden und gruppieren",
             "items": [

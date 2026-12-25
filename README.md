@@ -252,8 +252,6 @@ Im Regeldialog steht direkt unter jeder Entwarnung ein eigener Testbutton. **Pus
 
 Bei „Fenster geöffnet“ bedeutet Entwarnung, dass die Bedingung nicht mehr erfüllt ist. Das ist normalerweise beim Schliessen der Fall. Auch ein Wechsel auf „Gekippt“ kann die Bedingung beenden. Die Entwarnung wird nur nach erfolgreicher Meldung und mit eingetragenem Entwarnungstext gesendet.
 
-Für einen gemeinsamen Test schliesse den Regeldialog mit **OK**, markiere die Zeile und klicke auf **Markierte Regel testen**. Du musst die Instanz dazu nicht mit **Übernehmen** speichern. Nach Bestätigung sendet das InfoCenter über die in der Regel ausgewählten Kanäle eine echte Nachricht mit dem Titel, Text und Ton der Regel. Sie setzt den aktuellen Variablenwert ein und verwendet TEST anstelle der Meldungsart.
-
 Der Test funktioniert auch bei deaktivierten Regeln. Er überspringt die Auslösebedingung und verändert den Versandstatus nicht. Die Rückmeldung zeigt für jede Visu, ob Symcon die Nachricht angenommen hat. Sie bestätigt keine Zustellung am Telefon.
 
 ## Nachrichtenkanäle
@@ -276,7 +274,7 @@ Unten im Menü **Nachrichtenkanäle** richtest du **Push**, **LaMetric**, **Voic
    **Schlüssel prüfen** liest nur den [LaMetric-Gerätestatus](https://lametric-documentation.readthedocs.io/en/latest/reference-docs/device-state.html). **Testnachricht senden** zeigt eine Nachricht auf LaMetric an. **Testansage senden** spricht auf dem markierten Lautsprecher. Beide Tests sind unabhängig von Regeln.
 
 3. Übernehmen und die Regel öffnen. Jede konfigurierte Ausgabe hat einen eigenen Schalter. Push, LaMetric, Sprache, E-Mail und SMS lassen sich frei kombinieren. Nur Push benötigt eine Ziel-Visu. Beispiel Waschmaschine: Gruppe **Fertigmelder**, Push einschalten, **Auf LaMetric anzeigen** und **Über Voice Monkey ansagen** aktivieren.
-4. **Markierte Regel testen** sendet wirklich über die eingeschalteten Ausgaben, auch bei deaktivierter Regel. Der Text kann hörbar vorgelesen werden. Die Bestätigung zeigt die Annahme durch den Dienst. Eine tatsächliche Wiedergabe lässt sich daraus nicht ableiten.
+4. Teste die gewünschte Ausgabe direkt in der Regel. Der Test versendet eine echte Nachricht. Eine Bestätigung von Voice Monkey bedeutet, dass der Dienst die Ansage angenommen hat.
 
 ### Voice Monkey V3 ist verbunden, aber es bleibt still
 

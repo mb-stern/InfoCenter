@@ -434,7 +434,7 @@ class InfoCenter extends IPSModuleStrict
             }
         }
         $form['elements'][0]['values'] = $rows;
-        $form['elements'][4]['items'][4]['items'][0]['values'] = $this->mailList();
+        $form['elements'][3]['items'][4]['items'][0]['values'] = $this->mailList();
         $errors = $this->ruleErrors();
         $errors = trim($errors . PHP_EOL . $this->smsRecipientErrors());
         $form['actions'][0]['visible'] = $errors !== '';
@@ -443,7 +443,6 @@ class InfoCenter extends IPSModuleStrict
             $form['elements'][0]['loadValuesFromConfiguration'] = false;
         }
         $initial = [];
-        $form['elements'][1]['onClick'] = str_replace('__RULE_FIELDS__', var_export(array_keys($defaults), true), $form['elements'][1]['onClick']);
         $defaults['AutoPush'] = $form['elements'][0]['columns'][$position + 1]['add'];
         foreach ($defaults as $key => $default) {
             $initial[] = var_export($key, true) . ' => $Rules["' . $key . '"] ?? ' . var_export($default, true);

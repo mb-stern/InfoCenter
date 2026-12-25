@@ -182,7 +182,7 @@ check(count($m->fields['Rules'])===2 && count($m->fields['Suggestions'])===7,'Ke
 
 $form=json_decode(file_get_contents(__DIR__.'/../InfoCenter/form.json'),true,512,JSON_THROW_ON_ERROR);
 $names=array_column($form['elements'],'name');
-$panel=$form['elements'][2]['items'];
+$panel=$form['elements'][1]['items'];
 check(in_array('Rules',$names,true) && $panel[2]['name']==='Suggestions','Regeln und Vorschläge im selben Formularbereich');
 $buttons=[$panel[1],...$panel[3]['items']];
 foreach ($buttons as $button) {
@@ -241,9 +241,7 @@ check(array_column($out,0)===[2,3],'Regeltest einmal je Visu');
 check($out[0][2]==='Stand 69' && $out[1][3]==='duck' && $out[0][1]==='TEST – Tür' && $out[0][1]===$out[1][1] && $before===$m->history,'Identischer Testtitel und unveränderter Versandstatus');
 check(str_contains($m->TestRule('[]',$row),'auswählen') && count($out)===2,'Kein Test ohne Ziel');
 check(str_contains($m->TestRule('[2]','{}'),'Regel') && count($out)===2,'Kein Versand ohne Regel');
-$btn=$form['elements'][1];
-token_get_all('<?php '.$btn['onClick'], TOKEN_PARSE);
-check($btn['caption']==='Markierte Regel testen' && !empty($btn['confirm']) && str_contains($btn['onClick'],'PZST_TestRule(') && substr_count(json_encode($form),'PZST_TestRule')===1,'Genau ein Testbutton unter der Regeltabelle');
+check(!str_contains(json_encode($form),'PZST_TestRule') && !str_contains(json_encode($form),'Markierte Regel testen'),'Kein Sammeltest unter der Regeltabelle');
 
 $m=new InfoCenter();
 $m->Suggest('[]',118);
@@ -282,7 +280,7 @@ $fixture[118]['ObjectName']='Akku Li-Ion';
 $m->Suggest('[]',0);
 check(!in_array(118,array_column($m->fields['Suggestions'],'ID')),'Akku nicht als Voltregel vorschlagen');
 
-$limits=$form['elements'][3]['items'];
+$limits=$form['elements'][2]['items'];
 check($limits[1]['items'][1]['name']==='LowPercent' && $limits[3]['items'][1]['name']==='VoltV1p5Low' && $limits[4]['items'][1]['name']==='VoltPairLow' && !$limits[5]['expanded'] && count($limits[5]['items'])===8,'Prozent und Volt direkt untereinander');
 check(!preg_match('/kritisch|Critical|wichtige Geräte/i',json_encode($form, JSON_UNESCAPED_UNICODE)),'Keine Sondergrenzen im Formular');
 
@@ -512,7 +510,7 @@ check($out[6][1]==='TEST – Noch kein Messwert','Kein falsches OK bei fehlendem
 
 $m->rules=[['BatteryMode'=>'Volt']+$volt];
 $m->rules[0]['CellType']='V3';
-$optional=json_decode($m->GetConfigurationForm(),true)['elements'][3];
+$optional=json_decode($m->GetConfigurationForm(),true)['elements'][2];
 check(!$optional['expanded'] && $optional['items'][5]['visible']===false && count($optional['items'][5]['items'])===8,'Weitere Batteriegrenzen unsichtbar erhalten');
 
 $m=new InfoCenter();
@@ -615,7 +613,7 @@ $result=$m->TestRule('[]',json_encode($row));
 check(!$m->requests && str_contains($result,'HTTPS') && str_contains($result,'Schlüssel'),'Fehlender Schlüssel und unsichere Sprach-URL blockiert');
 
 $links=[];
-$sections=array_slice($form['elements'],4);
+$sections=array_slice($form['elements'],3);
 array_walk_recursive($sections,function($v,$k) use (&$links){if($k==='onClick' && str_starts_with($v,"echo 'https://")) $links[]=$v;});
 check($links===["echo 'https://developer.lametric.com/';","echo 'https://app.voicemonkey.io/speakers';","echo 'https://voicemonkey.io/pricing';"],'Herstellerlinks ohne Zugangsdaten');
 
@@ -654,7 +652,7 @@ check(str_contains($m->TestOutput(true),'markieren') && count($m->requests)===6,
 $m->settings['VoiceSpeakers']=json_encode(array_map(fn($i)=>['DeviceID'=>'speaker'.$i,'Selected'=>true],range(1,11)));
 check(str_contains($m->TestOutput(true),'markieren') && count($m->requests)===6,'Gespeicherte Häkchen sind keine Testziele');
 
-$channels=$form['elements'][4];
+$channels=$form['elements'][3];
 $panel=$channels['items'][3]['items'];
 check($channels['caption']==='Nachrichtenkanäle' && !$channels['expanded'] && array_column(array_slice($channels['items'],1),'caption')===['Push','LaMetric','Voice Monkey','E-Mail (SMTP)','SMS'],'Fünf gleichwertige Kanäle am Ende des Formulars');
 check($channels['items'][1]['items'][0]['name']==='Targets' && !str_contains(json_encode($form),'optional'),'Globale Push-Ziele im Push-Bereich und klare Beschriftungen');
@@ -1157,7 +1155,7 @@ $batteryDevices[1000]=[1003,1004];
 $samples[1001]=$samples[1002]=['VariableType'=>0];
 $samples[1003]=$samples[1005]=['VariableType'=>2,'VariablePresentation'=>['SUFFIX'=>' W']];
 $samples[1004]=['VariableType'=>1,'VariableProfile'=>'Program'];
-$panel=json_decode($smart->GetConfigurationForm(),true)['elements'][2]['items'];
+$panel=json_decode($smart->GetConfigurationForm(),true)['elements'][1]['items'];
 $panelMap=array_column($panel,null,'name');
 $runEditor($panel[1]['onClick'],['Rules'=>[],'ExtendedSearch'=>false]);
 $smartList=array_column($smart->fields['Suggestions'],null,'ID');
@@ -1460,7 +1458,7 @@ $m->rules=[['ToMail'=>false,'AutoPush'=>true]+$mailRule];
 $m->ApplyChanges();
 $m->Tick();
 check($m->status===102 && count($mailOut)===3,'Deaktivierter E-Mail-Schalter ignoriert SMTP-Ziele');
-$panel=json_decode($m->GetConfigurationForm(),true)['elements'][4]['items'][4];
+$panel=json_decode($m->GetConfigurationForm(),true)['elements'][3]['items'][4];
 check($panel['items'][0]['name']==='MailTargets' && $panel['items'][0]['columns'][0]['edit']['type']==='CheckBox' && array_slice(array_column($panel['items'][0]['values'],'MailID'),0,2)===[91,92],'Zentrale Auswahl auf Symcon-SMTP beschränkt');
 
 $editorModule=new OutputTest();
@@ -1620,7 +1618,7 @@ function PZST_TestOutput(int $id, bool $voice, string $draft): string {
 $speakerTest=new SpeakerTest();
 $speakerTest->settings=$settings;
 $speakerTest->reply=['success'=>true,'data'=>'OK'];
-$voicePanel=json_decode($speakerTest->GetConfigurationForm(),true)['elements'][4]['items'][3]['items'];
+$voicePanel=json_decode($speakerTest->GetConfigurationForm(),true)['elements'][3]['items'][3]['items'];
 $voiceList=array_column($voicePanel,null,'name')['VoiceSpeakers'];
 $voiceButton=array_column($voicePanel,null,'caption')['Testansage senden'];
 check(!$voiceList['delete'] && !$voiceList['add'] && array_column($voiceList['columns'],'name')===['Speaker','DeviceID'],'Voice Monkey verwaltet die Liste ohne Checkbox oder Löschen');
@@ -1706,9 +1704,6 @@ $editorModule->mailTargets=[['MailID'=>91],['MailID'=>92]];
 function PZST_TestChannel(int $id,string $channel,string $row): string {
     return $GLOBALS['editorModule']->TestChannel($channel,$row);
 }
-function PZST_TestRule(int $id,string $targets,string $row): string {
-    return $GLOBALS['editorModule']->TestRule($targets,$row);
-}
 $originalModule=$editorModule;
 $editorModule=clone $originalModule;
 $draftTests=['DisplayText'=>'Nur Uhr','DisplayCycles'=>5,'DisplaySound'=>'water2','DisplayIcon'=>'custom','DisplayIconID'=>'i34',
@@ -1734,11 +1729,7 @@ $runEditor($buttons['TestSMS']['onClick'],[$switches[0]['name']=>false,$switches
 $runEditor($buttons['TestSpeech']['onClick'],array_fill_keys(array_keys($speakers),false));
 $runEditor($buttons['TestMail']['onClick'],['MailInstance91'=>false,'MailInstance92'=>false]);
 check(count($smsOut)===1 && count($mailOut)===1 && count($editorModule->requests)===2 && count($out)===1,'Abgewählte Empfänger bleiben bei Einzeltests ausgeschlossen');
-$markedButton=json_decode($editorModule->GetConfigurationForm(),true)['elements'][1]['onClick'];
-$runEditor($markedButton,['Rules'=>$draftTests,'Targets'=>[['VisuID'=>3]]]);
-$model=$editorModule->requests[2][2]['model'];
-check($model['frames'][0]===['text'=>'Nur Uhr','icon'=>'i34'] && $model['cycles']===5 && $model['sound']['id']==='water2','Markierte Regel übernimmt alle LaMetric-Felder');
-check(count($out)===2 && $out[1][0]===3 && count($editorModule->requests)===4 && count($smsOut)===2 && count($mailOut)===2 && !$editorModule->rules && $beforeTest===$editorModule->history,'Gemeinsamer Test ohne Übernehmen und ohne Zustandsänderung');
+check(!$editorModule->rules && $beforeTest===$editorModule->history,'Einzeltests ohne Übernehmen und ohne Zustandsänderung');
 $editorModule=$originalModule;
 $panelRow=['AutoPush'=>false,'ToLaMetric'=>false,'VoiceTarget2'=>'office']+$editorModule->rules[0];
 $rawEditor=json_decode($editorModule->RuleEditor(json_encode($panelRow)),true);
