@@ -1239,6 +1239,18 @@ $m->rules=[$finish,['Source'=>705,'AutoPush'=>false]+$finish,['Source'=>1,'Enabl
 $m->ApplyChanges();
 $group=$m->tile['groups'][0];
 check($group['ok'] && $group['summary']==='Keine Geräte in Betrieb' && count($group['machines'])===2 && !$group['items'],'Nur aktivierte Geräte in der ruhenden Gruppe');
+$cyclePreview=static function(array $extra=[]) use ($m,$finish) {
+    $rule=$extra+['ToLaMetric'=>true,'ToVoiceMonkey'=>true,'AutoPush'=>true,'ToSMS'=>true,'ToMail'=>true]+$finish;
+    return array_column(editorFields(json_decode($m->RuleEditor(json_encode($rule)),true)),'caption','name');
+};
+check($cyclePreview()['PreviewDisplay']==='Vorschau · Waschmaschine nicht in Betrieb','Standby ohne vorherigen Lauf ist nicht fertig');
+$values[700]=1843.04;
+$runningPreview=$cyclePreview();
+foreach (['Display','Speech','Mail','SMS','Push'] as $channel) {
+    $text=$runningPreview['Preview'.$channel];
+    check(!str_contains($text,'1843') && str_contains($text,$channel==='SMS'?'laeuft':'läuft'),'Laufender Fertigmelder ohne Leistung '.$channel);
+}
+check(str_contains($cyclePreview(['DisplayText'=>'{zustand} · {roh}'])['PreviewDisplay'],'läuft · 1843.04'),'Eigener Text kann weiterhin die Leistung anzeigen');
 $values[700]=120;
 $m->Tick();
 $hist=json_decode($m->history,true);
@@ -1252,6 +1264,7 @@ check($group['summary']==='Waschmaschine läuft seit 42 Minuten' && $group['mach
 $values[700]=1;
 $m->Tick();
 check(str_contains($m->tile['groups'][0]['summary'],'Ende wird geprüft') && !$m->tile['groups'][0]['items'] && !$out,'Ruhephase erzeugt keine vorzeitige Fertigmeldung');
+check($cyclePreview()['PreviewDisplay']==='Vorschau · Waschmaschine · Ende wird geprüft','Wartezeit entspricht der Kachel');
 $values[700]=40;
 $m->Tick();
 check($m->tile['groups'][0]['summary']==='Waschmaschine läuft seit 42 Minuten','Kurze Unterbrechung bewahrt Start und Laufzeit');
@@ -1271,9 +1284,11 @@ check($group['items'][0]['sourceID']===700 && $group['machines'][0]['sourceID']=
 check(count($group['items'])+count($group['machines'])===2 && str_contains($group['items'][0]['device'],'Waschmaschine') && str_contains($group['machines'][0]['device'],'Tumbler'),'Geräte in getrennten Zeilen');
 check($done['start']===date('H:i',$start) && $done['end']===date('H:i',$end) && $done['duration']==='0:40:00','Aufgeklappte Zeitangaben ohne Wartezeit');
 check(!isset($done['taskId']) && !$group['ok'],'Fertiges Gerät und laufendes Gerät ohne Quittierung');
+check($cyclePreview()['PreviewDisplay']==='Vorschau · Waschmaschine fertig','Bestätigtes Ende im Regeldialog');
 $values[700]=100;
 $m->Tick();
 check(!$m->tile['groups'][0]['items'] && count($m->tile['groups'][0]['machines'])===2 && !str_contains($m->tile['groups'][0]['summary'],'fertig um'),'Neuer Lauf ersetzt die letzte Fertigmeldung');
+check($cyclePreview()['PreviewDisplay']==='Vorschau · Waschmaschine läuft','Neustart in der Vorschau');
 $m=new InfoCenter();
 $m->rules=[$finish];
 $m->ApplyChanges();

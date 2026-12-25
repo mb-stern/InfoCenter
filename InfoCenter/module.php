@@ -3119,24 +3119,33 @@ class InfoCenter extends IPSModuleStrict
         return is_bool($value) ? ($value ? 'Ein' : 'Aus') : $raw;
     }
 
+    private function cyclePhase(array $rule, mixed $value): string
+    {
+        $timing = $rule['Timing'];
+        if ($this->matches($rule, $value)) {
+            if (!empty($timing['ready'])) {
+                return 'finished';
+            }
+            return !empty($timing['belowSince']) && !empty($timing['armed']) ? 'pending' : 'idle';
+        }
+        return $this->runningState($rule, $value) ? 'running' : 'idle';
+    }
+
     private function cycleStatus(array $rule, mixed $value): array
     {
         $timing = $rule['Timing'];
         $device = trim($rule['DeviceLabel'] ?? '') ?: explode(' · ', $this->deviceLabel((int) $rule['Source']))[0];
-        $finished = !empty($timing['ready']) && $this->matches($rule, $value);
-        $pending = !$finished && !empty($timing['belowSince']) && !empty($timing['armed']);
-        $running = !$finished && !$pending && $this->runningState($rule, $value);
-        if (!$running && !$pending && !$finished) {
+        $phase = $this->cyclePhase($rule, $value);
+        if ($phase === 'idle') {
             return ['device'=>$device, 'phase'=>'idle', 'status'=>'Nicht in Betrieb'];
         }
         [$times] = $this->finishTimes($rule);
-        $phase = $finished ? 'finished' : ($pending ? 'pending' : 'running');
         $status = match ($phase) {
             'finished' => 'fertig' . ($times['{endzeit}'] === '–' ? '' : ' um ' . $times['{endzeit}'] . ' Uhr'),
             'pending' => '· Ende wird geprüft',
             default => 'läuft'
         };
-        if ($running && isset($timing['started'])) {
+        if ($phase === 'running' && isset($timing['started'])) {
             $minutes = intdiv(max(0, time() - $timing['started']), 60);
             $status .= match ($minutes) {
                 0 => ' seit weniger als einer Minute',
@@ -3148,7 +3157,7 @@ class InfoCenter extends IPSModuleStrict
             'start'=>$times['{startzeit}'], 'end'=>$times['{endzeit}'], 'duration'=>$times['{laufzeit}']];
     }
 
-    private function finishTimes(array $r): array
+    private function finishTiming(array $r): array
     {
         $state = $r['Timing'] ?? null;
         if ($state === null) {
@@ -3161,6 +3170,12 @@ class InfoCenter extends IPSModuleStrict
                 }
             }
         }
+        return $state ?? [];
+    }
+
+    private function finishTimes(array $r): array
+    {
+        $state = $this->finishTiming($r);
         $start = $state['started'] ?? null;
         $end = $state['ended'] ?? null;
         $seconds = $start ? max(0, ($end ?? $state['belowSince'] ?? time()) - $start) : null;
@@ -3255,6 +3270,8 @@ class InfoCenter extends IPSModuleStrict
         $message = $compact = $speech = $reset = '';
         $times = [];
         if ($r['Finish']) {
+            $r['Timing'] = $this->finishTiming($r);
+            $phase = $this->cyclePhase($r, $value);
             [$times, $duration] = $this->finishTimes($r);
             $article = match (true) {
                 preg_match('/^(waschmaschine|spülmaschine|ladestation)/iu', $label) === 1 => 'Die ',
@@ -3262,15 +3279,19 @@ class InfoCenter extends IPSModuleStrict
                 preg_match('/^(tumbler|.*trockner|geschirrspüler|backofen|3d[ -]?drucker)/iu', $label) === 1 => 'Der ',
                 default => ''
             };
-            $reset = !empty($times['{startzeit}']) && $times['{startzeit}'] !== '–' ? $label . ' läuft wieder.' : $label . ' meldet ' . $reading;
-            if ($times['{endzeit}'] !== '–' && $active[0]) {
-                $state = 'Fertig';
-                $message = $compact = $label . ' fertig';
-                $speech = $article . $label . ' ist fertig.';
+            [$state, $compact, $speech] = match ($phase) {
+                'running' => ['läuft', $label . ' läuft', $article . $label . ' läuft.'],
+                'pending' => ['Ende wird geprüft', $label . ' · Ende wird geprüft', $label . '. Das Programmende wird geprüft.'],
+                'finished' => ['Fertig', $label . ' fertig', $article . $label . ' ist fertig.'],
+                default => ['nicht in Betrieb', $label . ' nicht in Betrieb', $article . $label . ' ist nicht in Betrieb.']
+            };
+            $message = $compact;
+            $reset = $phase === 'running' ? $label . ' läuft wieder.' : $compact;
+            if ($phase === 'finished') {
                 if ($duration !== '') {
                     $message .= "\n" . $times['{startzeit}'] . '–' . $times['{endzeit}'] . ' Uhr · Laufzeit ' . $times['{laufzeit}'];
                     $speech .= ' Das Programm hat ' . $duration . ' gedauert.';
-                } else {
+                } elseif ($times['{endzeit}'] !== '–') {
                     $message .= ' um ' . $times['{endzeit}'] . ' Uhr';
                 }
             }
@@ -3362,7 +3383,7 @@ class InfoCenter extends IPSModuleStrict
         $condition = $this->condition($r, $value);
         if ($r['Finish']) {
             if ($title === 'Symcon' || in_array($title, ['Schalter','Gerät','Einstellung','Licht / Relais','Kontakt'], true)) {
-                $title = ($r['Test'] ?? false) ? 'Fertigmelder' : 'Fertig';
+                $title = ($r['Test'] ?? false) || $vars['{zustand}'] !== 'Fertig' ? 'Fertigmelder' : 'Fertig';
             }
             if (in_array($body, $defaults, true)) {
                 $text = $vars['{meldung}'];

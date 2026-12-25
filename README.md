@@ -132,7 +132,7 @@ Für reine Kachelanzeige behalte die Gruppe **Fertigmelder**, aktiviere die Rege
 
 Vor dem ersten erkannten Lauf zeigt die Kachel beim Gerät „Nicht in Betrieb“. Während des Programms siehst du zum Beispiel „Waschmaschine läuft seit 42 Minuten“. In der Wartezeit zeigt sie „Ende wird geprüft“. Steigt die Leistung wieder an, läuft die Zeit mit dem ursprünglichen Start weiter. Nach Ablauf der Wartezeit steht dort etwa „Waschmaschine fertig um 20:15 Uhr“. Die Uhrzeit bezieht sich auf den Beginn der bestätigten Ruhephase.
 
-Tippe auf einen Fertigmelder, um Startzeit, Endzeit und Laufzeit einzublenden. Mehrere Zeilen können gleichzeitig geöffnet bleiben. Nach dem Ende bleibt die Zeile mit grünem Haken und Endzeit sichtbar. Beim nächsten Lauf wird sie automatisch auf „läuft“ gesetzt. Jedes Programmende löst die gewählten Nachrichten erneut aus. **Markierte Regel testen** zeigt den aktuellen Wert, ohne einen Lauf zu simulieren.
+Tippe auf einen Fertigmelder, um Startzeit, Endzeit und Laufzeit einzublenden. Mehrere Zeilen können gleichzeitig geöffnet bleiben. Nach dem Ende bleibt die Zeile mit grünem Haken und Endzeit sichtbar. Beim nächsten Lauf wird sie automatisch auf „läuft“ gesetzt. Jedes Programmende löst die gewählten Nachrichten erneut aus. Vorschau und **Markierte Regel testen** verwenden den aktuellen Gerätestatus. Auf LaMetric zeigt `{kurztext}` beispielsweise „Waschmaschine läuft“, „Waschmaschine · Ende wird geprüft“, „Waschmaschine fertig“ oder „Waschmaschine nicht in Betrieb“. Mit `{messwert}` kannst du die Leistung in einem eigenen Text ergänzen. Der automatische Versand erfolgt weiterhin erst bei bestätigtem Programmende.
 
 ## Melder finden
 
