@@ -996,6 +996,29 @@ foreach (['Body'=>'Push','DisplayText'=>'Display','SpeechText'=>'Speech'] as $ke
     check(str_contains($editorModule->fields['Preview'.$channel],"Heute ist's Offen"),'Dialog mit Teiländerung '.$channel);
     check(!isset($dialog['Refresh'.$channel]),'Automatische Vorschau ohne Schaltfläche '.$channel);
 }
+$templates=['Body'=>['Push','{meldung}'],'DisplayText'=>['Display','{kurztext}'],'SpeechText'=>['Speech','{ansage}'],'MailText'=>['Mail','{meldung}'],'SMSText'=>['SMS','{kurztext}']];
+$allChannels=['AutoPush'=>true,'ToMail'=>true,'ToSMS'=>true]+$row;
+$standard=$open($allChannels);
+foreach ($templates as $key=>[$channel,$template]) {
+    $custom=$open([$key=>'Eigener Text']+$allChannels);
+    $runEditor($custom[$key]['onChange'],[$key=>'']);
+    check($editorModule->fields[$key]===$template && $editorModule->fields['Preview'.$channel]===$standard['Preview'.$channel]['caption'],'Löschen stellt Vorlage und formatierten Text wieder her '.$channel);
+    $runEditor($custom[$key]['onChange'],[$key=>'   ']);
+    check($editorModule->fields['Preview'.$channel]===$standard['Preview'.$channel]['caption'],'Nur Leerzeichen verwenden Standard '.$channel);
+}
+$runEditor($standard['Clear']['onChange'],['Clear'=>'']);
+check(!$editorModule->fields['ClearPreviewPushVisible'],'Leere Entwarnung bleibt deaktiviert');
+$blank=new OutputTest();
+$blank->settings=$settings;
+$blank->rules=[['Enabled'=>true,'AutoPush'=>false,'ToVoiceMonkey'=>false,'DisplayText'=>'','Body'=>'','Clear'=>'','MailText'=>'Eigene Mail']+$row];
+$restored=json_decode($blank->GetConfigurationForm(),true)['elements'][0]['values'][0];
+check($restored['DisplayText']==='{kurztext}' && $restored['Body']==='{meldung}' && $restored['Clear']==='' && $restored['MailText']==='Eigene Mail' && str_contains($restored['MessagePreview'],'Ankleide'),'Melderliste mit formatiertem Standard und unveränderten anderen Texten');
+$blank->TestChannel('Display',json_encode($blank->rules[0]));
+check($blank->requests[0][2]['model']['frames'][0]['text']===$restored['MessagePreview'],'Kanaltest mit leerem Feld entspricht Melderliste');
+$values[202]=false;
+$blank->TestChannel('Display',json_encode($blank->rules[0]));
+check($blank->requests[1][2]['model']['frames'][0]['text']!==$restored['MessagePreview'],'Wertänderung nach dem Zurücksetzen bleibt dynamisch');
+$values[202]=true;
 check(!$editorModule->requests && !$editorModule->tile && $editorModule->history==='{}','Dialogvorschau ohne Versand oder Zustandsänderung');
 $config=$editorModule->GetConfigurationForm();
 preg_match_all('/PZST_Search\([^;]+;/',$config,$calls);

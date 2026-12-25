@@ -207,6 +207,8 @@ Unter **Gerätebezeichnung** kannst du den automatisch aus dem Objektpfad ermitt
 
 ## Live-Vorschau und Platzhalter
 
+Löschst du den Nachrichtentext eines Kanals vollständig, setzt das InfoCenter die Standardvorlage wieder ins Feld ein. Die Vorschau direkt darunter zeigt die formatierte Meldung. Push und E-Mail verwenden `{meldung}`, LaMetric und SMS `{kurztext}` und Voice Monkey `{ansage}`. Beim Versand werden die Werte neu ermittelt. Eigene Texte in anderen Kanälen bleiben erhalten. Leere Entwarnungen bleiben ausgeschaltet.
+
 Die Spalte **Nachrichtenkanäle** zeigt pro Melder alle eingeschalteten Ausgaben, zum Beispiel **Push · Voice Monkey · E-Mail**. **Nur Kachel** steht für eine Gruppenanzeige ohne Versand. **Keine Ausgabe** bedeutet, dass weder eine Gruppe noch ein Kanal gewählt ist. Die Spalte **Aktiv** zeigt separat, ob die Regel läuft.
 
 Die Spalte **Nachricht** zeigt beim Öffnen, Hinzufügen und Bearbeiten den Text mit dem aktuellen Variablenwert. Bei mehreren Ausgaben hat Push Vorrang, danach folgen LaMetric, Voice Monkey, E-Mail und SMS. Bei reiner Listenanzeige siehst du den Nachrichtentext der Regel. Im Editor bleiben alle Platzhalter erhalten. Die Tabelle aktualisiert sich nicht bei jeder Sensoränderung.

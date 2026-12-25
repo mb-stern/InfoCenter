@@ -411,6 +411,9 @@ class InfoCenter extends IPSModuleStrict
                 $row = $this->withMailSelection($row);
                 $changed = true;
             }
+            if ($this->restoreMessageTexts($row, $defaults)) {
+                $changed = true;
+            }
             $row += $defaults;
             $row['ChannelPreview'] = $this->channelPreview($row);
             $row['MessagePreview'] = $this->listMessage($row);
@@ -557,7 +560,9 @@ class InfoCenter extends IPSModuleStrict
 
     public function RuleEditor(string $Row): string
     {
-        $row = $this->withMailSelection(json_decode($Row, true, 512, JSON_THROW_ON_ERROR)) + $this->ruleDefaults();
+        $defaults = $this->ruleDefaults();
+        $row = $this->withMailSelection(json_decode($Row, true, 512, JSON_THROW_ON_ERROR)) + $defaults;
+        $this->restoreMessageTexts($row, $defaults);
         $this->applyGroupMode($row);
         $targets = [];
         for ($i = 1; $i <= 10; $i++) {
@@ -840,10 +845,25 @@ class InfoCenter extends IPSModuleStrict
         'SMS'=>['ToSMS','SMSText','SMSClear',self::SMS]
     ];
 
+    // Keep dynamic templates in the rule. Only the preview contains the current reading.
+    private function restoreMessageTexts(array &$row, array $defaults): array
+    {
+        $restored = [];
+        foreach (self::PREVIEW_CHANNELS as [, $field]) {
+            if (array_key_exists($field, $row) && trim((string) $row[$field]) === '') {
+                $restored[$field] = $row[$field] = $defaults[$field];
+            }
+        }
+        return $restored;
+    }
+
     public function RefreshMessages(string $Rows): void
     {
         $defaults = $this->ruleDefaults();
         foreach (json_decode($Rows, true, 512, JSON_THROW_ON_ERROR) as $index => $row) {
+            foreach ($this->restoreMessageTexts($row, $defaults) as $field => $template) {
+                $this->UpdateFormField('Rules', 'values.' . $index . '.' . $field, $template);
+            }
             $channels = $this->channelPreview($row + $defaults);
             if (($row['ChannelPreview'] ?? '') !== $channels) {
                 $this->UpdateFormField('Rules', 'values.' . $index . '.ChannelPreview', $channels);
@@ -874,7 +894,12 @@ class InfoCenter extends IPSModuleStrict
 
     private function previewData(array $row, bool $listOnly = false): array
     {
-        $r = $listOnly ? $row : $row + $this->ruleDefaults();
+        $r = $row;
+        if (!$listOnly) {
+            $defaults = $this->ruleDefaults();
+            $r += $defaults;
+            $this->restoreMessageTexts($r, $defaults);
+        }
         $id = (int) $r['Source'];
         $data = [];
         $hint = 'Bitte eine Variable auswählen.';
@@ -1003,8 +1028,13 @@ class InfoCenter extends IPSModuleStrict
 
     public function UpdatePreview(string $Row): void
     {
-        $row = $this->withMailSelection(json_decode($Row, true, 512, JSON_THROW_ON_ERROR)) + $this->ruleDefaults();
+        $defaults = $this->ruleDefaults();
+        $row = $this->withMailSelection(json_decode($Row, true, 512, JSON_THROW_ON_ERROR)) + $defaults;
         $field = $row['_field'] ?? '';
+        $restored = $this->restoreMessageTexts($row, $defaults);
+        if (isset($restored[$field])) {
+            $this->UpdateFormField($field, 'value', $restored[$field]);
+        }
         if (in_array($field, ['Source','GroupName','Op','BatteryMode','SensorKind'], true)) {
             $this->updateCriteria($row, $field);
         }
@@ -1340,8 +1370,10 @@ class InfoCenter extends IPSModuleStrict
 
     public function TestRule(string $Targets, string $Row): string
     {
-        $rule = $this->withMailSelection(json_decode($Row, true, 512, JSON_THROW_ON_ERROR)) + $this->ruleDefaults();
-        if (!$rule['Source'] || !IPS_VariableExists((int) $rule['Source']) || ($rule['AutoPush'] && !trim($rule['Body']))) {
+        $defaults = $this->ruleDefaults();
+        $rule = $this->withMailSelection(json_decode($Row, true, 512, JSON_THROW_ON_ERROR)) + $defaults;
+        $this->restoreMessageTexts($rule, $defaults);
+        if (!$rule['Source'] || !IPS_VariableExists((int) $rule['Source'])) {
             return 'Bitte eine Regel mit gültiger Variable und Nachricht auswählen.';
         }
         $rule['Test'] = true;
@@ -2014,6 +2046,7 @@ class InfoCenter extends IPSModuleStrict
             . ($filtered ? ' · ' . $filtered . ' weitere in der erweiterten Suche' : ''));
         if ($added) {
             foreach ($rules as &$draft) {
+                $this->restoreMessageTexts($draft, $defaults);
                 $draft['ChannelPreview'] = $this->channelPreview($draft + $defaults);
                 $draft['MessagePreview'] = $this->listMessage($draft + $defaults);
             }
@@ -2088,6 +2121,7 @@ class InfoCenter extends IPSModuleStrict
         $targets = array_unique(array_filter($targets, static fn($id) => $id > 0)) ?: [0];
         foreach (json_decode($this->ReadPropertyString('Rules'), true) ?? [] as $i => $row) {
             $row = array_intersect_key($this->withMailSelection($row), $defaults) + $defaults;
+            $this->restoreMessageTexts($row, $defaults);
             // Derive this legacy key to preserve the history of existing rules.
             $row['UseGate'] = (bool) $this->conditions($row);
             $row['GroupName'] = $this->groupName($row);
@@ -2638,9 +2672,6 @@ class InfoCenter extends IPSModuleStrict
             }
         } elseif ($r['AutoPush'] && !in_array($this->channel($r['Target']), ['VISU', 'WFC'], true)) {
             return 'Globale Ziel-Visu auswählen (Kachel oder WebFront)';
-        }
-        if ($r['AutoPush'] && $r['Target'] > 0 && !trim($r['Body'])) {
-            return 'Nachricht fehlt';
         }
         $type = IPS_GetVariable((int) $r['Source'])['VariableType'];
         if ($r['Op'] === 'Intervall') {
