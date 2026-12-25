@@ -730,8 +730,14 @@ $m->rules[0]['DisplaySound']='alarm13';
 $m->ApplyChanges();
 $m->Tick();
 check($beforeSoundChange===$m->history && count($m->requests)===2,'Tonwechsel löst aktive Meldung nicht erneut aus');
+$m->rules[0]['DisplayIcon']='custom';
+$m->rules[0]['DisplayIconID']='i123';
+$m->ApplyChanges();
+$m->Tick();
+check($beforeSoundChange===$m->history && count($m->requests)===2,'Iconwechsel löst aktive Meldung nicht erneut aus');
 $m->TestRule('[2]',json_encode($rule));
 check($m->requests[3][2]['speech']==='Fenster ist Ein.' && $m->requests[2][2]['model']['frames'][0]['text']==='Status 1','Regeltest mit eigenen Kanaltexten');
+check(isset($m->requests[0][2]['model']['frames'][0]['icon']) && $m->requests[0][2]['model']['frames'][0]['icon']===$m->requests[2][2]['model']['frames'][0]['icon'],'Automatisches Icon bei Versand und Test identisch');
 $values[1]=false;
 $m->Tick();
 check(count($m->requests)===5 && $m->requests[4][2]['speech']==='Wieder zu' && $out[2][2]==='OK','Entwarnung pro Ausgabe');
@@ -804,6 +810,33 @@ $values[1]=false;
 $soundTest->Tick();
 $values[1]=true;
 check(count($soundTest->requests)===5 && !isset(end($soundTest->requests)[2]['model']['sound']),'Entwarnung ohne erneuten Alarmton');
+$iconModule=new OutputTest();
+$iconModule->settings=$settings;
+$icons=array_column($displayFields['DisplayIcon']['options'],'caption','value');
+check(count($icons)===15 && $icons['auto']==='Automatisch · Fenster' && !$displayFields['DisplayIconID']['visible'] && !$displayFields['IconGallery']['visible'],'Icon-Auswahl mit Gruppenvorschlag');
+$iconRow=['Source'=>1,'ToLaMetric'=>true,'GroupName'=>'Intervallmeldungen','DeviceLabel'=>'Solarleistung','DisplayIcon'=>'water'];
+$iconModule->UpdatePreview(json_encode(['_field'=>'GroupName']+$iconRow));
+check($iconModule->fields['DisplayIconOptions'][0]['caption']==='Automatisch · Sonne' && $iconModule->fields['DisplayIcon']===json_encode($iconModule->fields['DisplayIconOptions']),'Gruppenwechsel aktualisiert nur den Icon-Vorschlag');
+$iconModule->UpdatePreview(json_encode(['_field'=>'DisplayIcon','DisplayIcon'=>'custom']+$iconRow));
+check($iconModule->fields['DisplayIconIDVisible'] && $iconModule->fields['IconGalleryVisible'],'Eigene ID und Galerie nur bei Bedarf');
+$getIcon=static function(array $row) use($iconModule,$iconRow) {
+    $iconModule->TestChannel('Display',json_encode($row+$iconRow));
+    return end($iconModule->requests)[2]['model']['frames'][0]['icon']??'';
+};
+foreach (['123'=>'i123','i54'=>'i54','a456'=>'a456'] as $id=>$expected) {
+    check($getIcon(['DisplayIcon'=>'custom','DisplayIconID'=>(string)$id])===$expected,'Eigene Icon-ID '.$id);
+}
+$before=count($iconModule->requests);
+$error=$iconModule->TestChannel('Display',json_encode(['DisplayIcon'=>'custom','DisplayIconID'=>'https://example.org/']+$iconRow));
+check(count($iconModule->requests)===$before && str_contains($error,'Icon-ID'),'Falsche ID vor Versand abweisen');
+check($getIcon(['DisplayIcon'=>'none'])==='','Ohne Icon sendet nur Text');
+foreach (array_diff(array_keys($icons),['none','auto','custom']) as $name) {
+    $png=$getIcon(['DisplayIcon'=>$name]);
+    check(str_starts_with($png,'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAI'),'8x8-PNG für '.$name);
+}
+foreach (['Batterien'=>'battery','Sensoren'=>'water','Warnmeldungen'=>'warning','Fertigmelder'=>'done','Intervallmeldungen'=>'solar','Tür-/Fensterkontakte'=>'window'] as $group=>$key) {
+    check($getIcon(['DisplayIcon'=>'auto','GroupName'=>$group,'SensorKind'=>'Wasser'])===$getIcon(['DisplayIcon'=>$key]),'Automatisches Icon für '.$group);
+}
 
 $m=new OutputTest();
 $m->settings=$settings;

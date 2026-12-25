@@ -609,6 +609,11 @@ class InfoCenter extends IPSModuleStrict
                 $field['visible'] = $mail;
             } elseif (in_array($field['name'], self::PUSH_FIELDS, true)) {
                 $field['visible'] = $Push;
+            } elseif ($field['name'] === 'DisplayIcon') {
+                $field['visible'] = $Display;
+                $field['options'] = $this->iconOptions($draft + ['GroupName'=>$Group,'Source'=>$Source,'Finish'=>$Finish,'Op'=>$Op]);
+            } elseif (in_array($field['name'], ['DisplayIconID','IconGallery'], true)) {
+                $field['visible'] = $Display && ($draft['DisplayIcon'] ?? '') === 'custom';
             } elseif (in_array($field['name'], ['DisplaySound','DisplayText','DisplayClear'], true)) {
                 $field['visible'] = $Display;
                 if ($field['name'] === 'DisplaySound') {
@@ -702,7 +707,7 @@ class InfoCenter extends IPSModuleStrict
         $result = [];
         foreach ($form as $field) {
             if (in_array($field['name'], ['Source','DeviceLabel','Op','Limit','GroupName','CustomGroup','Priority','Title','Body','Clear',
-                'DisplayText','DisplayClear','SpeechText','SpeechClear','BatteryMode','StageEmpty','CellType','FinishMinutes','SensorKind',
+                'DisplayIcon','DisplayText','DisplayClear','SpeechText','SpeechClear','BatteryMode','StageEmpty','CellType','FinishMinutes','SensorKind',
                 'AutoPush','ToLaMetric','ToVoiceMonkey','ToMail','MailSubject','MailText','MailClear','ToSMS','SMSText','SMSClear'], true)) {
                 $event = $field['name'];
                 $callback = in_array($event, ['Source','GroupName','Op'], true) ? '' : ($field['onChange'] ?? '');
@@ -991,6 +996,14 @@ class InfoCenter extends IPSModuleStrict
         $field = $row['_field'] ?? '';
         if (in_array($field, ['Source','GroupName','Op','BatteryMode','SensorKind'], true)) {
             $this->updateCriteria($row, $field);
+        }
+        if (in_array($field, ['Source','GroupName','CustomGroup','SensorKind','DeviceLabel','Op'], true)) {
+            $this->UpdateFormField('DisplayIcon', 'options', json_encode($this->iconOptions($row), JSON_THROW_ON_ERROR));
+        }
+        if (in_array($field, ['ToLaMetric','DisplayIcon'], true)) {
+            foreach (['DisplayIconID','IconGallery'] as $name) {
+                $this->UpdateFormField($name, 'visible', $row['ToLaMetric'] && $row['DisplayIcon'] === 'custom');
+            }
         }
         if ($field === 'ToSMS') {
             foreach (['SMSChoices','SMSText','SMSClear','TestSMS','PreviewSMS','PlaceholdersSMS'] as $name) {
@@ -2029,7 +2042,7 @@ class InfoCenter extends IPSModuleStrict
         foreach (self::PUSH_FIELDS as $field) {
             $this->UpdateFormField($field, 'visible', $Push);
         }
-        foreach (['DisplaySound','DisplayText','DisplayClear'] as $field) {
+        foreach (['DisplayIcon','DisplaySound','DisplayText','DisplayClear'] as $field) {
             $this->UpdateFormField($field, 'visible', $Display);
         }
         foreach (['SpeakerChoices','SpeechText','SpeechClear'] as $field) {
@@ -2156,6 +2169,81 @@ class InfoCenter extends IPSModuleStrict
         return array_values(array_unique($ids));
     }
 
+    // Local 8x8 PNGs, independent of the online gallery.
+    private const DISPLAY_ICONS = [
+        'info'=>['Info', 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAKUlEQVR4nGNgAAPx6v9wxAAHED4EIOSQ1aLog7OQdZAngdUadIchiwIAZOxc1c9GKCgAAAAASUVORK5CYII='],
+        'battery'=>['Batterie', 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAH0lEQVR4nGNgwAX+YwNQCaxKwZSKAIkSuI3CajkuAABE71AZwlv3HAAAAABJRU5ErkJggg=='],
+        'window'=>['Fenster', 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAGUlEQVR4nGMwfvUfK2IAYTCA8mHsAZfAigDYSFRhCqdByAAAAABJRU5ErkJggg=='],
+        'door'=>['Tür', 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAIUlEQVR4nGNgYGD4P1EEGTHAATKHWhL///+nxCg0t8IRAJpWLALXTAhsAAAAAElFTkSuQmCC'],
+        'water'=>['Wasser', 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAK0lEQVR4nGNggAHx6v8MWIF49X8schBRfBIocuLV/41f/ccih1MCTY6AqwBbNy1+y+j62QAAAABJRU5ErkJggg=='],
+        'sensor'=>['Messwert', 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAG0lEQVR4nGNgIBII/C/GLoRM4pbAFCJbAisAAHoQHKcmW6CVAAAAAElFTkSuQmCC'],
+        'warning'=>['Warnung', 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAMUlEQVR4nGNggIH/KgL/VQQY0ABEFIscSAgCkCWgamESCDnsEsimo9iE4CDpQJVARQCaeUV7XpLtQgAAAABJRU5ErkJggg=='],
+        'done'=>['Fertig', 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAI0lEQVR4nGNgIAkI/C/GLopFAiGKLImiFs7BYgJECKeFaCIAoykYIUqqjS0AAAAASUVORK5CYII='],
+        'washer'=>['Waschmaschine', 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAANUlEQVR4nGNgYGD4jwEYIADEVBEQ+F+MTQKnjv//xatBCF1CvPq/8SsQgsihS8A1EWEUpuUAZep8vRf0hEUAAAAASUVORK5CYII='],
+        'clock'=>['Uhr', 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAKklEQVR4nGNgAAPjV//hiAEOUDhwLlz0////KHJESUAAugQ+a7C4BdO5AGPlOSI/Za7mAAAAAElFTkSuQmCC'],
+        'solar'=>['Sonne', 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAK0lEQVR4nGNggIH/bxjQAZoQuor/E0X+TxRBl4eIosthSqCYhk05fsvRhADDpyMJG0mCMAAAAABJRU5ErkJggg=='],
+        'energy'=>['Energie', 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAHUlEQVR4nGNgQAL/34AQOiBdFBlhl6bEDogEGgAADNUmXdJPTN8AAAAASUVORK5CYII=']
+    ];
+
+    private function suggestedIcon(array $row): string
+    {
+        $group = $this->groupName($row);
+        $source = (int) ($row['Source'] ?? 0);
+        $label = trim($row['DeviceLabel'] ?? '');
+        if ($source && IPS_VariableExists($source)) {
+            $label .= ' ' . IPS_GetLocation($source);
+        }
+        if (in_array($group, self::CONTACT_GROUPS, true)) {
+            return $group === 'Türen' || preg_match('/tür|tuer|door/iu', $label) ? 'door' : 'window';
+        }
+        if ($group === 'Batterien') {
+            return 'battery';
+        }
+        if ($group === 'Fertigmelder' || !empty($row['Finish'])) {
+            return preg_match('/waschmaschine|washing machine|washer/iu', $label) ? 'washer' : 'done';
+        }
+        if ($group === 'Warnmeldungen') {
+            return 'warning';
+        }
+        if ($group === 'Sensoren' && in_array($row['SensorKind'] ?? '', ['Wasser','Feuchtigkeit'], true)) {
+            return 'water';
+        }
+        if ($group === 'Intervallmeldungen' || ($row['Op'] ?? '') === 'Intervall') {
+            if (preg_match('/solar|photovoltaik|\bpv\b|pv[-_ ]?leistung/iu', $label)) {
+                return 'solar';
+            }
+            return preg_match('/leistung|energie|strom|power/iu', $label) ? 'energy' : 'clock';
+        }
+        return $group === 'Sensoren' ? 'sensor' : 'info';
+    }
+
+    private function iconOptions(array $row): array
+    {
+        $options = [['value'=>'auto','caption'=>'Automatisch · ' . self::DISPLAY_ICONS[$this->suggestedIcon($row)][0]],
+            ['value'=>'none','caption'=>'Ohne Icon']];
+        foreach (self::DISPLAY_ICONS as $key => [$label]) {
+            $options[] = ['value'=>$key,'caption'=>$label];
+        }
+        $options[] = ['value'=>'custom','caption'=>'Eigene LaMetric-ID'];
+        return $options;
+    }
+
+    private function displayIcon(array $row): string
+    {
+        $key = $row['DisplayIcon'] ?? 'auto';
+        if ($key === 'custom') {
+            $id = strtolower(trim($row['DisplayIconID'] ?? ''));
+            if (!preg_match('/^[ia]?[1-9][0-9]*$/D', $id)) {
+                throw new RuntimeException('LaMetric-Icon-ID prüfen. Eine Zahl, i123 oder a123 eingeben.');
+            }
+            return is_numeric($id) ? 'i' . $id : $id;
+        }
+        if ($key === 'auto') {
+            $key = $this->suggestedIcon($row);
+        }
+        return isset(self::DISPLAY_ICONS[$key]) ? 'data:image/png;base64,' . self::DISPLAY_ICONS[$key][1] : '';
+    }
+
     private static function displaySounds(): array
     {
         $sounds = [''=>'Ohne Ton', 'notification'=>'Benachrichtigung 1',
@@ -2223,6 +2311,9 @@ class InfoCenter extends IPSModuleStrict
                 return [substr($url, 0, -strlen('/notifications')), $headers, []];
             }
             $payload = ['model'=>['frames'=>[['text'=>$message]]]];
+            if ($rule && ($icon = $this->displayIcon($rule)) !== '') {
+                $payload['model']['frames'][0]['icon'] = $icon;
+            }
             $sound = $rule['DisplaySound'] ?? '';
             if ($sound !== '' && isset(self::displaySounds()[$sound])) {
                 $payload['model']['sound'] = [
@@ -2655,7 +2746,7 @@ class InfoCenter extends IPSModuleStrict
         if (($r['SensorKind'] ?? '') === 'Messwert') {
             unset($r['SensorKind']);
         }
-        unset($r['DeviceLabel'], $r['Timing'], $r['GroupName'], $r['CustomGroup'], $r['AutoPush'], $r['DisplaySound'], $r['DisplayText'], $r['DisplayClear'], $r['SpeechText'], $r['SpeechClear']);
+        unset($r['DeviceLabel'], $r['Timing'], $r['GroupName'], $r['CustomGroup'], $r['AutoPush'], $r['DisplayIcon'], $r['DisplayIconID'], $r['DisplaySound'], $r['DisplayText'], $r['DisplayClear'], $r['SpeechText'], $r['SpeechClear']);
         if (($r['Body'] ?? '') === '{meldung}') {
             $r['Body'] = '{name} meldet {wert}';
         }
