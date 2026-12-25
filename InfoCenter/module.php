@@ -429,6 +429,7 @@ class InfoCenter extends IPSModuleStrict
             $form['elements'][0]['loadValuesFromConfiguration'] = false;
         }
         $initial = [];
+        $form['elements'][1]['onClick'] = str_replace('__RULE_FIELDS__', var_export(array_keys($defaults), true), $form['elements'][1]['onClick']);
         $defaults['AutoPush'] = $form['elements'][0]['columns'][$position + 1]['add'];
         foreach ($defaults as $key => $default) {
             $initial[] = var_export($key, true) . ' => $Rules["' . $key . '"] ?? ' . var_export($default, true);
@@ -679,13 +680,6 @@ class InfoCenter extends IPSModuleStrict
         array_splice($form, $position + 1, 0, $this->recipientCheckboxes('Mail', $draft, $mail));
         $position = array_search('ToSMS', array_column($form, 'name'), true);
         array_splice($form, $position + 1, 0, $this->recipientCheckboxes('SMS', $draft, $sms));
-        $values = [];
-        foreach ($this->ruleDefaults() as $name => $default) {
-            if (in_array($name, ['MailSelection','SMSSelection'], true)) {
-                $default = $draft[$name] ?? '[]';
-            }
-            $values[] = var_export($name, true) . ' => $' . $name . ' ?? ' . var_export($default, true);
-        }
         $buttons = [
             'Clear'=>['Push', 'Push testen', $Push, 'Testnachricht an die gespeicherten Ziel-Visus senden?'],
             'DisplayClear'=>['Display', 'LaMetric testen', $Display, 'Testnachricht auf LaMetric anzeigen?'],
@@ -702,8 +696,9 @@ class InfoCenter extends IPSModuleStrict
         $preview = $this->previewData($initial);
         // A dialog event can omit hidden or unchanged inputs. Keep the open row
         // as fallback, including its source, while respecting empty edits.
-        $inputs = [];
+        $inputs = $values = [];
         foreach ($this->ruleDefaults() as $name => $default) {
+            $values[] = var_export($name, true) . ' => $' . $name . ' ?? ' . var_export($initial[$name] ?? $default, true);
             if (in_array($name, ['Enabled','Sound'], true)) {
                 continue;
             }
@@ -745,8 +740,9 @@ class InfoCenter extends IPSModuleStrict
                 [$channel, $caption, $visible, $confirm] = $buttons[$field['name']];
                 $result[] = ['type'=>'Button', 'name'=>'Test'.$channel, 'caption'=>$caption,
                     'visible'=>$visible, 'confirm'=>$confirm,
-                    'onClick'=>'echo PZST_TestChannel($id, "' . $channel . '", json_encode([' .
-                        implode(', ', $values) . '], JSON_THROW_ON_ERROR));'];
+                    'onClick'=>'$testRow = [' . implode(', ', $values) . ']; ' .
+                        $this->testSelectionScript($channel, $form) .
+                        'echo PZST_TestChannel($id, "' . $channel . '", json_encode($testRow, JSON_THROW_ON_ERROR));'];
                 $result[] = ['type'=>'Label','name'=>'ClearPreview'.$channel,
                     'visible'=>$visible && isset($preview['ClearPreview'.$channel]),
                     'caption'=>$preview['ClearPreview'.$channel] ?? ''];
@@ -760,6 +756,32 @@ class InfoCenter extends IPSModuleStrict
             'expanded'=>false, 'items'=>$items
         ]]);
         return json_encode($this->channelPanels($result, $initial));
+    }
+
+    // Read the current switches even when their onChange has not updated the hidden selection yet.
+    private function testSelectionScript(string $channel, array $form): string
+    {
+        $prefix = match ($channel) {
+            'Speech'=>'Speaker', 'Mail'=>'MailInstance', 'SMS'=>'SMSInstance', default=>''
+        };
+        if ($prefix === '') {
+            return '';
+        }
+        $panel = $channel === 'Speech' ? 'SpeakerChoices' : $channel . 'Choices';
+        $boxes = array_column($form, null, 'name')[$panel]['items'] ?? [];
+        $script = '$checked = []; ';
+        foreach ($boxes as $box) {
+            if ($box['type'] !== 'CheckBox') {
+                continue;
+            }
+            $name = $box['name'];
+            $key = substr($name, strlen($prefix));
+            $id = match ($channel) {
+                'Speech'=>hex2bin($key), 'Mail'=>(int) $key, default=>$key
+            };
+            $script .= 'if (isset($' . $name . ')) { $checked[' . var_export($id, true) . '] = (bool) $' . $name . '; } ';
+        }
+        return $script . '$testRow["_checked"] = $checked; ';
     }
 
     private function channelPanels(array $fields, array $row): array
@@ -1356,6 +1378,24 @@ class InfoCenter extends IPSModuleStrict
     public function TestChannel(string $Channel, string $Row): string
     {
         $rule = json_decode($Row, true, 512, JSON_THROW_ON_ERROR);
+        if (!empty($rule['_checked']) && in_array($Channel, ['Speech','Mail','SMS'], true)) {
+            $speech = $Channel === 'Speech';
+            $ids = $speech ? array_map(fn($i) => (string) ($rule['VoiceTarget'.$i] ?? ''), range(1, 10))
+                : (json_decode($rule[$Channel.'Selection'] ?? '[]', true) ?: []);
+            $selected = array_fill_keys(array_filter($ids, static fn($id) => $id !== ''), true);
+            $ids = array_keys(array_filter(array_replace($selected, $rule['_checked'])));
+            if ($speech) {
+                if (count($ids) > 10) {
+                    return 'Maximal zehn Lautsprecher pro Regel.';
+                }
+                for ($i = 1; $i <= 10; $i++) {
+                    $rule['VoiceTarget'.$i] = (string) ($ids[$i-1] ?? '');
+                }
+            } else {
+                $rule[$Channel.'Selection'] = json_encode($ids, JSON_THROW_ON_ERROR);
+            }
+        }
+        unset($rule['_checked']);
         $rule['AutoPush'] = $Channel === 'Push';
         $rule['ToLaMetric'] = $Channel === 'Display';
         $rule['ToVoiceMonkey'] = $Channel === 'Speech';

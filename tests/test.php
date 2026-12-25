@@ -1693,6 +1693,43 @@ function PZST_SpeakerChanged(int $id,string $targets): void {
 }
 $editorModule->settings['VoiceSpeakers']=json_encode([['DeviceID'=>'kitchen','Speaker'=>'Küche'],['DeviceID'=>'office','Speaker'=>'Büro']]);
 $editorModule->mailTargets=[['MailID'=>91],['MailID'=>92]];
+function PZST_TestChannel(int $id,string $channel,string $row): string {
+    return $GLOBALS['editorModule']->TestChannel($channel,$row);
+}
+function PZST_TestRule(int $id,string $targets,string $row): string {
+    return $GLOBALS['editorModule']->TestRule($targets,$row);
+}
+$originalModule=$editorModule;
+$editorModule=clone $originalModule;
+$draftTests=['DisplayText'=>'Nur Uhr','DisplayCycles'=>5,'DisplaySound'=>'water2','DisplayIcon'=>'custom','DisplayIconID'=>'i34',
+    'Sound'=>'duck','Title'=>'Neu','Body'=>'Handy','MailSubject'=>'Post','SMSText'=>'Kurz','Enabled'=>false]+$editorModule->rules[0];
+$buttons=$open($draftTests);
+$editorModule->rules=[];
+$editorModule->requests=$smsOut=$mailOut=$out=[];
+$beforeTest=$editorModule->history;
+$runEditor($buttons['TestPush']['onClick'],['Body'=>'Neuer Text']);
+check(count($out)===1 && $out[0][2]==='Neuer Text' && $out[0][4]==='duck','Push-Schaltfläche mit neuer Eingabe und unverändertem Ton ohne gespeicherte Regel');
+$runEditor($buttons['TestDisplay']['onClick'],['DisplayCycles'=>0,'DisplayText'=>'Neu {wert}']);
+$model=$editorModule->requests[0][2]['model'];
+check($model['frames'][0]===['text'=>'Neu Ein','icon'=>'i34'] && $model['cycles']===0 && $model['sound']['id']==='water2','LaMetric-Schaltfläche mit aktueller Dauer, Text und Icon');
+$speakers=['Speaker'.bin2hex('kitchen')=>false,'Speaker'.bin2hex('office')=>true];
+$runEditor($buttons['TestSpeech']['onClick'],['SpeechText'=>'Neue Ansage']+$speakers);
+check($editorModule->requests[1][2]['device']==='office' && $editorModule->requests[1][2]['speech']==='Neue Ansage','Sprachtest verwendet direkt die geänderten Schalter');
+$runEditor($buttons['TestMail']['onClick'],['MailInstance91'=>false,'MailInstance92'=>true,'MailText'=>'Neue Mail']);
+check($mailOut===[[92,'TEST – Post','Neue Mail']],'Mail-Test mit ungespeichertem Ziel und Text');
+$switches=$buttons['SMSChoices']['items'];
+$runEditor($buttons['TestSMS']['onClick'],[$switches[0]['name']=>false,$switches[1]['name']=>true,'SMSText'=>'Neu']);
+check($smsOut===[[93,'+41790000002','TEST Neu']],'SMS-Test nur an aktuell markierte Nummer');
+$runEditor($buttons['TestSMS']['onClick'],[$switches[0]['name']=>false,$switches[1]['name']=>false]);
+$runEditor($buttons['TestSpeech']['onClick'],array_fill_keys(array_keys($speakers),false));
+$runEditor($buttons['TestMail']['onClick'],['MailInstance91'=>false,'MailInstance92'=>false]);
+check(count($smsOut)===1 && count($mailOut)===1 && count($editorModule->requests)===2 && count($out)===1,'Abgewählte Empfänger bleiben bei Einzeltests ausgeschlossen');
+$markedButton=json_decode($editorModule->GetConfigurationForm(),true)['elements'][1]['onClick'];
+$runEditor($markedButton,['Rules'=>$draftTests,'Targets'=>[['VisuID'=>3]]]);
+$model=$editorModule->requests[2][2]['model'];
+check($model['frames'][0]===['text'=>'Nur Uhr','icon'=>'i34'] && $model['cycles']===5 && $model['sound']['id']==='water2','Markierte Regel übernimmt alle LaMetric-Felder');
+check(count($out)===2 && $out[1][0]===3 && count($editorModule->requests)===4 && count($smsOut)===2 && count($mailOut)===2 && !$editorModule->rules && $beforeTest===$editorModule->history,'Gemeinsamer Test ohne Übernehmen und ohne Zustandsänderung');
+$editorModule=$originalModule;
 $panelRow=['AutoPush'=>false,'ToLaMetric'=>false,'VoiceTarget2'=>'office']+$editorModule->rules[0];
 $rawEditor=json_decode($editorModule->RuleEditor(json_encode($panelRow)),true);
 $panels=array_values(array_filter($rawEditor,fn($f)=>str_starts_with($f['name'],'Channel')));
