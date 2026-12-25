@@ -163,7 +163,7 @@ check(str_starts_with($list[102]['Condition'],'< 20 %') && $list[106]['Condition
 check($list[107]['Kind']==='Batterie' && $list[108]['Kind']==='Batterie' && $list[109]['Condition']==='Aus','Ident, Altprofil und invertierter Zustand');
 $multi=new InfoCenter();
 $multi->Suggest('[{"Source":103,"Body":"Entwurf"}]',0,'[101,102,101,103]');
-check(count($multi->fields['Rules'])===3 && $multi->fields['Rules'][0]['Body']==='Entwurf' && !array_filter(array_column($multi->fields['Rules'],'Enabled')),'Mehrfachauswahl als Entwürfe ohne Duplikate');
+check(count($multi->fields['Rules'])===3 && $multi->fields['Rules'][0]['Body']==='Entwurf' && array_column(array_slice($multi->fields['Rules'],1),'Enabled')===[true,true],'Mehrfachauswahl aktiv ohne Duplikate');
 check(!array_intersect([101,102,103],array_column($multi->fields['Suggestions'],'ID')),'Übernommene IDs verschwinden');
 $multi->Suggest('[]',0,'[101,102]',true);
 $multi->Suggest('[]',0);
@@ -174,9 +174,9 @@ $m->Suggest('[]',-101);
 check(!in_array(101,array_column($m->fields['Suggestions'],'ID')),'Ignorieren');
 $m->Suggest('[]',-1);
 check(count($m->fields['Suggestions'])===9,'Ignorierliste leeren');
-$m->Suggest('[{"Source":103,"Body":"Entwurf"}]',102);
+$m->Suggest('[{"Source":103,"Body":"Entwurf","Enabled":false}]',102);
 $draft=$m->fields['Rules'];
-check(count($draft)===2 && $draft[0]['Body']==='Entwurf' && !$draft[1]['Enabled'] && $draft[1]['Limit']==='20','Deaktivierter Entwurf und Erhalt offener Änderungen');
+check(count($draft)===2 && $draft[0]['Body']==='Entwurf' && !$draft[0]['Enabled'] && $draft[1]['Enabled'] && $draft[1]['Limit']==='20','Neuer Melder aktiv, deaktivierter Entwurf unverändert');
 $m->Suggest(json_encode($draft),102);
 check(count($m->fields['Rules'])===2 && count($m->fields['Suggestions'])===7,'Keine doppelten Vorschläge');
 
@@ -261,7 +261,7 @@ foreach ([['Sensor 2 × AA',2.9,'Pair','2.3'],['CR2032',2.85,'Coin','2.54'],['Se
     $samples[118]['VariableValue']=$v;
     $m->Suggest('[]',118);
     $draft=$m->fields['Rules'][0];
-    check($draft['CellType']===$key && $draft['Limit']===$limit && !$draft['Enabled'],'Vorschlag '.$label);
+    check($draft['CellType']===$key && $draft['Limit']===$limit && $draft['Enabled'],'Vorschlag '.$label);
 }
 $volt['BatteryMode']='Volt kritisch';
 $m->rules=[$volt];
@@ -940,7 +940,7 @@ $fixture[704]=['ObjectName'=>'Garage\Wallbox\Ladeleistung'];
 $samples[704]=['VariableType'=>2,'VariablePresentation'=>['SUFFIX'=>' kW']];
 $m->Suggest('[]',0,'[700,701,702,703,704]');
 $found=array_column($m->fields['Rules'],null,'Source');
-check($found[700]['GroupName']==='Fertigmelder' && $found[700]['Op']==='<=' && $found[700]['Limit']==='5' && !$found[700]['Enabled'],'Waschmaschine als inaktiver Vorschlag');
+check($found[700]['GroupName']==='Fertigmelder' && $found[700]['Op']==='<=' && $found[700]['Limit']==='5' && !in_array(false,array_column($found,'Enabled'),true),'Mehrfachauswahl übernimmt alle Fertigmelder aktiv');
 check($found[701]['Op']==='Status 3' && $found[702]['Op']==='Aus','Status und Laufvariable');
 check(!isset($found[703]) && $found[704]['Limit']==='0.005','Keine Energiesumme und Umrechnung kW');
 $values[700]=0;
@@ -1037,6 +1037,7 @@ $editorModule->rules=[
 ];
 $table=json_decode($editorModule->GetConfigurationForm(),true)['elements'][0];
 $cols=array_column($table['columns'],null,'name');
+check($cols['Enabled']['add']===true,'Manuell hinzugefügte Melder sind standardmässig aktiv');
 check($cols['Limit']['caption']==='Grenzwert','Melderliste kennzeichnet den Grenzwert');
 check(!$cols['Body']['visible'] && !$cols['MessagePreview']['save'] && $cols['MessagePreview']['width']==='420px','Breite Nachrichtenspalte ohne gespeicherte Vorschau');
 check(array_column($table['values'],'MessagePreview')===['Kontakt Fenster Ankleide · Offen','Anzeige Offen','Ansage Offen'],'Aufgelöste Vorschau pro Kanal in der Liste');

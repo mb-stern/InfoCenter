@@ -397,6 +397,8 @@ class InfoCenter extends IPSModuleStrict
         ];
         $changed = false;
         foreach ($rows as &$row) {
+            // The new-row default must not activate legacy entries without a saved flag.
+            $row['Enabled'] ??= false;
             $group = $this->groupName($row);
             if (in_array($group, ['Tür-/Fensterkontakte', 'Warnmeldungen'], true) && $row['GroupName'] !== $group) {
                 $row['GroupName'] = $group;
@@ -2029,7 +2031,7 @@ class InfoCenter extends IPSModuleStrict
                         preg_match('/^(offen|geöffnet|open|opened)$/iu', trim($item['Condition'])) &&
                         (($v['VariableCustomAction'] ?? 0) ?: ($v['VariableAction'] ?? 0)) <= 1);
                 if ($Selection === $id || isset($picked[$id]) || ($eligible && $bulk === $group && ($shown === null || isset($shown[$id])))) {
-                    $rule['Enabled'] = $bulk !== null;
+                    $rule['Enabled'] = true;
                     $rules[] = $rule + $defaults;
                     $added = true;
                 } else {
@@ -2160,6 +2162,7 @@ class InfoCenter extends IPSModuleStrict
         }
         $targets = array_unique(array_filter($targets, static fn($id) => $id > 0)) ?: [0];
         foreach (json_decode($this->ReadPropertyString('Rules'), true) ?? [] as $i => $row) {
+            $row['Enabled'] ??= false;
             $row = array_intersect_key($this->withMailSelection($row), $defaults) + $defaults;
             $this->restoreMessageTexts($row, $defaults);
             // Derive this legacy key to preserve the history of existing rules.

@@ -11,7 +11,7 @@
                 {
                     "name": "Enabled",
                     "caption": "Aktiv",
-                    "add": false,
+                    "add": true,
                     "width": "55px",
                     "visible": true,
                     "edit": {

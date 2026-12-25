@@ -9,7 +9,7 @@ Bei einem Update bleiben Bibliotheks-ID, Modul-ID und Funktionspräfix `PZST` gl
 1. Öffne in der Symcon-Verwaltungskonsole **Module Control** und füge die Bibliothek über `https://github.com/mb-stern/InfoCenter.git` hinzu. Bei einem privaten Repository benötigt der Symcon-Server Lesezugriff. Alternativ den entpackten Quellordner mit library.json als lokale Bibliothek verwenden.
 2. Lege eine Instanz **InfoCenter** an. Öffne unten **Nachrichtenkanäle** und richte die gewünschten Ausgaben ein. Für Push wählst du unter **Push → Visualisierungen für Push-Benachrichtigungen** über **+** eine oder mehrere Kachel- oder WebFront-Visualisierungen. Die Endgeräte müssen für Push registriert und die Symcon-Subskription gültig sein.
 3. Füge unter **Melder und Regeln** eine Zeile hinzu und wähle Variable und Gruppe. Aktiviere die gewünschten Ausgaben. Meldungsart und Ton gehören zu Push. Jede ausgewählte Visualisierung erreicht alle ihr zugeordneten Geräte.
-4. Stelle die Bedingung ein. Titel und Nachricht kannst du bei Bedarf anpassen. Lass die Regel zunächst deaktiviert, falls du noch keinen Versand möchtest. **Aktiv** einschalten und übernehmen startet die Überwachung. Bereits erfüllte Bedingungen können sofort eine Nachricht auslösen.
+4. Stelle die Bedingung ein. Titel und Nachricht kannst du bei Bedarf anpassen. Neue Melder sind standardmässig aktiv. Schalte **Aktiv** aus, wenn du die Regel vorerst nur speichern möchtest. **Aktiv** einschalten und übernehmen startet die Überwachung. Bereits erfüllte Bedingungen können sofort eine Nachricht auslösen.
 5. Beim **Übernehmen** prüft das InfoCenter alle aktiven Regeln. Fehler stehen mit Zeilennummer und Ausgabe unter der Konfiguration. Gültige Ausgaben bleiben aktiv. Die Prüfung selbst verschickt nichts.
 
 ## Zusatzbedingungen
@@ -140,7 +140,7 @@ Zunächst erscheinen höchstens 20 Vorschläge aus den Gruppen Tür-/Fensterkont
 
 Die Suche berücksichtigt den Objektpfad und die Zustände einer Variablen. Ein Programm mit „Läuft“ und „Fertig“ kann sie auch ohne bekannten Gerätenamen erkennen. Bei derselben Geräteinstanz hat der Programmstatus Vorrang vor der Leistung. Unter **Eigene Suchbegriffe** kannst du abweichende Bezeichnungen ergänzen, etwa „Dachluke“ oder „WM“. Trenne mehrere Begriffe durch Kommas und speichere sie vor der nächsten Analyse.
 
-Öffne den Bereich **Melder finden und gruppieren** und klicke auf **Variablen analysieren**. Filtere die Tabelle nach Raum, Name, ID oder Art. Hake mehrere Zeilen in der Spalte **Auswahl** an und klicke auf **Auswahl übernehmen** oder **Auswahl ignorieren**. Ohne Häkchen zählt die einzelne markierte Zeile. Die übernommenen Regeln erscheinen als deaktivierte Entwürfe. Prüfe Richtung, Vergleichswert und Text, aktiviere die gewünschte Regel und speichere die Änderungen.
+Öffne den Bereich **Melder finden und gruppieren** und klicke auf **Variablen analysieren**. Filtere die Tabelle nach Raum, Name, ID oder Art. Hake mehrere Zeilen in der Spalte **Auswahl** an und klicke auf **Auswahl übernehmen** oder **Auswahl ignorieren**. Ohne Häkchen zählt die einzelne markierte Zeile. Die übernommenen Melder sind standardmässig aktiv. Prüfe Bedingung, Grenzwert und Nachrichtenkanäle, bevor du die Änderungen speicherst.
 
 Die lokale Analyse berücksichtigt Namen, Ident, Symbole, Schaltaktionen und Darstellungen, darunter Schalter, Einheiten und Aufzählungen. Die benutzerdefinierte Darstellung hat Vorrang vor der Systemdarstellung. Klassische Profile ergänzen die Erkennung, sind aber keine Voraussetzung. Es werden keine Geräte geschaltet und keine Meldungen gesendet.
 
@@ -164,7 +164,7 @@ Unter **Batteriegrenzen** siehst du zwei Stufen. Bei 20 % erfolgt noch keine Mel
 
 ### Automatische Wechselvorschläge in Volt
 
-Bei **Variablen analysieren** steht der Vorschlag direkt in der Trefferliste, etwa **Wechsel < 1,15 V**. Beim Übernehmen speichert das InfoCenter die ermittelte Spannungsgruppe in der deaktivierten Regel. Der Wert wandert beim Entladen nicht mit. Unter **Batteriegrenzen** kannst du die beiden Voltwerte jeder Gruppe ändern. Die aktiven Voltregeln verwenden jeweils die gespeicherten Gruppengrenzen.
+Bei **Variablen analysieren** steht der Vorschlag direkt in der Trefferliste, etwa **Wechsel < 1,15 V**. Beim Übernehmen speichert das InfoCenter die ermittelte Spannungsgruppe in der neuen Regel. Der Wert wandert beim Entladen nicht mit. Unter **Batteriegrenzen** kannst du die beiden Voltwerte jeder Gruppe ändern. Die aktiven Voltregeln verwenden jeweils die gespeicherten Gruppengrenzen.
 
 Hinweise im Objektpfad wie CR2032, 2 × AA oder 9 V haben Vorrang. Fehlen sie, schätzt die Suche die Gruppe anhand der gemessenen Spannung. Bei 1,2 V wird beispielsweise eine übliche 1,5-V-Alkalibatterie angenommen. Eine einzelne Messung bestimmt weder Bauform noch Ladezustand eindeutig. Prüfe gekennzeichnete Schätzungen vor dem Aktivieren. Bei unplausiblen Werten bleibt die Regel gesperrt. Die Vorschläge gelten für nicht aufladbare Batterien und Messwerte in Volt.
 
