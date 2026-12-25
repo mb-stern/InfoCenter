@@ -20,7 +20,7 @@ class IPSModuleStrict {
     public array $mailTargets = [];
     public array $targets = [['VisuID'=>2]];
     public array $terms=[];
-    function ReadPropertyString($k) {if ($k==='MailTargets') return json_encode($this->mailTargets); if (str_ends_with($k,'Names')) return $this->terms[$k] ?? ''; return json_encode($k==='Targets' ? $this->targets : $this->rules);}
+    function ReadPropertyString($k) {if ($k==='SMSTargets') return '[]'; if ($k==='MailTargets') return json_encode($this->mailTargets); if (str_ends_with($k,'Names')) return $this->terms[$k] ?? ''; return json_encode($k==='Targets' ? $this->targets : $this->rules);}
     public array $limits=['LowPercent'=>20,'EmptyPercent'=>5];
     public array $volts=[];
     function ReadPropertyFloat($k) {
@@ -46,13 +46,19 @@ class IPSModuleStrict {
 function IPS_SemaphoreEnter(...$args) {return true;}
 function IPS_SemaphoreLeave(...$args) {}
 function IPS_VariableExists($id) {return isset($GLOBALS['samples'][$id]) || in_array($id,[1,4,5]);}
-function IPS_GetInstanceListByModuleID($id) {return $id==='{375EAF21-35EF-4BC4-83B3-C780FD8BD88A}'?[91,92]:[];}
-function IPS_InstanceExists($id) {return in_array($id,[2,3,91,92,93]) || isset($GLOBALS['batteryDevices'][$id]);}
+function IPS_GetInstanceListByModuleID($id) {return match($id) {
+    '{375EAF21-35EF-4BC4-83B3-C780FD8BD88A}'=>[91,92],
+    '{96102E00-FD8C-4DD3-A3C2-376A44895AB1}'=>$GLOBALS['smsInstances'] ?? [93],
+    '{B5B875BB-9B76-45FD-4E67-2607E45B3AC4}'=>[2],
+    '{3565B1F2-8F7B-4311-A4B6-1BF1D868F39E}'=>[3],
+    default=>[]
+};}
+function IPS_InstanceExists($id) {return in_array($id,[2,3,91,92,...($GLOBALS['smsInstances'] ?? [93])]) || isset($GLOBALS['batteryDevices'][$id]);}
 function IPS_GetChildrenIDs($id) {return $GLOBALS['batteryDevices'][$id] ?? [];}
 function IPS_GetObjectIDByIdent($ident,$parent) {return false;}
 function IPS_GetVariable($id) {return $GLOBALS['samples'][$id] ?? ['VariableType'=>$id===4 ? 2 : 0];}
 function IPS_GetInstance($id) {return ['ModuleInfo'=>['ModuleID'=>$id]];}
-function IPS_GetModule($id) {if ($id===93) return ['Prefix'=>'SMS']; return ['Prefix'=>in_array($id,[91,92])?'SMTP':($id===2?'VISU':'WFC')];}
+function IPS_GetModule($id) {if (in_array($id,[93,94])) return ['Prefix'=>'SMS']; return ['Prefix'=>in_array($id,[91,92])?'SMTP':($id===2?'VISU':'WFC')];}
 function IPS_GetName($id) {return 'Tür';}
 function GetValue($id) {return $GLOBALS['values'][$id] ?? null;}
 function SMS_Send(...$args) {$GLOBALS['smsOut'][]=$args; return $GLOBALS['smsResult']??'msg-id';}
@@ -1727,6 +1733,13 @@ check($mailOut===[[92,'TEST – Post','Neue Mail']],'Mail-Test mit ungespeichert
 $switches=$buttons['SMSChoices']['items'];
 $runEditor($buttons['TestSMS']['onClick'],[$switches[0]['name']=>false,$switches[1]['name']=>true,'SMSText'=>'Neu']);
 check($smsOut===[[93,'+41790000002','TEST Neu']],'SMS-Test nur an aktuell markierte Nummer');
+$smsInstances=[93,94];
+$editorModule->settings['SMSTargets']=json_encode([['SMSID'=>93,'Selected'=>true],['SMSID'=>94,'Selected'=>true]]);
+$multiSMS=$open(['SMSGateway'=>93]+$one);
+check(array_column($multiSMS['SMSGateway']['options'],'value')===[0,93,94],'Aktive SMS-Instanzen im Melder auswählbar');
+$runEditor($multiSMS['TestSMS']['onClick'],['SMSGateway'=>94,'SMSText'=>'Andere Instanz',$switches[0]['name']=>true,$switches[1]['name']=>false]);
+check(array_pop($smsOut)===[94,'+41790000001','TEST Andere Instanz'],'SMS-Test mit ungespeicherter Instanz und Empfängerauswahl');
+unset($smsInstances,$editorModule->settings['SMSTargets']);
 $runEditor($buttons['TestSMS']['onClick'],[$switches[0]['name']=>false,$switches[1]['name']=>false]);
 $runEditor($buttons['TestSpeech']['onClick'],array_fill_keys(array_keys($speakers),false));
 $runEditor($buttons['TestMail']['onClick'],['MailInstance91'=>false,'MailInstance92'=>false]);
@@ -2039,3 +2052,49 @@ $merge->Tick();
 check(count($out)===2,'Neuer Wasseralarm nach Entwarnung wird zugestellt');
 
 
+
+$discovery=new OutputTest();
+$discovery->targets=[];
+$discovery->mailTargets=[];
+$smsInstances=[93,94];
+$lists=static function() use ($discovery) {
+    $panels=json_decode($discovery->GetConfigurationForm(),true,512,JSON_THROW_ON_ERROR)['elements'][3]['items'];
+    return array_map(static fn($i)=>$panels[$i]['items'][0], [1,4,5]);
+};
+foreach ($lists() as $index=>$list) {
+    $kind=['Visu','Mail','SMS'][$index];
+    check(!$list['add'] && !$list['delete'] && !$list['loadValuesFromConfiguration']
+        && array_column($list['values'],$kind.'ID')===[[2,3],[91,92],[93,94]][$index]
+        && !array_filter(array_column($list['values'],'Selected')), $kind.' automatisch erkannt und anfangs ausgeschaltet');
+}
+$discovery->targets=[['VisuID'=>2],['VisuID'=>3,'Selected'=>false],['VisuID'=>99]];
+$discovery->mailTargets=[['MailID'=>91],['MailID'=>95,'Selected'=>true]];
+$discovery->limits['SMSInstance']=93;
+$discovery->settings['SMSRecipients']=json_encode([['Number'=>'+41790000001','Recipient'=>'A']]);
+$discovery->rules=[$one];
+[$vis,$smtp,$sms]=$lists();
+check(array_column($vis['values'],'Selected')===[true,false,true] && $vis['values'][2]['VisuName']==='Nicht verfügbar','Alte Push-Auswahl und fehlende Visualisierung');
+check($smtp['values'][2]['MailName']==='Nicht verfügbar' && $smtp['values'][0]['Selected'],'Entfernte SMTP-Instanz und bisherige Auswahl');
+check(array_column($sms['values'],'Selected')===[true,false] && json_decode($discovery->GetConfigurationForm(),true)['elements'][0]['values'][0]['SMSGateway']===93,'Alte SMS-Instanz bleibt für den Melder ausgewählt');
+$discovery->targets=[['VisuID'=>2,'Selected'=>false],['VisuID'=>3,'Selected'=>true]];
+$discovery->settings['SMSTargets']=json_encode([['SMSID'=>93,'Selected'=>true],['SMSID'=>94,'Selected'=>true]]);
+$smsOut=$out=[];
+$values[1]=true;
+$discovery->TestChannel('SMS',json_encode(['SMSGateway'=>0]+$one));
+check(!$smsOut,'Keine automatische Mehrfachsendung bei zwei SMS-Instanzen');
+$discovery->TestChannel('SMS',json_encode(['SMSGateway'=>94]+$one));
+check(count($smsOut)===1 && $smsOut[0][0]===94,'Test nur über die gewählte zweite SMS-Instanz');
+$discovery->TestChannel('Push',json_encode($one));
+check(count($out)===1 && $out[0][0]===3,'Push-Test nur an aktive Visualisierung');
+$discovery->rules=[['AutoPush'=>true,'SMSGateway'=>93]+$one];
+$discovery->ApplyChanges();
+$discovery->Tick();
+check(count($smsOut)===2 && $smsOut[1][0]===93 && count($out)===2 && $out[1][0]===3,'Automatischer Versand je einmal an aktive Visu und gewählte SMS-Instanz');
+$smsInstances=[94];
+check($lists()[2]['values'][1]['SMSName']==='Nicht verfügbar','Gelöschte SMS-Instanz sichtbar');
+$discovery->settings['SMSTargets']=json_encode([['SMSID'=>93,'Selected'=>false],['SMSID'=>94,'Selected'=>true]]);
+$discovery->TestChannel('SMS',json_encode(['SMSGateway'=>93]+$one));
+check(count($smsOut)===2,'Kein Ausweichen auf eine andere SMS-Instanz');
+$discovery->settings['SMSTargets']=json_encode([['SMSID'=>94,'Selected'=>false]]);
+$discovery->TestChannel('SMS',json_encode($one));
+check(count($smsOut)===2,'Abwahl aller Instanzen bleibt wirksam');

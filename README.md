@@ -7,7 +7,7 @@ Das InfoCenter bündelt aktive Meldungen, Alarme und Gerätezustände in einer I
 Bei einem Update bleiben Bibliotheks-ID, Modul-ID und Funktionspräfix `PZST` gleich. Git-Updates behalten den bisherigen lokalen Ordnernamen bei. Für den aktuellen Entwicklungsstand wähle den Branch `development`.
 
 1. Öffne in der Symcon-Verwaltungskonsole **Module Control** und füge die Bibliothek über `https://github.com/mb-stern/InfoCenter.git` hinzu. Bei einem privaten Repository benötigt der Symcon-Server Lesezugriff. Alternativ den entpackten Quellordner mit library.json als lokale Bibliothek verwenden.
-2. Lege eine Instanz **InfoCenter** an. Öffne unten **Nachrichtenkanäle** und richte die gewünschten Ausgaben ein. Für Push wählst du unter **Push → Visualisierungen für Push-Benachrichtigungen** über **+** eine oder mehrere Kachel- oder WebFront-Visualisierungen. Die Endgeräte müssen für Push registriert und die Symcon-Subskription gültig sein.
+2. Lege eine Instanz **InfoCenter** an. Öffne unten **Nachrichtenkanäle** und richte die gewünschten Ausgaben ein. Für Push wählst du unter **Push → Visualisierungen für Push-Benachrichtigungen** über **Aktiv** eine oder mehrere automatisch erkannte Kachel- oder WebFront-Visualisierungen. Die Endgeräte müssen für Push registriert und die Symcon-Subskription gültig sein.
 3. Füge unter **Melder** eine Zeile hinzu und wähle Variable und Gruppe. Aktiviere die gewünschten Ausgaben. Meldungsart und Ton gehören zu Push. Jede ausgewählte Visualisierung erreicht alle ihr zugeordneten Geräte.
 4. Stelle die Bedingung ein. Titel und Nachricht kannst du bei Bedarf anpassen. Neue Melder sind standardmässig aktiv. Schalte **Aktiv** aus, wenn du den Melder vorerst nur speichern möchtest. **Aktiv** einschalten und übernehmen startet die Überwachung. Bereits erfüllte Bedingungen können sofort eine Nachricht auslösen.
 5. Beim **Übernehmen** prüft das InfoCenter alle aktiven Melder. Fehler stehen mit Zeilennummer und Ausgabe unter der Konfiguration. Gültige Ausgaben bleiben aktiv. Die Prüfung selbst verschickt nichts.
@@ -40,9 +40,9 @@ Die erste Meldung folgt nach einem vollständigen Intervall. Ist die Zusatzbedin
 
 ## SMS über Symcon
 
-1. Unter **Nachrichtenkanäle → SMS** die eingerichtete Symcon-SMS-Instanz auswählen.
+1. Unter **Nachrichtenkanäle → SMS** die gewünschten Symcon-SMS-Instanzen unter **Aktiv** freischalten. Eine bisher hinterlegte Instanz wird übernommen.
 2. Über **+** für jede Person einen Namen und eine Mobilnummer mit Ländervorwahl eintragen. Sowohl `+41` als auch `0041` sind möglich. Danach **Übernehmen** wählen. Doppelte Nummern werden nur einmal verwendet.
-3. Beim gewünschten Melder **Per SMS senden** aktivieren und die Empfänger einzeln einschalten. Die Schalter zeigen den Namen und die letzten vier Ziffern. Eine neue oder geänderte Nummer muss ausdrücklich ausgewählt werden.
+3. Beim gewünschten Melder **Per SMS senden** aktivieren und die Empfänger einzeln einschalten. Bei einer einzigen aktiven SMS-Instanz genügt **Automatisch**. Bei mehreren aktiven Instanzen genau eine pro Melder auswählen. So wird jede Nummer nur einmal angeschrieben. Ist die gewählte Instanz nicht verfügbar, erfolgt kein Wechsel auf eine andere. Die Schalter zeigen den Namen und die letzten vier Ziffern. Eine neue oder geänderte Nummer muss ausdrücklich ausgewählt werden.
 4. Den vorgeschlagenen Kurztext anpassen und bei Bedarf eine Entwarnung hinterlegen. Die Vorschau zeigt den auf 160 Zeichen begrenzten Text. **SMS testen** sendet nach Bestätigung eine echte SMS mit dem Zusatz TEST an jeden eingeschalteten Empfänger.
 
 In SMS schreibt das InfoCenter Umlaute und ß automatisch um. Aus „Tür geöffnet“ wird „Tuer geoeffnet“. Das gilt für Vorschau, Test, Meldung und Entwarnung. Die Umschreibung erfolgt nach dem Einsetzen der Platzhalter und vor der Begrenzung auf 160 Zeichen. Die übrigen Kanäle behalten die Originalschreibweise.
@@ -286,9 +286,9 @@ Die Schlüsselfelder sind maskiert. Schütze Instanzkonfiguration und Sicherunge
 
 ## Mehrere Empfänger
 
-Wähle beispielsweise oben die Telefon- und die Tablet-Visu aus. Alle aktiven Melder senden an beide. Um ein Ziel für alle Melder zu entfernen, lösche seine Zeile in der globalen Liste.
+Beim Öffnen der Konfiguration sucht das InfoCenter automatisch nach Kachel-Visualisierungen, WebFronts, SMTP- und SMS-Instanzen. Neue Einträge sind ausgeschaltet. Bereits gewählte Ziele bleiben aktiv. Entfernte aktive Instanzen stehen als **Nicht verfügbar** mit ihrer ID in der Liste, bis du sie deaktivierst und die Änderungen übernimmst.
 
-**Umstieg von Einzelzielen** – Die Liste startet leer. Das bisherige Standardziel und Ziele aus einzelnen Meldern werden ignoriert. Prüfe die aktiven Melder und wähle die gemeinsamen Empfänger einmal neu aus. Ohne gültige Ziele erfolgt kein Versand.
+Aktiviere beispielsweise die Telefon- und die Tablet-Visu. Alle Melder mit eingeschaltetem Push senden an beide. Über **Aktiv** kannst du ein Ziel für alle Melder abschalten. Ohne gültige Push-Ziele erfolgt kein Push-Versand.
 
 Pro Melder wird jede Visu nur einmal angesprochen. Ist dasselbe Gerät bei mehreren ausgewählten Visus registriert, kann es dennoch mehrere Nachrichten erhalten.
 

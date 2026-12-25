@@ -38,7 +38,8 @@ class InfoCenter extends IPSModuleStrict
         $this->RegisterPropertyString('VoiceSpeakers', '[]');
         $this->RegisterPropertyString('Targets', '[]');
         $this->RegisterPropertyString('MailTargets', '[]');
-        $this->RegisterPropertyInteger('SMSInstance', 0);
+        $this->RegisterPropertyInteger('SMSInstance', 0); // Legacy single gateway
+        $this->RegisterPropertyString('SMSTargets', '[]');
         $this->RegisterPropertyString('SMSRecipients', '[]');
         $this->RegisterPropertyString('Rules', '[]');
         $this->RegisterAttributeString('SourceNames', '{}');
@@ -334,7 +335,7 @@ class InfoCenter extends IPSModuleStrict
             }
             $title = $this->shorten('Alarm – ' . $name, 32);
             $text = $this->shorten(count($parts) . ' aktiv · ' . implode(', ', $parts), 256);
-            $targets = array_unique(array_map('intval', array_column(json_decode($this->ReadPropertyString('Targets'), true) ?? [], 'VisuID')));
+            $targets = $this->enabledIDs('Visu');
             if (!$targets) {
                 return 'Keine Ziel-Visu eingerichtet.';
             }
@@ -391,6 +392,10 @@ class InfoCenter extends IPSModuleStrict
             // The new-row default must not activate legacy entries without a saved flag.
             $row['Enabled'] ??= false;
             $changed = $this->migrateSensor($row) || $changed;
+            if (!empty($row['ToSMS']) && !isset($row['SMSGateway'])) {
+                $row['SMSGateway'] = $this->ReadPropertyInteger('SMSInstance');
+                $changed = true;
+            }
             $group = $this->groupName($row);
             if (in_array($group, ['Tür-/Fensterkontakte', 'Warnmeldungen'], true) && $row['GroupName'] !== $group) {
                 $row['GroupName'] = $group;
@@ -426,7 +431,9 @@ class InfoCenter extends IPSModuleStrict
             }
         }
         $form['elements'][0]['values'] = $rows;
-        $form['elements'][3]['items'][4]['items'][0]['values'] = $this->mailList();
+        foreach ([1=>'Visu', 4=>'Mail', 5=>'SMS'] as $index => $kind) {
+            $form['elements'][3]['items'][$index]['items'][0]['values'] = $this->instanceRows($kind);
+        }
         $errors = $this->ruleErrors();
         $errors = trim($errors . PHP_EOL . $this->smsRecipientErrors());
         $form['actions'][0]['visible'] = $errors !== '';
@@ -678,8 +685,8 @@ class InfoCenter extends IPSModuleStrict
         $available = [
             'AutoPush'=>$Push || $this->hasPushTarget(),
             'ToLaMetric'=>$Display || (trim($this->ReadPropertyString('LaMetricURL')) !== '' && trim($this->ReadPropertyString('LaMetricKey')) !== ''),
-            'ToMail'=>$mail || !empty($this->mailOptions()),
-            'ToSMS'=>$sms || ($this->channel($this->ReadPropertyInteger('SMSInstance')) === 'SMS' && $this->smsRecipients())
+            'ToMail'=>$mail || !empty($this->instanceOptions('Mail')),
+            'ToSMS'=>$sms || ($this->instanceOptions('SMS') && $this->smsRecipients())
         ];
         $selection = ['Op'=>$Op] + $draft;
         $this->splitState($selection);
@@ -778,7 +785,11 @@ class InfoCenter extends IPSModuleStrict
         $position = array_search('ToMail', array_column($form, 'name'), true);
         array_splice($form, $position + 1, 0, $this->recipientCheckboxes('Mail', $draft, $mail));
         $position = array_search('ToSMS', array_column($form, 'name'), true);
-        array_splice($form, $position + 1, 0, $this->recipientCheckboxes('SMS', $draft, $sms));
+        array_splice($form, $position + 1, 0, [
+            ['type'=>'Select','name'=>'SMSGateway','caption'=>'SMS-Instanz','visible'=>$sms,
+                'options'=>$this->gatewayOptions($draft)],
+            ...$this->recipientCheckboxes('SMS', $draft, $sms)
+        ]);
         $buttons = [
             'Clear'=>['Push', 'Push testen', $Push, 'Testnachricht an die gespeicherten Ziel-Visus senden?'],
             'DisplayClear'=>['Display', 'LaMetric testen', $Display, 'Testnachricht auf LaMetric anzeigen?'],
@@ -923,8 +934,7 @@ class InfoCenter extends IPSModuleStrict
                 ? $title : $title . ' · Einrichtung prüfen';
         }
         if ($channel === 'Push') {
-            $targets = json_decode($this->ReadPropertyString('Targets'), true) ?: [];
-            $ids = array_filter(array_unique(array_column($targets, 'VisuID')));
+            $ids = $this->enabledIDs('Visu');
             $count = count(array_filter($ids, fn($id) => in_array($this->channel((int) $id), ['VISU','WFC'], true)));
             if ($count !== count($ids)) {
                 return $title . ' · Auswahl prüfen';
@@ -942,7 +952,7 @@ class InfoCenter extends IPSModuleStrict
             $targets = $this->speakerOptions();
         } else {
             $selected = json_decode($row[$channel.'Selection'] ?? '[]', true) ?: [];
-            $targets = $channel === 'Mail' ? $this->mailOptions() : $this->smsRecipients();
+            $targets = $channel === 'Mail' ? $this->instanceOptions('Mail') : $this->smsRecipients();
         }
         $selected = array_unique($selected);
         $count = count(array_intersect($selected, array_keys($targets)));
@@ -1182,7 +1192,7 @@ class InfoCenter extends IPSModuleStrict
             }
         }
         if ($field === 'ToSMS') {
-            foreach (['SMSChoices','SMSText','SMSClear','TestSMS','PreviewSMS','PlaceholdersSMS'] as $name) {
+            foreach (['SMSGateway','SMSChoices','SMSText','SMSClear','TestSMS','PreviewSMS','PlaceholdersSMS'] as $name) {
                 $this->UpdateFormField($name, 'visible', (bool) $row['ToSMS']);
             }
         }
@@ -1212,54 +1222,94 @@ class InfoCenter extends IPSModuleStrict
     private function withMailSelection(array $row): array
     {
         if (!empty($row['ToMail']) && !isset($row['MailSelection'])) {
-            $row['MailSelection'] = json_encode($this->enabledMailIDs());
+            $row['MailSelection'] = json_encode($this->enabledIDs('Mail'));
         }
         return $row;
     }
 
-    private function enabledMailIDs(): array
+    private const CHANNEL_INSTANCES = [
+        'Mail'=>['MailTargets', '{375EAF21-35EF-4BC4-83B3-C780FD8BD88A}'],
+        'SMS'=>['SMSTargets', '{96102E00-FD8C-4DD3-A3C2-376A44895AB1}'],
+        'Visu'=>['Targets', '{B5B875BB-9B76-45FD-4E67-2607E45B3AC4}', '{3565B1F2-8F7B-4311-A4B6-1BF1D868F39E}']
+    ];
+
+    private function enabledIDs(string $kind): array
     {
+        $rows = json_decode($this->ReadPropertyString(self::CHANNEL_INSTANCES[$kind][0]), true) ?: [];
+        if ($kind === 'SMS' && !$rows && ($legacy = $this->ReadPropertyInteger('SMSInstance'))) {
+            return [$legacy];
+        }
         $ids = [];
-        foreach (json_decode($this->ReadPropertyString('MailTargets'), true) ?: [] as $row) {
-            // Existing lists only contained enabled instances.
-            if ($row['Selected'] ?? true) {
-                $ids[] = (int) ($row['MailID'] ?? 0);
+        foreach ($rows as $row) {
+            // Older lists only contained enabled instances.
+            $id = (int) ($row[$kind.'ID'] ?? 0);
+            if ($id > 0 && ($row['Selected'] ?? true)) {
+                $ids[$id] = $id;
             }
         }
-        return array_values(array_unique($ids));
+        return array_values($ids);
     }
 
-    private function mailList(): array
+    private function instanceRows(string $kind): array
     {
-        $enabled = $this->enabledMailIDs();
-        $available = IPS_GetInstanceListByModuleID('{375EAF21-35EF-4BC4-83B3-C780FD8BD88A}');
+        $enabled = $this->enabledIDs($kind);
+        $available = [];
+        foreach (array_slice(self::CHANNEL_INSTANCES[$kind], 1) as $module) {
+            foreach (IPS_GetInstanceListByModuleID($module) as $id) {
+                $available[$id] = IPS_GetName($id);
+            }
+        }
+        natcasesort($available);
         $rows = [];
-        foreach (array_unique([...$available, ...$enabled]) as $id) {
-            $rows[] = ['MailID'=>$id, 'Selected'=>in_array($id, $enabled, true),
-                'MailName'=>in_array($id, $available, true) ? IPS_GetName($id) : 'Nicht verfügbar'];
+        foreach ($available + array_fill_keys($enabled, 'Nicht verfügbar') as $id => $name) {
+            $rows[] = [$kind.'ID'=>$id, 'Selected'=>in_array($id, $enabled, true), $kind.'Name'=>$name];
         }
         return $rows;
     }
 
     private function hasPushTarget(): bool
     {
-        foreach (json_decode($this->ReadPropertyString('Targets'), true) ?: [] as $row) {
-            if (in_array($this->channel((int) ($row['VisuID'] ?? 0)), ['VISU','WFC'], true)) {
+        foreach ($this->enabledIDs('Visu') as $id) {
+            if (in_array($this->channel($id), ['VISU','WFC'], true)) {
                 return true;
             }
         }
         return false;
     }
 
-    private function mailOptions(): array
+    private function instanceOptions(string $kind): array
     {
         $options = [];
-        foreach ($this->enabledMailIDs() as $id) {
-            if ($this->channel($id) === 'SMTP') {
+        foreach ($this->enabledIDs($kind) as $id) {
+            if ($this->channel($id) === ($kind === 'Mail' ? 'SMTP' : 'SMS')) {
                 $options[$id] = IPS_GetName($id).' (#'.$id.')';
             }
         }
         return $options;
+    }
+
+    private function gatewayOptions(array $row): array
+    {
+        $gateways = $this->instanceOptions('SMS');
+        $id = (int) ($row['SMSGateway'] ?? 0);
+        if ($id && !isset($gateways[$id])) {
+            $gateways[$id] = 'Nicht verfügbar (#'.$id.')';
+        }
+        $options = [['value'=>0,'caption'=>$this->smsGateway([]) ? 'Automatisch · '.reset($gateways) : 'Instanz wählen']];
+        foreach ($gateways as $key => $name) {
+            $options[] = ['value'=>$key,'caption'=>$name];
+        }
+        return $options;
+    }
+
+    private function smsGateway(array $row): int
+    {
+        $ids = $this->enabledIDs('SMS');
+        $id = (int) ($row['SMSGateway'] ?? 0);
+        if (!$id && count($ids) === 1) {
+            $id = $ids[0];
+        }
+        return in_array($id, $ids, true) && $this->channel($id) === 'SMS' ? $id : 0;
     }
 
     private function smsRecipientErrors(): string
@@ -1299,7 +1349,7 @@ class InfoCenter extends IPSModuleStrict
         $chosen = json_decode($draft[$channel.'Selection'] ?? '[]', true) ?: [];
         $boxes = [];
         $args = [];
-        $options = $this->mailOptions();
+        $options = $this->instanceOptions('Mail');
         if ($channel === 'SMS') {
             $options = array_map(static fn($entry) => $entry['caption'], $this->smsRecipients());
         }
@@ -1517,7 +1567,7 @@ class InfoCenter extends IPSModuleStrict
         $rule['ToVoiceMonkey'] = $Channel === 'Speech';
         $rule['ToMail'] = $Channel === 'Mail';
         $rule['ToSMS'] = $Channel === 'SMS';
-        $targets = $rule['AutoPush'] ? array_column(json_decode($this->ReadPropertyString('Targets'), true) ?: [], 'VisuID') : [];
+        $targets = $rule['AutoPush'] ? $this->enabledIDs('Visu') : [];
         if ($rule['AutoPush'] && !$targets) {
             return 'Bitte zuerst eine Ziel-Visu speichern.';
         }
@@ -2290,11 +2340,7 @@ class InfoCenter extends IPSModuleStrict
     private function rules(): Generator
     {
         $defaults = $this->ruleDefaults();
-        $targets = [];
-        foreach (json_decode($this->ReadPropertyString('Targets'), true) ?? [] as $entry) {
-            $targets[] = (int) ($entry['VisuID'] ?? 0);
-        }
-        $targets = array_unique(array_filter($targets, static fn($id) => $id > 0)) ?: [0];
+        $targets = $this->enabledIDs('Visu') ?: [0];
         foreach (json_decode($this->ReadPropertyString('Rules'), true) ?? [] as $i => $row) {
             $row['Enabled'] ??= false;
             $row['Op'] ??= 'Ein';
@@ -2340,7 +2386,7 @@ class InfoCenter extends IPSModuleStrict
         $destinations = array_map(static fn($id) => [(int) $id, 0, ''], $ids);
         if (!empty($rule['ToMail'])) {
             $chosen = json_decode($rule['MailSelection'] ?? '[]', true);
-            $mailIDs = array_intersect($this->enabledMailIDs(), is_array($chosen) ? $chosen : []);
+            $mailIDs = array_intersect($this->enabledIDs('Mail'), is_array($chosen) ? $chosen : []);
             // Keep a missing target visible to rule validation and manual tests.
             foreach ($mailIDs ?: [0] as $id) {
                 $destinations[] = [self::MAIL, $id, ''];
@@ -2696,8 +2742,8 @@ class InfoCenter extends IPSModuleStrict
 
     private function smsError(array $r): string
     {
-        if ($this->channel($this->ReadPropertyInteger('SMSInstance')) !== 'SMS') {
-            return 'Unter Nachrichtenkanäle → SMS eine SMS-Instanz auswählen und übernehmen.';
+        if (!$this->smsGateway($r)) {
+            return 'Bitte eine aktive SMS-Instanz im Melder wählen. Unter Nachrichtenkanäle → SMS lassen sich Instanzen aktivieren.';
         }
         if (empty($r['SMSKey'])) {
             return 'Im Melder mindestens einen SMS-Empfänger einschalten.';
@@ -2718,7 +2764,7 @@ class InfoCenter extends IPSModuleStrict
         }
         $number = $this->smsRecipients()[$r['SMSKey']]['number'];
         try {
-            $result = SMS_Send($this->ReadPropertyInteger('SMSInstance'), $number, $message);
+            $result = SMS_Send($this->smsGateway($r), $number, $message);
         } catch (Throwable $e) {
             throw new RuntimeException('SMS-Versand fehlgeschlagen.');
         }
@@ -2729,7 +2775,7 @@ class InfoCenter extends IPSModuleStrict
 
     private function mailError(array $r): string
     {
-        if (!$r['MailID'] && $this->enabledMailIDs()) {
+        if (!$r['MailID'] && $this->enabledIDs('Mail')) {
             return 'Bitte im Melder mindestens eine aktive SMTP-Instanz einschalten.';
         }
         if ($this->channel((int) $r['MailID']) !== 'SMTP') {
@@ -3012,7 +3058,9 @@ class InfoCenter extends IPSModuleStrict
                 $refs[$r['Target']] = true;
             }
             if ($r['Target'] === self::SMS) {
-                $refs[$this->ReadPropertyInteger('SMSInstance')] = true;
+                if ($gateway = $this->smsGateway($r)) {
+                    $refs[$gateway] = true;
+                }
             }
             if ($r['Target'] === self::MAIL) {
                 $refs[(int) $r['MailID']] = true;
@@ -3052,7 +3100,7 @@ class InfoCenter extends IPSModuleStrict
     private function keyFor(array $r): string
     {
         unset($r['State']);
-        unset($r['ToSMS'], $r['SMSSelection'], $r['SMSText'], $r['SMSClear']);
+        unset($r['SMSGateway'], $r['ToSMS'], $r['SMSSelection'], $r['SMSText'], $r['SMSClear']);
         if (($r['Target'] ?? 0) !== self::SMS) {
             unset($r['SMSKey']);
         }

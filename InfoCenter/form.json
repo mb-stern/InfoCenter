@@ -320,6 +320,7 @@
                 {"name":"MailText","caption":"E-Mail-Text","add":"{meldung}","visible":false,"width":"120px","edit":{"type":"ValidationTextBox"}},
                 {"name":"MailClear","caption":"Entwarnung per E-Mail","add":"","visible":false,"width":"120px","edit":{"type":"ValidationTextBox"}},
                 {"name":"ToSMS","caption":"Per SMS senden","add":false,"visible":false,"width":"120px","edit":{"type":"CheckBox"}},
+                {"name":"SMSGateway","caption":"SMS-Instanz","add":0,"visible":false,"width":"120px","edit":{"type":"Select","options":[]}},
                 {"name":"SMSSelection","caption":"SMS-Auswahl","add":"[]","visible":false,"width":"120px","edit":{"type":"ValidationTextBox"}},
                 {"name":"SMSText","caption":"SMS-Text (max. 160 Zeichen)","add":"{kurztext}","visible":false,"width":"120px","edit":{"type":"ValidationTextBox"}},
                 {"name":"SMSClear","caption":"Entwarnung per SMS","add":"","visible":false,"width":"120px","edit":{"type":"ValidationTextBox"}},
@@ -712,9 +713,9 @@
                     "visible": false
                 }
             ],
-            "onAdd": "if (isset($Rules)) { $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"MessagePreview\",\"ChannelPreview\",\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } PZST_RefreshMessages($id, json_encode($rows)); if (isset($Suggestions)) { foreach ($Suggestions as $entry) { PZST_Search($id, json_encode($rows), 0, '[]', false, (bool) ($ExtendedSearch ?? false), '[]'); break; } } }",
-            "onEdit": "if (isset($Rules)) { $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"MessagePreview\",\"ChannelPreview\",\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } PZST_RefreshMessages($id, json_encode($rows)); if (isset($Suggestions)) { foreach ($Suggestions as $entry) { PZST_Search($id, json_encode($rows), 0, '[]', false, (bool) ($ExtendedSearch ?? false), '[]'); break; } } }",
-            "onDelete": "if (isset($Rules) && isset($Suggestions)) { foreach ($Suggestions as $entry) { $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } PZST_Search($id, json_encode($rows), 0, '[]', false, (bool) ($ExtendedSearch ?? false), '[]'); break; } }"
+            "onAdd": "if (isset($Rules)) { $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"MessagePreview\",\"ChannelPreview\",\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSGateway\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } PZST_RefreshMessages($id, json_encode($rows)); if (isset($Suggestions)) { foreach ($Suggestions as $entry) { PZST_Search($id, json_encode($rows), 0, '[]', false, (bool) ($ExtendedSearch ?? false), '[]'); break; } } }",
+            "onEdit": "if (isset($Rules)) { $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"MessagePreview\",\"ChannelPreview\",\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSGateway\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } PZST_RefreshMessages($id, json_encode($rows)); if (isset($Suggestions)) { foreach ($Suggestions as $entry) { PZST_Search($id, json_encode($rows), 0, '[]', false, (bool) ($ExtendedSearch ?? false), '[]'); break; } } }",
+            "onDelete": "if (isset($Rules) && isset($Suggestions)) { foreach ($Suggestions as $entry) { $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSGateway\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } PZST_Search($id, json_encode($rows), 0, '[]', false, (bool) ($ExtendedSearch ?? false), '[]'); break; } }"
         },
         {
             "type": "ExpansionPanel",
@@ -724,12 +725,12 @@
                     "type": "CheckBox",
                     "name": "ExtendedSearch",
                     "caption": "Erweiterte Suche mit Schaltern, Einstellungen und unsicheren Treffern",
-                    "onChange": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Melderliste nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } PZST_Search($id, json_encode($rows), 0, '[]', false, (bool) ($ExtendedSearch ?? false), '[]');"
+                    "onChange": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Melderliste nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSGateway\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } PZST_Search($id, json_encode($rows), 0, '[]', false, (bool) ($ExtendedSearch ?? false), '[]');"
                 },
                 {
                     "type": "Button",
                     "caption": "Variablen analysieren",
-                    "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Melderliste nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } PZST_Search($id, json_encode($rows), 0, '[]', false, (bool) ($ExtendedSearch ?? false), '[]');"
+                    "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Melderliste nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSGateway\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } PZST_Search($id, json_encode($rows), 0, '[]', false, (bool) ($ExtendedSearch ?? false), '[]');"
                 },
                 {
                     "type": "List",
@@ -804,17 +805,17 @@
                         {
                             "type": "Button",
                             "caption": "Auswahl übernehmen",
-                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Melderliste nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } $ids = []; foreach (($Suggestions ?? []) as $entry) { if (!empty($entry['Picked']) && (int) $entry['ID'] > 0) { $ids[] = (int) $entry['ID']; } } if (!$ids && isset($Suggestions['ID']) && (int) $Suggestions['ID'] > 0) { $ids[] = (int) $Suggestions['ID']; } if (!$ids) { echo 'Bitte eine oder mehrere Zeilen auswählen.'; return; } PZST_Search($id, json_encode($rows), 0, json_encode($ids), false, (bool) ($ExtendedSearch ?? false), '[]');"
+                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Melderliste nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSGateway\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } $ids = []; foreach (($Suggestions ?? []) as $entry) { if (!empty($entry['Picked']) && (int) $entry['ID'] > 0) { $ids[] = (int) $entry['ID']; } } if (!$ids && isset($Suggestions['ID']) && (int) $Suggestions['ID'] > 0) { $ids[] = (int) $Suggestions['ID']; } if (!$ids) { echo 'Bitte eine oder mehrere Zeilen auswählen.'; return; } PZST_Search($id, json_encode($rows), 0, json_encode($ids), false, (bool) ($ExtendedSearch ?? false), '[]');"
                         },
                         {
                             "type": "Button",
                             "caption": "Auswahl ignorieren",
-                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Melderliste nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } $ids = []; foreach (($Suggestions ?? []) as $entry) { if (!empty($entry['Picked']) && (int) $entry['ID'] > 0) { $ids[] = (int) $entry['ID']; } } if (!$ids && isset($Suggestions['ID']) && (int) $Suggestions['ID'] > 0) { $ids[] = (int) $Suggestions['ID']; } if (!$ids) { echo 'Bitte eine oder mehrere Zeilen auswählen.'; return; } PZST_Search($id, json_encode($rows), 0, json_encode($ids), true, (bool) ($ExtendedSearch ?? false), '[]');"
+                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Melderliste nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSGateway\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } $ids = []; foreach (($Suggestions ?? []) as $entry) { if (!empty($entry['Picked']) && (int) $entry['ID'] > 0) { $ids[] = (int) $entry['ID']; } } if (!$ids && isset($Suggestions['ID']) && (int) $Suggestions['ID'] > 0) { $ids[] = (int) $Suggestions['ID']; } if (!$ids) { echo 'Bitte eine oder mehrere Zeilen auswählen.'; return; } PZST_Search($id, json_encode($rows), 0, json_encode($ids), true, (bool) ($ExtendedSearch ?? false), '[]');"
                         },
                         {
                             "type": "Button",
                             "caption": "Ignorierte wieder anzeigen",
-                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Melderliste nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } PZST_Search($id, json_encode($rows), -1, '[]', false, (bool) ($ExtendedSearch ?? false), '[]');"
+                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Melderliste nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSGateway\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } PZST_Search($id, json_encode($rows), -1, '[]', false, (bool) ($ExtendedSearch ?? false), '[]');"
                         }
                     ]
                 },
@@ -828,7 +829,7 @@
                     "name": "MoreSuggestions",
                     "visible": false,
                     "caption": "Bis zu 20 weitere anzeigen",
-                    "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Melderliste nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } $shown = []; foreach (($Suggestions ?? []) as $entry) { $shown[(int) $entry['ID']] = !empty($entry['Picked']); } PZST_Search($id, json_encode($rows), -5, '[]', false, (bool) ($ExtendedSearch ?? false), json_encode($shown));"
+                    "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Melderliste nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSGateway\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } $shown = []; foreach (($Suggestions ?? []) as $entry) { $shown[(int) $entry['ID']] = !empty($entry['Picked']); } PZST_Search($id, json_encode($rows), -5, '[]', false, (bool) ($ExtendedSearch ?? false), json_encode($shown));"
                 },
                 {
                     "type": "RowLayout",
@@ -839,7 +840,7 @@
                             "visible": false,
                             "caption": "Tür-/Fensterkontakte übernehmen",
                             "confirm": "Alle geladenen eindeutigen Treffer der Gruppe „Tür-/Fensterkontakte“ als aktive Melder vorbereiten? Nur Anzeige, kein automatischer Push. Der Suchfilter der Liste gilt nicht für die Sammelübernahme.",
-                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Melderliste nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } $shown = []; foreach (($Suggestions ?? []) as $entry) { $shown[(int) $entry['ID']] = true; } PZST_Search($id, json_encode($rows), -2, '[]', false, (bool) ($ExtendedSearch ?? false), json_encode($shown));"
+                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Melderliste nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSGateway\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } $shown = []; foreach (($Suggestions ?? []) as $entry) { $shown[(int) $entry['ID']] = true; } PZST_Search($id, json_encode($rows), -2, '[]', false, (bool) ($ExtendedSearch ?? false), json_encode($shown));"
                         },
                         {
                             "type": "Button",
@@ -847,7 +848,7 @@
                             "visible": false,
                             "caption": "Wasser- und Feuchtigkeitsmelder übernehmen",
                             "confirm": "Alle geladenen eindeutigen Wasser- und Feuchtigkeitsmelder aktiv übernehmen? Nach dem Speichern kann bei erkanntem Wasser oder Feuchtigkeit sofort ein Alarm gesendet werden. Der Suchfilter der Liste gilt nicht für die Sammelübernahme.",
-                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Melderliste nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } $shown = []; foreach (($Suggestions ?? []) as $entry) { $shown[(int) $entry['ID']] = true; } PZST_Search($id, json_encode($rows), -4, '[]', false, (bool) ($ExtendedSearch ?? false), json_encode($shown));"
+                            "onClick": "if (!isset($Rules) || (!is_array($Rules) && !is_object($Rules))) { echo 'Melderliste nicht verfügbar. Bitte Instanz neu öffnen.'; return; } $rows = []; foreach ($Rules as $row) { $copy = []; foreach ([\"Enabled\",\"Source\",\"GroupName\",\"CustomGroup\",\"AutoPush\",\"Priority\",\"Sound\",\"Op\",\"State\",\"Limit\",\"Title\",\"Body\",\"Clear\",\"BatteryMode\",\"StageEmpty\",\"CellType\",\"Finish\",\"FinishMinutes\",\"ToLaMetric\",\"ToVoiceMonkey\",\"VoiceTarget1\",\"VoiceTarget2\",\"VoiceTarget3\",\"VoiceTarget4\",\"VoiceTarget5\",\"VoiceTarget6\",\"VoiceTarget7\",\"VoiceTarget8\",\"VoiceTarget9\",\"VoiceTarget10\",\"DeviceLabel\",\"SensorKind\",\"DisplayText\",\"DisplayClear\",\"SpeechText\",\"SpeechClear\",\"ToMail\",\"MailSelection\",\"MailSubject\",\"MailText\",\"MailClear\",\"ToSMS\",\"SMSGateway\",\"SMSSelection\",\"SMSText\",\"SMSClear\",\"IntervalMinutes\",\"GateID\",\"GateOp\",\"GateValue\",\"GateRows\",\"GateMode\"] as $key) { if (isset($row[$key])) { $copy[$key] = $row[$key]; } } if (!isset($copy['Source'])) { echo 'Melder nicht lesbar.'; return; } $rows[] = $copy; } $shown = []; foreach (($Suggestions ?? []) as $entry) { $shown[(int) $entry['ID']] = true; } PZST_Search($id, json_encode($rows), -4, '[]', false, (bool) ($ExtendedSearch ?? false), json_encode($shown));"
                         }
                     ]
                 },
@@ -1190,27 +1191,35 @@
                     "items": [
                         {
                             "type": "List",
-                            "add": true,
-                            "delete": true,
-                            "rowCount": 3,
-                            "columns": [
-                                {
-                                    "name": "VisuID",
-                                    "caption": "Visualisierung",
-                                    "width": "auto",
-                                    "add": 0,
-                                    "edit": {
-                                        "type": "SelectInstance",
-                                        "validModules": [
-                                            "{B5B875BB-9B76-45FD-4E67-2607E45B3AC4}",
-                                            "{3565B1F2-8F7B-4311-A4B6-1BF1D868F39E}"
-                                        ]
-                                    }
-                                }
-                            ],
                             "name": "Targets",
                             "caption": "Visualisierungen für Push-Benachrichtigungen",
-                            "multiAdd": true
+                            "add": false,
+                            "delete": false,
+                            "rowCount": 4,
+                            "loadValuesFromConfiguration": false,
+                            "columns": [
+                                {
+                                    "name": "Selected",
+                                    "caption": "Aktiv",
+                                    "width": "85px",
+                                    "add": false,
+                                    "edit": {
+                                        "type": "CheckBox"
+                                    }
+                                },
+                                {
+                                    "name": "VisuName",
+                                    "caption": "Visualisierung",
+                                    "width": "auto",
+                                    "save": false
+                                },
+                                {
+                                    "name": "VisuID",
+                                    "caption": "ID",
+                                    "width": "85px",
+                                    "save": true
+                                }
+                            ]
                         }
                     ]
                 },
@@ -1403,11 +1412,35 @@
                     "expanded": false,
                     "items": [
                         {
-                            "type": "SelectInstance",
-                            "name": "SMSInstance",
-                            "caption": "Symcon-SMS-Instanz",
-                            "validModules": [
-                                "{96102E00-FD8C-4DD3-A3C2-376A44895AB1}"
+                            "type": "List",
+                            "name": "SMSTargets",
+                            "caption": "SMS-Instanzen für die Auswahl im Melder",
+                            "add": false,
+                            "delete": false,
+                            "rowCount": 4,
+                            "loadValuesFromConfiguration": false,
+                            "columns": [
+                                {
+                                    "name": "Selected",
+                                    "caption": "Aktiv",
+                                    "width": "85px",
+                                    "add": false,
+                                    "edit": {
+                                        "type": "CheckBox"
+                                    }
+                                },
+                                {
+                                    "name": "SMSName",
+                                    "caption": "SMS-Instanz",
+                                    "width": "auto",
+                                    "save": false
+                                },
+                                {
+                                    "name": "SMSID",
+                                    "caption": "ID",
+                                    "width": "85px",
+                                    "save": true
+                                }
                             ]
                         },
                         {
@@ -1440,7 +1473,7 @@
                         },
                         {
                             "type": "Label",
-                            "caption": "Nummern mit + oder 00 und Ländervorwahl eingeben. Nach dem Übernehmen die Empfänger je Melder einschalten. Jede SMS kann Kosten verursachen."
+                            "caption": "SMS-Instanzen aktivieren und Nummern mit Ländervorwahl (+ oder 00) eintragen. Nach dem Übernehmen je Melder eine Instanz und die Empfänger wählen. Jede SMS kann Kosten verursachen."
                         }
                     ]
                 }
