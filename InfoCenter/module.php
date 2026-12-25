@@ -609,8 +609,13 @@ class InfoCenter extends IPSModuleStrict
                 $field['visible'] = $mail;
             } elseif (in_array($field['name'], self::PUSH_FIELDS, true)) {
                 $field['visible'] = $Push;
-            } elseif (in_array($field['name'], ['DisplayText','DisplayClear'], true)) {
+            } elseif (in_array($field['name'], ['DisplaySound','DisplayText','DisplayClear'], true)) {
                 $field['visible'] = $Display;
+                if ($field['name'] === 'DisplaySound') {
+                    foreach (self::displaySounds() as $id => $label) {
+                        $field['options'][] = ['caption'=>$label, 'value'=>$id];
+                    }
+                }
             } elseif (in_array($field['name'], ['SpeechText','SpeechClear'], true)) {
                 $field['visible'] = $Speech;
             }
@@ -2024,7 +2029,7 @@ class InfoCenter extends IPSModuleStrict
         foreach (self::PUSH_FIELDS as $field) {
             $this->UpdateFormField($field, 'visible', $Push);
         }
-        foreach (['DisplayText','DisplayClear'] as $field) {
+        foreach (['DisplaySound','DisplayText','DisplayClear'] as $field) {
             $this->UpdateFormField($field, 'visible', $Display);
         }
         foreach (['SpeakerChoices','SpeechText','SpeechClear'] as $field) {
@@ -2151,6 +2156,24 @@ class InfoCenter extends IPSModuleStrict
         return array_values(array_unique($ids));
     }
 
+    private static function displaySounds(): array
+    {
+        $sounds = [''=>'Ohne Ton', 'notification'=>'Benachrichtigung 1',
+            'notification2'=>'Benachrichtigung 2', 'notification3'=>'Benachrichtigung 3',
+            'notification4'=>'Benachrichtigung 4', 'open_door'=>'Tür öffnen',
+            'knock-knock'=>'Klopfen', 'water1'=>'Wasser 1', 'water2'=>'Wasser 2',
+            'energy'=>'Energie', 'letter_email'=>'E-Mail', 'bicycle'=>'Fahrrad', 'car'=>'Auto',
+            'cash'=>'Kasse', 'cat'=>'Katze', 'dog'=>'Hund 1', 'dog2'=>'Hund 2',
+            'statistic'=>'Statistik', 'thunder'=>'Donner', 'wind'=>'Wind', 'wind_short'=>'Wind kurz',
+            'win'=>'Gewinn 1', 'win2'=>'Gewinn 2', 'lose1'=>'Verlust 1', 'lose2'=>'Verlust 2'];
+        foreach (['positive'=>['Positiv', 6], 'negative'=>['Negativ', 5], 'alarm'=>['Alarm', 13]] as $prefix => [$label, $count]) {
+            for ($i = 1; $i <= $count; $i++) {
+                $sounds[$prefix . $i] = $label . ' ' . $i;
+            }
+        }
+        return $sounds;
+    }
+
     private function externalRequest(int $id, string $message, bool $check = false, array $draft = [], array $rule = []): array
     {
         $voice = $id === self::SPEECH;
@@ -2200,6 +2223,13 @@ class InfoCenter extends IPSModuleStrict
                 return [substr($url, 0, -strlen('/notifications')), $headers, []];
             }
             $payload = ['model'=>['frames'=>[['text'=>$message]]]];
+            $sound = $rule['DisplaySound'] ?? '';
+            if ($sound !== '' && isset(self::displaySounds()[$sound])) {
+                $payload['model']['sound'] = [
+                    'category'=>str_starts_with($sound, 'alarm') ? 'alarms' : 'notifications',
+                    'id'=>$sound, 'repeat'=>1
+                ];
+            }
         }
         return [$url, $headers, $payload];
     }
@@ -2625,7 +2655,7 @@ class InfoCenter extends IPSModuleStrict
         if (($r['SensorKind'] ?? '') === 'Messwert') {
             unset($r['SensorKind']);
         }
-        unset($r['DeviceLabel'], $r['Timing'], $r['GroupName'], $r['CustomGroup'], $r['AutoPush'], $r['DisplayText'], $r['DisplayClear'], $r['SpeechText'], $r['SpeechClear']);
+        unset($r['DeviceLabel'], $r['Timing'], $r['GroupName'], $r['CustomGroup'], $r['AutoPush'], $r['DisplaySound'], $r['DisplayText'], $r['DisplayClear'], $r['SpeechText'], $r['SpeechClear']);
         if (($r['Body'] ?? '') === '{meldung}') {
             $r['Body'] = '{name} meldet {wert}';
         }
@@ -3238,6 +3268,9 @@ class InfoCenter extends IPSModuleStrict
                 throw new RuntimeException('SMTP-Versand fehlgeschlagen.');
             }
         } elseif ($r['Target'] < 0) {
+            if ($clear && $r['Target'] === self::DISPLAY) {
+                $r['DisplaySound'] = '';
+            }
             $partial = $this->deliverExternal($r['Target'], $message, [], $r);
             if ($partial !== '') {
                 if (!empty($r['Test'])) {

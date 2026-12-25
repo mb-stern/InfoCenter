@@ -719,11 +719,17 @@ $m->settings=$settings;
 $values[1]=true;
 $out=[];
 $rule=['Enabled'=>true,'Source'=>1,'Priority'=>'Alarm','AutoPush'=>true,'Title'=>'Push','Body'=>'Nur Handy','VoiceTarget1'=>'kitchen','ToVoiceMonkey'=>true,'ToLaMetric'=>true,
-    'SpeechText'=>'Fenster ist {anzeige}.','DisplayText'=>'Status {roh}','SpeechClear'=>'Wieder zu','Clear'=>'OK'];
+    'SpeechText'=>'Fenster ist {anzeige}.','DisplayText'=>'Status {roh}','DisplaySound'=>'water1','SpeechClear'=>'Wieder zu','Clear'=>'OK'];
 $m->rules=[$rule];
 $m->ApplyChanges();
 $m->Tick();
 check($out[0][1]==='Alarm – Push' && $out[0][2]==='Nur Handy' && $m->requests[0][2]['model']['frames'][0]['text']==='Status 1' && $m->requests[1][2]['speech']==='Fenster ist Ein.','Drei getrennte Texte, Priorität nur bei Push');
+check($m->requests[0][2]['model']['sound']===['category'=>'notifications','id'=>'water1','repeat'=>1] && !isset($m->requests[1][2]['sound']),'LaMetric-Hinweiston nur auf der Uhr');
+$beforeSoundChange=$m->history;
+$m->rules[0]['DisplaySound']='alarm13';
+$m->ApplyChanges();
+$m->Tick();
+check($beforeSoundChange===$m->history && count($m->requests)===2,'Tonwechsel löst aktive Meldung nicht erneut aus');
 $m->TestRule('[2]',json_encode($rule));
 check($m->requests[3][2]['speech']==='Fenster ist Ein.' && $m->requests[2][2]['model']['frames'][0]['text']==='Status 1','Regeltest mit eigenen Kanaltexten');
 $values[1]=false;
@@ -781,6 +787,23 @@ $m->TestChannel('Speech',$draft);
 check(count($out)===1 && count($m->requests)===2 && $m->requests[1][2]['speech']==='Ansage' && !$m->tile,'Sprachtest isoliert ohne Aufgabe');
 $m->PushChanged(false,true,false);
 check(!$m->fields['TestPushVisible'] && $m->fields['TestDisplayVisible'] && !$m->fields['TestSpeechVisible'],'Testbuttons folgen Schaltern');
+$displayFields=array_column($dialog,null,'name');
+$soundIDs=array_column($displayFields['DisplaySound']['options'],'value');
+check($m->fields['DisplaySoundVisible'] && !$editor['DisplaySound']['visible'] && count(array_unique($soundIDs))===49 && $soundIDs[0]==='','LaMetric-Auswahl mit 48 Tönen und stummem Standard');
+check(str_contains($displayFields['TestDisplay']['onClick'],'$DisplaySound') && !isset($m->requests[0][2]['model']['sound']),'Regeltest liest aktuelle Tonauswahl, alte Regeln bleiben stumm');
+$soundTest=new OutputTest();
+$soundTest->settings=$settings;
+foreach (['alarm13'=>'alarms','open_door'=>'notifications','wind_short'=>'notifications'] as $tone=>$category) {
+    $soundTest->TestChannel('Display',json_encode(['DisplaySound'=>$tone]+json_decode($draft,true)));
+    check(end($soundTest->requests)[2]['model']['sound']===['category'=>$category,'id'=>$tone,'repeat'=>1],'LaMetric-Regeltest mit '.$tone);
+}
+$soundTest->rules=[['Source'=>1,'Enabled'=>true,'Op'=>'Ein','AutoPush'=>false,'ToLaMetric'=>true,'DisplaySound'=>'alarm1','DisplayClear'=>'Entwarnung']];
+$soundTest->ApplyChanges();
+$soundTest->Tick();
+$values[1]=false;
+$soundTest->Tick();
+$values[1]=true;
+check(count($soundTest->requests)===5 && !isset(end($soundTest->requests)[2]['model']['sound']),'Entwarnung ohne erneuten Alarmton');
 
 $m=new OutputTest();
 $m->settings=$settings;
