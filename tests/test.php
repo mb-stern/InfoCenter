@@ -401,7 +401,7 @@ $m=new InfoCenter();
 $m->Suggest('[]',0);
 $list=array_column($m->fields['Suggestions'],null,'ID');
 check($list[301]['GroupLabel']==='Tür-/Fensterkontakte' && $list[301]['Delivery']==='Nur Liste' && $list[301]['Condition']==='Geöffnet','Offene Fenster nur anzeigen');
-check($list[302]['Delivery']==='Push · Alarm' && $list[302]['GroupLabel']==='Sensoren','Wasseraustritt mit Alarm');
+check($list[302]['Delivery']==='Push · Alarm' && $list[302]['GroupLabel']==='Warnmeldungen','Wasseraustritt mit Alarm');
 check($list[303]['Delivery']==='Push · Alarm' && $list[304]['Delivery']==='Nur Liste','Feuchtigkeit mit Alarm, Sammelstatus ohne Push');
 check($list[102]['Delivery']==='Push · Warnung' && $list[107]['GroupLabel']==='Batterien','Batterien mit Warnung');
 $m->SourceChanged(301);
@@ -441,7 +441,7 @@ $values[302]=false;
 $m->ApplyChanges();
 $summary=array_column($m->tile['groups'],'summary','name');
 check($summary['Tür-/Fensterkontakte']==='Alle Tür-/Fensterkontakte geschlossen' && count($summary)===2,'Geschlossene Kontakte zusammengefasst');
-check($summary['Sensoren']==='Alle Sensoren in Ordnung','Wasserstatus ohne Alarm');
+check($summary['Warnmeldungen']==='Keine aktiven Warnmeldungen','Wasserstatus ohne Alarm');
 $values[305]=1;
 $m->Tick();
 check(count($m->tile['groups'][0]['items'])===1 && $m->tile['groups'][0]['items'][0]['source']==='Küche Fenster','Nur offenes Fenster sichtbar');
@@ -852,7 +852,7 @@ foreach (array_diff(array_keys($icons),['none','auto','custom']) as $name) {
     check(str_starts_with($png,'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAI'),'8x8-PNG für '.$name);
 }
 foreach (['Batterien'=>'battery','Sensoren'=>'water','Warnmeldungen'=>'warning','Fertigmelder'=>'done','Intervallmeldungen'=>'solar','Tür-/Fensterkontakte'=>'window'] as $group=>$key) {
-    check($getIcon(['DisplayIcon'=>'auto','GroupName'=>$group,'SensorKind'=>'Wasser'])===$getIcon(['DisplayIcon'=>$key]),'Automatisches Icon für '.$group);
+    check($getIcon(['DisplayIcon'=>'auto','GroupName'=>$group,'SensorKind'=>$group==='Warnmeldungen'?'Messwert':'Wasser'])===$getIcon(['DisplayIcon'=>$key]),'Automatisches Icon für '.$group);
 }
 
 $m=new OutputTest();
@@ -1185,10 +1185,10 @@ $editorModule=new OutputTest();
 $editorModule->settings=$settings;
 $baseRow=['Source'=>700,'Op'=>'<=','Limit'=>'5','GroupName'=>'Fertigmelder','Body'=>'Push {wert}','DisplayText'=>'Uhr {wert}','SpeechText'=>'Stimme {wert}','ToLaMetric'=>true,'ToVoiceMonkey'=>true];
 $d=$open($baseRow);
-check(array_column($d['GroupName']['options'],'value')===['','Tür-/Fensterkontakte','Warnmeldungen','Sensoren','Batterien','Fertigmelder','Intervallmeldungen','Eigene Gruppe'],'Fünf Hauptgruppen und eigene Gruppe');
+check(array_column($d['GroupName']['options'],'value')===['','Tür-/Fensterkontakte','Warnmeldungen','Batterien','Fertigmelder','Intervallmeldungen','Eigene Gruppe'],'Fünf Hauptgruppen und eigene Gruppe');
 check(array_search('GroupName',array_keys($d))<array_search('Op',array_keys($d)) && $d['FinishMinutes']['visible'] && !$d['BatteryMode']['visible'] && !$d['SensorKind']['visible'],'Gruppenauswahl vor den passenden Feldern');
-$runEditor($d['GroupName']['onChange'],['GroupName'=>'Sensoren']+$baseRow);
-check($editorModule->fields['SensorKindVisible'] && !$editorModule->fields['FinishMinutesVisible'] && !$editorModule->fields['BatteryModeVisible'],'Wechsel zu Sensoren zeigt Sensortyp');
+$runEditor($d['GroupName']['onChange'],['GroupName'=>'Warnmeldungen']+$baseRow);
+check($editorModule->fields['SensorKindVisible'] && !$editorModule->fields['FinishMinutesVisible'] && !$editorModule->fields['BatteryModeVisible'],'Wechsel zu Warnmeldungen zeigt Sensortyp');
 check(str_contains($editorModule->fields['PreviewPush'],'Push ') && str_contains($editorModule->fields['PreviewDisplay'],'Uhr ') && str_contains($editorModule->fields['PreviewSpeech'],'Stimme '),'Gruppenwechsel erhält alle drei eigenen Kanaltexte');
 $runEditor($d['GroupName']['onChange'],['GroupName'=>'Batterien','Source'=>911]+$baseRow);
 check($editorModule->fields['BatteryModeVisible'] && $editorModule->fields['CellTypeVisible'] && !$editorModule->fields['OpVisible'] && !$editorModule->fields['SensorKindVisible'],'Erkannte Batteriespannung mit passender Gruppe');
@@ -1412,7 +1412,7 @@ $editorModule->ApplyChanges();
 $savedForm=json_decode($editorModule->GetConfigurationForm(),true,512,JSON_THROW_ON_ERROR);
 $savedRow=$savedForm['elements'][0]['values'][0];
 $d=$open($savedRow);
-check(!array_diff_assoc($solar,$savedRow) && $d['MailText']['visible'] && array_column($d['GatePanel']['items'],null,'name')['GateList']['visible'] && $d['IntervalMinutes']['visible'],'Melder mit Intervall, SMTP und Zusatzbedingung wieder öffnen');
+check(!array_diff_assoc(['GroupName'=>'Warnmeldungen']+$solar,$savedRow) && $d['MailText']['visible'] && array_column($d['GatePanel']['items'],null,'name')['GateList']['visible'] && $d['IntervalMinutes']['visible'],'Melder mit Intervall, SMTP und Zusatzbedingung wieder öffnen');
 $gateItems=array_column($d['GatePanel']['items'],null,'name');
 check(!isset($gateItems['UseGate']) && $gateItems['GateList']['visible'] && !$gateItems['GateMode']['visible'] && !isset($gateItems['GateSend']),'Eine Bedingung ohne Aktivschalter oder Verknüpfung');
 $runEditor($d['ToMail']['onChange'],['ToMail'=>false]+$savedRow);
@@ -1469,7 +1469,7 @@ $d=$open($interval);
 check($d['IntervalMinutes']['visible'] && !$d['Op']['visible'] && !$d['Limit']['visible'] && !$d['FinishMinutes']['visible'],'Intervallgruppe öffnet direkt das Minutenfeld');
 $runEditor($d['GroupName']['onChange'],$interval);
 check($editorModule->fields['IntervalMinutesVisible'] && !$editorModule->fields['OpVisible'] && !$editorModule->fields['LimitVisible'],'Wechsel zur Intervallgruppe blendet Vergleich aus');
-$runEditor($d['GroupName']['onChange'],['GroupName'=>'Sensoren','Op'=>'Intervall']+$interval);
+$runEditor($d['GroupName']['onChange'],['GroupName'=>'Warnmeldungen','Op'=>'Intervall']+$interval);
 check(!$editorModule->fields['IntervalMinutesVisible'] && $editorModule->fields['OpVisible'],'Wechsel zurück zum Sensor zeigt Vergleich');
 $out=[];
 $editorModule->rules=[$interval];
@@ -1842,10 +1842,10 @@ $exampleRows=[
     ['Haustüre','Tür-/Fensterkontakte','Erdgeschoss\Eingang\Schalter Haustüre\Status',true,[]],
     ['Batterie wechseln','Batterien','Aussen\Wetterstation\Batterie',15,['BatteryMode'=>'Prozent','Priority'=>'Warnung']],
     ['Batterie leer','Batterien','Aussen\Wetterstation\Batterie',3,['BatteryMode'=>'Prozent','Priority'=>'Alarm']],
-    ['Wasser','Sensoren','Keller\Wassersensor Waschmaschine\Wasser',true,['Priority'=>'Alarm','SensorKind'=>'Wasser']],
-    ['Feuchtigkeit','Sensoren','Erdgeschoss\Küche\Wassersensor Küche\Feuchtigkeit',true,['Priority'=>'Alarm','SensorKind'=>'Feuchtigkeit']],
+    ['Wasser','Warnmeldungen','Keller\Wassersensor Waschmaschine\Wasser',true,['Priority'=>'Alarm','SensorKind'=>'Wasser']],
+    ['Feuchtigkeit','Warnmeldungen','Erdgeschoss\Küche\Wassersensor Küche\Feuchtigkeit',true,['Priority'=>'Alarm','SensorKind'=>'Feuchtigkeit']],
     ['Warnmeldung','Warnmeldungen','Keller\Grundwasserpumpe\Alarm',true,['Priority'=>'Alarm'],'','Alarm'],
-    ['Messwert','Sensoren','Aussen\Aussentemperatur\Wert',24,['Op'=>'>','Limit'=>'23'],' °C'],
+    ['Messwert','Warnmeldungen','Aussen\Aussentemperatur\Wert',24,['Op'=>'>','Limit'=>'23'],' °C'],
     ['Intervall','Intervallmeldungen','Dach\Solarleistung\Leistung',3400,['Op'=>'Intervall'],' W'],
     ['Fertigmelder','Fertigmelder','Keller\Waschmaschine\Power',1,['Finish'=>true,'Op'=>'<=','Limit'=>'5','Timing'=>['ready'=>true,'started'=>strtotime('17:00'),'ended'=>strtotime('18:42')]],' W'],
     ['Schalter','Schalter','Keller\Kellerlicht\Schalter',true,[]],
@@ -1993,4 +1993,49 @@ $m->UpdatePreview(json_encode(['_field'=>'Op','Source'=>9511,'Op'=>'>','State'=>
 check(!$m->fields['StateVisible'] && $m->fields['LimitVisible'],'Numerischer Vergleich zeigt Grenzwert');
 $m->UpdatePreview(json_encode(['_field'=>'State','Source'=>9511,'Op'=>'!=','State'=>'Status 3']));
 check($m->fields['StateVisible'] && !$m->fields['LimitVisible'],'Ungleich mit Zustand ohne Grenzwert');
+
+// Existing sensor rows and warnings must share a tile even before the form is saved.
+$merge=new InfoCenter();
+$oldSensor=['Source'=>302,'Enabled'=>true,'GroupName'=>'Sensoren','SensorKind'=>'Wasser',
+    'Priority'=>'Alarm','Op'=>'=','State'=>'Ein','AutoPush'=>true,'Body'=>'Wasser im Keller',
+    'DisplayText'=>'Mein Text','DisplayIcon'=>'custom','DisplayIconID'=>'i34',
+    'GateRows'=>'[{"GateID":4,"GateOp":">","GateValue":"2"}]'];
+$merge->rules=[$oldSensor,
+    ['Source'=>303,'Enabled'=>true,'GroupName'=>'Warnmeldungen','Op'=>'Ein','AutoPush'=>false],
+    ['Source'=>304,'Enabled'=>false,'GroupName'=>'Sensoren','SensorKind'=>'Feuchtigkeit','Op'=>'Ein'],
+    ['Source'=>305,'Enabled'=>false,'GroupName'=>'Eigene Gruppe','CustomGroup'=>'Sensoren','Op'=>'Status 1'],
+    ['Source'=>306,'Enabled'=>false,'GroupName'=>'Wassersensoren','Op'=>'Status 1'],
+    ['Source'=>301,'Enabled'=>false,'GroupName'=>'Feuchtigkeit','Op'=>'Status 1']];
+$values[4]=3;
+$values[302]=$values[303]=true;
+$out=[];
+$merge->ApplyChanges();
+$merge->Tick();
+$merged=$merge->tile['groups'];
+check(count($merged)===1 && $merged[0]['name']==='Warnmeldungen' && $merged[0]['total']===2
+    && count($merged[0]['items'])===2 && !$merged[0]['ok'],'Alte Sensoren und Warnmeldungen sofort in einer Kachelgruppe');
+check(count($out)===1 && $out[0][2]==='Wasser im Keller','Eigener Text und Versandziele bleiben erhalten');
+$mergedList=json_decode($merge->GetConfigurationForm(),true)['elements'][0];
+$rows=$mergedList['values'];
+check(!$mergedList['loadValuesFromConfiguration'] && !array_diff_assoc(['GroupName'=>'Warnmeldungen']+$oldSensor,$rows[0]),
+    'Übernahme ändert nur die Gruppe und erhält Zusatzbedingungen, Texte und Icon');
+check(!$rows[2]['Enabled'] && $rows[2]['GroupName']==='Warnmeldungen' && $rows[2]['SensorKind']==='Feuchtigkeit',
+    'Deaktivierter Sensor bleibt deaktiviert');
+check($rows[3]['GroupName']==='Eigene Gruppe' && $rows[3]['CustomGroup']==='Sensoren','Gleichnamige eigene Gruppe bleibt bestehen');
+check($rows[4]['SensorKind']==='Wasser' && $rows[5]['SensorKind']==='Feuchtigkeit' && $rows[4]['GroupName']==='Warnmeldungen'
+    && $rows[5]['GroupName']==='Warnmeldungen','Frühere Wassergruppen erhalten ihren Sensortyp');
+$mergedEditor=array_column(editorFields(json_decode($merge->RuleEditor(json_encode($oldSensor)),true)),null,'name');
+check($mergedEditor['SensorKind']['visible'] && !in_array('Sensoren',array_column($mergedEditor['GroupName']['options'],'value'),true),
+    'Editor führt die frühere Gruppe nicht wieder ein');
+$merge->rules=$rows;
+$merge->ApplyChanges();
+$merge->Tick();
+check(count($out)===1,'Speichern der übernommenen Melder sendet keinen zweiten Alarm');
+$values[302]=$values[303]=false;
+$merge->Tick();
+check($merge->tile['groups'][0]['ok'] && $merge->tile['groups'][0]['summary']==='Keine aktiven Warnmeldungen','Gemeinsamer Normalzustand nach Entwarnung');
+$values[302]=true;
+$merge->Tick();
+check(count($out)===2,'Neuer Wasseralarm nach Entwarnung wird zugestellt');
+
 

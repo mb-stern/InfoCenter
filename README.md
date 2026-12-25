@@ -60,8 +60,8 @@ Aktiviere **Per E-Mail senden** bei den gewünschten Meldern. Direkt darunter ha
 Wähle eine Variable und die passende Gruppe. Die Felder darunter passen sich an die Auswahl an. Über **+ Eigene Gruppe** kannst du weitere Gruppen anlegen. Die Ausgabe bleibt für alle Gruppen gleich aufgebaut.
 
 - **Tür-/Fensterkontakte** zeigt den Auslösezustand von Fenstern und Türen. Bestehende Melder der Gruppe „Kontakte“ bleiben erhalten.
-- **Warnmeldungen** bündelt frei wählbare Warnzustände. Bisherige Gruppen namens „Warnmeldung“ oder „Warnmeldungen“ werden automatisch zugeordnet. Auslöser und Nachrichtenkanäle bleiben unverändert.
-- **Sensoren** bietet Messwert oder Status, Wasser und Feuchtigkeit an.
+- **Warnmeldungen** bündelt Sensoren und andere Warnzustände. Als Sensortyp stehen **Messwert oder Status**, **Wasser** und **Feuchtigkeit** zur Wahl. Eindeutig erkannte Wasser- und Feuchtigkeitsmelder werden mit der Meldungsart **Alarm** vorgeschlagen.
+- Beim Update erscheinen bisherige Melder der Gruppe **Sensoren** automatisch unter **Warnmeldungen**, auch ohne erneute Suche. Beim nächsten Übernehmen wird die Zuordnung gespeichert. Auslöser, Zusatzbedingungen, Meldungsart, eigene Texte und Kanäle bleiben erhalten. Eigene Gruppen bleiben bestehen. Auch die bisherigen Gruppennamen „Warnmeldung“ und „Warnmeldungen“ werden weiterhin zusammengefasst.
 - **Batterien** zeigt je nach Variable den Gerätestatus oder die Auswertung für Prozent, Volt und Batteriestufen.
 - **Fertigmelder** bietet bei einer Leistungsgrenze zusätzlich die Wartezeit an.
 - **Intervallmeldungen** zeigt aktuelle Messwerte und sendet sie auf Wunsch in regelmässigen Abständen.
@@ -70,7 +70,7 @@ Wähle eine Variable und die passende Gruppe. Die Felder darunter passen sich an
 |---|---|---|---|
 | Fenster Bad | Offen | Tür-/Fensterkontakte | Aus |
 | Fenster Küche | Offen | Tür-/Fensterkontakte | Aus |
-| Wassersensor Keller | Wasser erkannt | Sensoren | Ein, Meldungsart Alarm |
+| Wassersensor Keller | Wasser erkannt | Warnmeldungen | Ein, Meldungsart Alarm |
 
 Die Analyse zeigt Gruppe und Versandart je Vorschlag an. Wenn du die Variable eines Melders wechselst, schlägt das InfoCenter passende Einstellungen vor. Prüfe sie vor dem Aktivieren. Fenster und Türen werden zunächst nur angezeigt. Bei eindeutiger Batteriewarnung ist ein Warn-Push voreingestellt. Wasser und erkannte Feuchtigkeit lösen jeweils einen Alarm mit Alarmton aus. Melden beide Signale, können zwei Pushs eintreffen. Der Sammelstatus bleibt auf „Nur Liste“. Einstellungen lassen sich je Melder ändern. Bestehende Melder werden nicht automatisch umgestellt.
 
@@ -139,7 +139,7 @@ Tippe auf einen Fertigmelder, um Startzeit, Endzeit und Laufzeit einzublenden. M
 
 ## Melder suchen und hinzufügen
 
-Zunächst erscheinen höchstens 20 Vorschläge aus den Gruppen Tür-/Fensterkontakte, Sensoren, Batterien und Fertigmelder. **Bis zu 20 weitere anzeigen** behält die Häkchen beim Nachladen bei. Der Textfilter durchsucht nur die geladenen Treffer. Die **Erweiterte Suche** ergänzt Schalter, Relais, Einstellungen sowie unsichere Treffer.
+Zunächst erscheinen höchstens 20 Vorschläge aus den Gruppen Tür-/Fensterkontakte, Warnmeldungen, Batterien und Fertigmelder. **Bis zu 20 weitere anzeigen** behält die Häkchen beim Nachladen bei. Der Textfilter durchsucht nur die geladenen Treffer. Die **Erweiterte Suche** ergänzt Schalter, Relais, Einstellungen sowie unsichere Treffer.
 
 Die Suche berücksichtigt den Objektpfad und die Zustände einer Variablen. Ein Programm mit „Läuft“ und „Fertig“ kann sie auch ohne bekannten Gerätenamen erkennen. Bei derselben Geräteinstanz hat der Programmstatus Vorrang vor der Leistung. Unter **Eigene Suchbegriffe** kannst du abweichende Bezeichnungen ergänzen, etwa „Dachluke“ oder „WM“. Trenne mehrere Begriffe durch Kommas und speichere sie vor der nächsten Analyse.
 

@@ -304,15 +304,6 @@ class InfoCenter extends IPSModuleStrict
             $ok = true;
             return 'Alle Tür-/Fensterkontakte geschlossen';
         }
-        if ($name === 'Sensoren' && !$count && !array_diff($states, ['ok','inactive'])) {
-            $ok = true;
-            return 'Alle Sensoren in Ordnung';
-        }
-        if (!$count && in_array($name, ['Wassersensoren', 'Feuchtigkeit'], true)
-            && !array_diff($states, ['ok', 'inactive'])) {
-            $ok = true;
-            return $name === 'Wassersensoren' ? 'Alle Wassersensoren in Ordnung' : 'Keine Feuchtigkeit erkannt';
-        }
         return $name . ' · ' . ($count ? $count . ' von ' . $total . ' aktiv' : 'Keine aktiven Meldungen');
     }
 
@@ -399,6 +390,7 @@ class InfoCenter extends IPSModuleStrict
         foreach ($rows as &$row) {
             // The new-row default must not activate legacy entries without a saved flag.
             $row['Enabled'] ??= false;
+            $changed = $this->migrateSensor($row) || $changed;
             $group = $this->groupName($row);
             if (in_array($group, ['Tür-/Fensterkontakte', 'Warnmeldungen'], true) && $row['GroupName'] !== $group) {
                 $row['GroupName'] = $group;
@@ -678,6 +670,9 @@ class InfoCenter extends IPSModuleStrict
     {
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true)['elements'][0]['form'];
         $draft = json_decode($Draft, true) ?: [];
+        $draft['GroupName'] ??= $Group;
+        $this->migrateSensor($draft);
+        $Group = $draft['GroupName'];
         $mail = !empty($draft['ToMail']);
         $sms = !empty($draft['ToSMS']);
         $available = [
@@ -744,7 +739,10 @@ class InfoCenter extends IPSModuleStrict
                 $custom = array_pop($field['options']);
                 $names = [$Group];
                 foreach (json_decode($this->ReadPropertyString('Rules'), true) ?? [] as $row) {
-                    $names[] = $this->groupName($row);
+                    $name = $this->groupName($row);
+                    if (!in_array($name, self::OLD_SENSOR_GROUPS, true)) {
+                        $names[] = $name;
+                    }
                 }
                 foreach (array_unique($names) as $name) {
                     if ($name !== '' && $name !== 'Eigene Gruppe' && !in_array($name, array_column($field['options'], 'value'), true)) {
@@ -788,7 +786,7 @@ class InfoCenter extends IPSModuleStrict
             'MailClear'=>['Mail','E-Mail testen',$mail,'Testmail über die hier eingeschalteten SMTP-Instanzen senden?'],
             'SMSClear'=>['SMS','SMS testen',$sms,'Kostenpflichtige Test-SMS an alle hier eingeschalteten Empfänger senden?']
         ];
-        $initial = json_decode($Draft, true) ?: [];
+        $initial = $draft;
         $initial += ['Source'=>$Source, 'Op'=>$Op, 'State'=>$state, 'BatteryMode'=>$Mode, 'Limit'=>$Limit, 'GroupName'=>$Group,
             'Finish'=>$Finish,'AutoPush'=>$Push,'ToLaMetric'=>$Display,'ToVoiceMonkey'=>$Speech,'ToMail'=>$mail,'ToSMS'=>$sms];
         foreach (json_decode($Targets, true) ?: [] as $index => $speaker) {
@@ -1031,6 +1029,7 @@ class InfoCenter extends IPSModuleStrict
                 $hint = 'Noch kein Messwert vorhanden.';
                 $value = GetValue($id);
                 if ($value !== null && (IPS_GetVariable($id)['VariableUpdated'] ?? 1) > 0) {
+                    $this->migrateSensor($r);
                     $r['GroupName'] = $this->groupName($r);
                     $this->applyGroupMode($r);
                     $r['Finish'] = $r['GroupName'] === 'Fertigmelder' || $r['Finish'];
@@ -1112,7 +1111,7 @@ class InfoCenter extends IPSModuleStrict
                         $changes[$key] = $draft[$key];
                     }
                 }
-            } elseif ($group === 'Sensoren') {
+            } elseif ($group === 'Warnmeldungen' && $field === 'Source') {
                 $changes['SensorKind'] = 'Messwert';
             }
         }
@@ -1428,14 +1427,13 @@ class InfoCenter extends IPSModuleStrict
         $caption = match ($group) {
             'Tür-/Fensterkontakte' => 'Kontakt melden bei',
             'Warnmeldungen' => 'Warnen bei',
-            'Sensoren' => 'Sensor melden bei',
             'Batterien' => 'Batteriewarnung bei',
             'Fertigmelder' => 'Fertig bei',
             default => 'Melden bei'
         };
         return [
             'CustomGroup'=>['visible'=>$group === 'Eigene Gruppe'],
-            'SensorKind'=>['visible'=>$group === 'Sensoren'],
+            'SensorKind'=>['visible'=>$group === 'Warnmeldungen'],
             'BatteryMode'=>['visible'=>$battery],
             'CellType'=>['visible'=>$battery && $mode === 'Volt'],
             'StageEmpty'=>['visible'=>$levels],
@@ -1537,6 +1535,7 @@ class InfoCenter extends IPSModuleStrict
         $rule['Test'] = true;
         $source = (int) $rule['Source'];
         $rule['Problem'] = $this->communicationError($source, $this->reachabilityMap([$source]));
+        $this->migrateSensor($rule);
         $rule['GroupName'] = $this->groupName($rule);
         $this->applyGroupMode($rule);
         $rule['Finish'] = $rule['GroupName'] === 'Fertigmelder' || $rule['Finish'];
@@ -1889,7 +1888,7 @@ class InfoCenter extends IPSModuleStrict
                 $op = $type === 0 ? (($trigger === 0) ? 'Aus' : 'Ein') : '=';
                 $limit = $type === 0 ? '' : (string) $trigger;
                 $rule = ['Source'=>$v['VariableID'], 'Enabled'=>false, 'Op'=>$op, 'Limit'=>$limit,
-                    'GroupName'=>'Sensoren', 'SensorKind'=>$general ? 'Messwert' : ($moisture ? 'Feuchtigkeit' : 'Wasser'),
+                    'GroupName'=>'Warnmeldungen', 'SensorKind'=>$general ? 'Messwert' : ($moisture ? 'Feuchtigkeit' : 'Wasser'),
                     'AutoPush'=>$confident, 'Priority'=>$confident ? 'Alarm' : 'Info',
                     'Sound'=>$confident ? 'alarm' : 'bell', 'Title'=>'Symcon',
                     'Body'=>'{name} – {wert}'];
@@ -1972,7 +1971,7 @@ class InfoCenter extends IPSModuleStrict
         $group = match ($kind) {
             'Batterie' => 'Batterien',
             'Kontakt' => 'Tür-/Fensterkontakte',
-            default => 'Sensoren'
+            default => 'Warnmeldungen'
         };
         $rule['GroupName'] ??= $group;
         $rule['Body'] = '{meldung}';
@@ -1999,7 +1998,7 @@ class InfoCenter extends IPSModuleStrict
     }
 
     private const CONTACT_GROUPS = ['Tür-/Fensterkontakte', 'Fenster', 'Türen'];
-    private const GROUP_IMPORT = [-2=>'Tür-/Fensterkontakte', -4=>'Sensoren'];
+    private const GROUP_IMPORT = [-2=>'Tür-/Fensterkontakte', -4=>'Warnmeldungen'];
 
     // Negative sensor IDs are ignored, -1 clears exclusions, -2 to -4 import groups.
     public function Suggest(string $Rows, int $Selection, string $Picked = '[]', bool $Ignore = false): void
@@ -2027,7 +2026,7 @@ class InfoCenter extends IPSModuleStrict
             return $rule['AutoPush'] && !preg_match('/bms|temperatur|laufzeit|zyklen|strom|voltage.status|spannung.status/iu', $ident . ' ' . $name);
         }
         if ($item['Kind'] === 'Wasser') {
-            return $rule['AutoPush'] && $rule['GroupName'] === 'Sensoren';
+            return $rule['AutoPush'] && $rule['GroupName'] === 'Warnmeldungen';
         }
         if ($item['Kind'] !== 'Kontakt' || $rule['GroupName'] !== 'Tür-/Fensterkontakte'
             || (($v['VariableCustomAction'] ?? 0) ?: ($v['VariableAction'] ?? 0)) > 1) {
@@ -2138,7 +2137,7 @@ class InfoCenter extends IPSModuleStrict
                     $item['_score'] = $score;
                     $finishRanks[$parent] = min($finishRanks[$parent] ?? 4, isset($picked[$id]) || $Selection === $id ? 0 : $score);
                 }
-                $eligible = ($group === 'Sensoren' && $item['Kind'] === 'Wasser' && $rule['AutoPush'])
+                $eligible = ($group === 'Warnmeldungen' && $item['Kind'] === 'Wasser' && $rule['AutoPush'])
                     || (in_array($group, self::CONTACT_GROUPS, true) &&
                         preg_match('/^(offen|geöffnet|open|opened)$/iu', trim($item['Condition'])) &&
                         (($v['VariableCustomAction'] ?? 0) ?: ($v['VariableAction'] ?? 0)) <= 1);
@@ -2192,7 +2191,8 @@ class InfoCenter extends IPSModuleStrict
             }
         }
         foreach (self::GROUP_IMPORT as $code => $name) {
-            $this->UpdateFormField('Import' . abs($code), 'caption', $name . ' übernehmen (' . $counts[$name] . ')');
+            $caption = $code === -4 ? 'Wasser- und Feuchtigkeitsmelder' : $name;
+            $this->UpdateFormField('Import' . abs($code), 'caption', $caption . ' übernehmen (' . $counts[$name] . ')');
             $this->UpdateFormField('Import' . abs($code), 'visible', $counts[$name] > 0);
         }
         $this->UpdateFormField('MoreSuggestions', 'visible', $total > count($items));
@@ -2201,6 +2201,7 @@ class InfoCenter extends IPSModuleStrict
         if ($added) {
             foreach ($rules as &$draft) {
                 $this->restoreMessageTexts($draft, $defaults);
+                $this->migrateSensor($draft);
                 $this->splitState($draft);
                 $draft['ChannelPreview'] = $this->channelPreview($draft + $defaults);
                 $draft['MessagePreview'] = $this->listMessage($draft + $defaults);
@@ -2220,6 +2221,26 @@ class InfoCenter extends IPSModuleStrict
             $row['SensorKind'] = 'Messwert';
             $row['Limit'] = '';
         }
+    }
+
+    private const OLD_SENSOR_GROUPS = ['Sensoren', 'Sensorstatus', 'Wassersensoren', 'Feuchtigkeit'];
+
+    private function migrateSensor(array &$row): bool
+    {
+        $group = $row['GroupName'] ?? '';
+        if (!in_array($group, self::OLD_SENSOR_GROUPS, true)) {
+            return false;
+        }
+        // Older water detectors encoded the type in the group or title.
+        if ($group !== 'Sensoren' && !in_array($row['SensorKind'] ?? '', ['Wasser','Feuchtigkeit'], true)) {
+            if ($group === 'Feuchtigkeit' || ($row['Title'] ?? '') === 'Feuchtigkeit erkannt') {
+                $row['SensorKind'] = 'Feuchtigkeit';
+            } elseif ($group === 'Wassersensoren' || ($row['Title'] ?? '') === 'Wasser erkannt') {
+                $row['SensorKind'] = 'Wasser';
+            }
+        }
+        $row['GroupName'] = 'Warnmeldungen';
+        return true;
     }
 
     private function groupName(array $row): string
@@ -2281,6 +2302,7 @@ class InfoCenter extends IPSModuleStrict
             $this->restoreMessageTexts($row, $defaults);
             // Derive this legacy key to preserve the history of existing rules.
             $row['UseGate'] = (bool) $this->conditions($row);
+            $this->migrateSensor($row);
             $row['GroupName'] = $this->groupName($row);
             $this->applyGroupMode($row);
             $row['Finish'] = $row['GroupName'] === 'Fertigmelder' || $row['Finish'];
@@ -2390,6 +2412,7 @@ class InfoCenter extends IPSModuleStrict
 
     private function suggestedIcon(array $row): string
     {
+        $this->migrateSensor($row);
         $group = $this->groupName($row);
         $source = (int) ($row['Source'] ?? 0);
         $label = trim($row['DeviceLabel'] ?? '');
@@ -2405,10 +2428,7 @@ class InfoCenter extends IPSModuleStrict
         if ($group === 'Fertigmelder' || !empty($row['Finish'])) {
             return preg_match('/waschmaschine|washing machine|washer/iu', $label) ? 'washer' : 'done';
         }
-        if ($group === 'Warnmeldungen') {
-            return 'warning';
-        }
-        if ($group === 'Sensoren' && in_array($row['SensorKind'] ?? '', ['Wasser','Feuchtigkeit'], true)) {
+        if ($group === 'Warnmeldungen' && in_array($row['SensorKind'] ?? '', ['Wasser','Feuchtigkeit'], true)) {
             return 'water';
         }
         if ($group === 'Intervallmeldungen' || ($row['Op'] ?? '') === 'Intervall') {
@@ -2417,7 +2437,7 @@ class InfoCenter extends IPSModuleStrict
             }
             return preg_match('/leistung|energie|strom|power/iu', $label) ? 'energy' : 'clock';
         }
-        return $group === 'Sensoren' ? 'sensor' : 'info';
+        return $group === 'Warnmeldungen' ? 'warning' : 'info';
     }
 
     private function iconOptions(array $row): array
@@ -2961,6 +2981,13 @@ class InfoCenter extends IPSModuleStrict
             $key = $this->keyFor($r);
             $legacy = array_intersect_key($oldRows[$index], array_flip(['Delay','Cooldown','Repeat','From','Until','Presence','Away']));
             $keep[$key] = $history[$key] ?? $history[$this->keyFor($r + $legacy)] ?? [];
+            // Early water groups stored their type only in the group name.
+            $previousKind = $oldRows[$index]['SensorKind'] ?? 'Messwert';
+            if (!$keep[$key] && $previousKind !== $r['SensorKind']
+                && in_array($oldRows[$index]['GroupName'] ?? '', self::OLD_SENSOR_GROUPS, true)) {
+                $old = ['SensorKind'=>$previousKind] + $r;
+                $keep[$key] = $history[$this->keyFor($old)] ?? $history[$this->keyFor($old + $legacy)] ?? [];
+            }
             // Preserve sent flags when saving the unified template.
             if ($r['Body'] === '{meldung}' && !isset($history[$key])) {
                 foreach (self::OLD_BATTERY_TEXTS as $oldBody) {
@@ -3441,7 +3468,7 @@ class InfoCenter extends IPSModuleStrict
 
     private function waterType(array $rule): string
     {
-        if ($rule['GroupName'] === 'Sensoren') {
+        if ($rule['GroupName'] === 'Warnmeldungen') {
             return in_array($rule['SensorKind'] ?? '', ['Wasser','Feuchtigkeit'], true) ? $rule['SensorKind'] : '';
         }
         if (in_array($rule['GroupName'], ['Wassersensoren','Feuchtigkeit'], true)
@@ -3629,7 +3656,8 @@ class InfoCenter extends IPSModuleStrict
                 $speech = 'Achtung! ' . $where . $room . ' wurde bei der ' . $match[1] . ' ' . $state . '.';
             }
         }
-        if ($message === '' && $group === 'Warnmeldungen') {
+        $measurement = (is_int($value) || is_float($value)) && !$labels;
+        if ($message === '' && $group === 'Warnmeldungen' && !$measurement && !in_array($state, ['Ein','Aus'], true)) {
             $alarm = preg_match('/^(alarm|warnung|störung|fehler)$/iu', trim($state));
             $subject = preg_match('/(pumpe|anlage|maschine|station)$/iu', $label) ? 'Die ' . $label : $label;
             $report = match (strtolower(trim($state))) {
@@ -3640,7 +3668,7 @@ class InfoCenter extends IPSModuleStrict
             $compact = $label . ' · ' . $state;
             $speech = ($alarm ? 'Achtung! ' : '') . $subject . ' meldet ' . $report . '.';
         }
-        if ($message === '' && in_array($group, ['Schalter','Licht und Relais','Sensoren'], true) && in_array($state, ['Ein','Aus'], true)) {
+        if ($message === '' && in_array($group, ['Schalter','Licht und Relais','Warnmeldungen'], true) && in_array($state, ['Ein','Aus'], true)) {
             $state = $state === 'Ein' ? 'eingeschaltet' : 'ausgeschaltet';
             $message = $compact = $label . ' ' . $state;
             $subject = preg_match('/licht$/iu', $label) ? 'Das ' . $label : $label;
@@ -3715,7 +3743,7 @@ class InfoCenter extends IPSModuleStrict
         } elseif ($title === 'Symcon') {
             $heading = match (true) {
                 $r['Op'] === 'Intervall' => $vars['{gerät}'],
-                in_array($group, ['Warnmeldungen','Sensoren'], true) => $vars['{gerät}'],
+                $group === 'Warnmeldungen' => $vars['{gerät}'],
                 $group !== '' => $group,
                 default => IPS_GetName($id)
             };
