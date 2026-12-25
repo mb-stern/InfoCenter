@@ -1037,6 +1037,7 @@ $editorModule->rules=[
 ];
 $table=json_decode($editorModule->GetConfigurationForm(),true)['elements'][0];
 $cols=array_column($table['columns'],null,'name');
+check($cols['Limit']['caption']==='Grenzwert','Melderliste kennzeichnet den Grenzwert');
 check(!$cols['Body']['visible'] && !$cols['MessagePreview']['save'] && $cols['MessagePreview']['width']==='420px','Breite Nachrichtenspalte ohne gespeicherte Vorschau');
 check(array_column($table['values'],'MessagePreview')===['Kontakt Fenster Ankleide · Offen','Anzeige Offen','Ansage Offen'],'Aufgelöste Vorschau pro Kanal in der Liste');
 check($table['values'][0]['Body']==='Kontakt {gerät} · {wert}','Originalvorlage bleibt editierbar');

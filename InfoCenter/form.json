@@ -224,9 +224,9 @@
                 },
                 {
                     "name": "Limit",
-                    "caption": "Wert",
+                    "caption": "Grenzwert",
                     "add": "",
-                    "width": "85px",
+                    "width": "110px",
                     "visible": true,
                     "edit": {
                         "type": "ValidationTextBox"
