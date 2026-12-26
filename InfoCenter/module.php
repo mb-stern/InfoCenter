@@ -333,7 +333,7 @@ class InfoCenter extends IPSModuleStrict
             foreach ($group['items'] as $item) {
                 $parts[] = $item['device'] . ' – ' . $item['value'];
             }
-            $title = $this->shorten('Alarm – ' . $name, 32);
+            $title = $this->pushTitle('Alarm', $name);
             $text = $this->shorten(count($parts) . ' aktiv · ' . implode(', ', $parts), 256);
             $targets = $this->enabledIDs('Visu');
             if (!$targets) {
@@ -3855,6 +3855,11 @@ class InfoCenter extends IPSModuleStrict
             }
             return [$title, $text, $subject, $mail, $tokens];
         }
+        if ($r['Target'] >= 0 && !$clear && $value === true && $body === '{meldung}'
+            && empty($r['Problem']) && $r['GroupName'] === 'Warnmeldungen'
+            && preg_match('/taster\b/iu', $tokens['{gerät}']) && $text === $tokens['{gerät}'] . ' eingeschaltet') {
+            $text = $tokens['{gerät}'] . ' betätigt.';
+        }
         $text = $this->shorten($text, 256);
         $message = '';
         if ($r['Target'] < 0) {
@@ -3867,7 +3872,7 @@ class InfoCenter extends IPSModuleStrict
                 $message = trim($title . '. ' . $text);
             }
         }
-        return [$title, $text, $this->shorten($prefix . ' – ' . $title, 32), $message, $tokens];
+        return [$title, $text, $this->pushTitle($prefix, $title), $message, $tokens];
     }
 
     private function notify(array $r, string $body, mixed $value, bool $clear): array
@@ -3899,6 +3904,38 @@ class InfoCenter extends IPSModuleStrict
             $this->dispatch($r['Target'], $pushTitle, $text, $r['Sound']);
         }
         return [$title, $text];
+    }
+
+    private function pushTitle(string $priority, string $title): string
+    {
+        // Symcon checks the complete UTF-8 payload, including the separator.
+        $prefix = $priority . ' – ';
+        $full = $prefix . $title;
+        if (strlen($full) <= 32) {
+            return $full;
+        }
+        if (preg_match('/^.*?taster\s+(?:am|an der|im)\s+(.+)$/iu', $title, $match)
+            && strlen($prefix . $match[1]) <= 32) {
+            return $prefix . $match[1];
+        }
+
+        // Keep complete graphemes, including combining marks and joined emoji.
+        $short = '';
+        preg_match_all('/\X/u', $full, $clusters);
+        foreach ($clusters[0] as $cluster) {
+            if (strlen($short) + strlen($cluster) + strlen('…') > 32) {
+                break;
+            }
+            $short .= $cluster;
+        }
+        if ($short === $prefix) {
+            return $prefix . '…';
+        }
+        $words = preg_replace('/\s+\S*$/u', '', $short);
+        if (strlen($words) > strlen($prefix) && !preg_match('/^\s/u', substr($full, strlen($short)))) {
+            $short = $words;
+        }
+        return rtrim($short) . '…';
     }
 
     private function dispatch(int $target, string $title, string $text, string $sound): void

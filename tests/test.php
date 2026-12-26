@@ -2098,3 +2098,34 @@ check(count($smsOut)===2,'Kein Ausweichen auf eine andere SMS-Instanz');
 $discovery->settings['SMSTargets']=json_encode([['SMSID'=>94,'Selected'=>false]]);
 $discovery->TestChannel('SMS',json_encode($one));
 check(count($smsOut)===2,'Abwahl aller Instanzen bleibt wirksam');
+
+$push=new InfoCenter();
+$push->targets=[['VisuID'=>2],['VisuID'=>3]];
+$alarmButton=['Enabled'=>true,'Source'=>1,'AutoPush'=>true,'GroupName'=>'Warnmeldungen',
+    'DeviceLabel'=>'Quittiertaster am Wasseralarmgerät','Body'=>'{meldung}','Priority'=>'Info',
+    'Title'=>'Symcon','State'=>'Ein','Op'=>'=','Clear'=>'Quittiertaster losgelassen'];
+$push->rules=[$alarmButton];
+$out=[];
+$values[1]=false;
+$push->ApplyChanges();
+$values[1]=true;
+$push->MessageSink(0,1,VM_UPDATE,[true,true]);
+check(count($out)===2 && array_column($out,1)===array_fill(0,2,'Info – Wasseralarmgerät'),
+    'Kurzer Titel bei Tastendruck an Kachel und WebFront');
+check(array_column($out,2)===array_fill(0,2,'Quittiertaster am Wasseralarmgerät betätigt.'),
+    'Vollständige Tasterbezeichnung im Push-Text');
+$push->TestChannel('Push',json_encode(['Body'=>'Eigener Text']+$alarmButton));
+check($out[2][1]==='TEST – Wasseralarmgerät' && $out[2][2]==='Eigener Text','Test-Push mit unverändertem eigenem Text');
+$compact=new ReflectionMethod(InfoCenter::class,'pushTitle');
+$exact='Info – '.str_repeat('a',21).'ü';
+check(strlen($exact)===32 && $compact->invoke($push,'Info',substr($exact,strlen('Info – ')))===$exact,
+    'Genau 32 UTF-8-Bytes bleiben erhalten');
+foreach (['Alarm','Info','Warnung','Entwarnung','TEST'] as $level) {
+    foreach (['Wörter'=>'Fenster · Temperaturüberwachung im Büro','Umlaute'=>str_repeat('ü',32),
+              'Emoji'=>str_repeat('👩‍🔧',6),'Akzente'=>str_repeat("a\u{0308}",24)] as $case=>$label) {
+        $short=$compact->invoke($push,$level,$label);
+        check(strlen($short)<=32 && preg_match('//u',$short) && str_starts_with($short,$level.' – ')
+            && str_ends_with($short,'…') && !str_ends_with($short,"\u{200D}…") && !str_ends_with($short,'a…'),
+            'UTF-8-Grenze für '.$level.' · '.$case);
+    }
+}

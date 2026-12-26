@@ -306,6 +306,7 @@ Für negative Werte das normale Minuszeichen eingeben, etwa `-15`. **Ein/Aus** g
 
 ## Verhalten
 
+- Lange Push-Titel werden inklusive Meldungsart auf höchstens 32 UTF-8-Bytes gekürzt. Die Vorschau zeigt den gekürzten Titel. Bei „Quittiertaster am Wasseralarmgerät“ erscheint beispielsweise „Info – Wasseralarmgerät“. Der automatische Nachrichtentext nennt weiterhin den vollständigen Taster.
 - **Info, Warnung und Alarm** stehen am Anfang des Titels. Die Stufe ändert keine Systemeinstellungen am Telefon. Der ausgewählte Ton wird an [Kachel](https://www.symcon.de/en/service/documentation/module-reference/visualizations/tile-visualization/visu-postnotificationex/) oder [WebFront](https://www.symcon.de/de/service/dokumentation/modulreferenz/visualisierungen/webfront-visualisierung/wfc-pushnotification/) übergeben. Die Wiedergabe hängt von App und Gerät ab.
 - **Platzhalter** in Titel und Nachricht sind `{name}` (Variablenname), `{wert}` (Zustandsname, sonst Wert oder Ein/Aus), `{roh}` (Rohwert) und `{zeit}` (Uhrzeit). Der Titel einschliesslich Meldungsart wird auf 32 Zeichen und der Text auf 256 Zeichen begrenzt.
 - Jede Meldung wird einmal beim Eintreten der Bedingung versendet. Erst nach dem Ende des Zustands kann sie erneut auslösen. Eine automatische Batterie-Leermeldung kann auf eine Warnung folgen.
