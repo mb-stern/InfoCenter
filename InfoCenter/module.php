@@ -117,7 +117,6 @@ class InfoCenter extends IPSModuleStrict
     {
         $groups = [];
         $seen = $states = [];
-        $today = strtotime('today');
         $history = json_decode($this->ReadAttributeString('History'), true) ?: [];
         $names = json_decode($this->ReadAttributeString('SourceNames'), true) ?: [];
         $map = json_decode($this->GetBuffer('Reachability'), true) ?: [];
@@ -191,10 +190,6 @@ class InfoCenter extends IPSModuleStrict
                     $rule['Timing'] = $history[$this->keyFor($rule)] ?? [];
                     if ($name === 'Fertigmelder') {
                         $cycle = $this->cycleStatus($rule, $value);
-                        // Expire only the tile row. Keep delivery and rearming state intact.
-                        if ($cycle['phase'] === 'finished' && ($rule['Timing']['ended'] ?? 0) < $today) {
-                            continue;
-                        }
                         $cycle['order'] = $index;
                         $cycle['sourceID'] = $id;
                         if ($cycle['phase'] !== 'finished') {
@@ -242,16 +237,11 @@ class InfoCenter extends IPSModuleStrict
             }
             $group['items'] = array_values($group['items']);
             $readings = $states[$group['name']];
-            $group['total'] = $group['name'] === 'Fertigmelder'
-                ? count($group['items']) + count($group['machines']) + $group['invalid']
-                : count($readings);
+            $group['total'] = count($readings);
             $group['summary'] = $this->groupSummary($group, $readings, $ok);
             $group['ok'] = $ok;
         }
         unset($group);
-        if (isset($groups['Fertigmelder']) && !$groups['Fertigmelder']['total']) {
-            unset($groups['Fertigmelder']);
-        }
         if (isset($groups['Meldungen']) && !$groups['Meldungen']['items'] && !$groups['Meldungen']['invalid']) {
             unset($groups['Meldungen']);
         }
@@ -3460,7 +3450,8 @@ class InfoCenter extends IPSModuleStrict
         $timing = $rule['Timing'];
         $device = trim($rule['DeviceLabel'] ?? '') ?: explode(' · ', $this->deviceLabel((int) $rule['Source']))[0];
         $phase = $this->cyclePhase($rule, $value);
-        if ($phase === 'idle') {
+        // Reset only the tile display, keeping delivery history intact.
+        if ($phase === 'idle' || ($phase === 'finished' && ($timing['ended'] ?? 0) < strtotime('today'))) {
             return ['device'=>$device, 'phase'=>'idle', 'status'=>'Nicht in Betrieb'];
         }
         [$times] = $this->finishTimes($rule);

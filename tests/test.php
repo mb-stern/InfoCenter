@@ -1314,8 +1314,9 @@ unset($entry);
 $m->history=json_encode($night);
 $m->Tick();
 $group=$m->tile['groups'][0];
-check($group['total']===1 && !$group['items'] && $group['machines'][0]['sourceID']===705
-    && $group['machines'][0]['phase']==='running' && count($out)===1,'Nur der noch laufende Tumbler bleibt über Nacht sichtbar');
+$machines=array_column($group['machines'],null,'sourceID');
+check($group['total']===2 && !$group['items'] && $machines[700]['phase']==='idle'
+    && $machines[705]['phase']==='running' && count($out)===1,'Waschmaschine in Ruhe und laufender Tumbler bleiben über Nacht sichtbar');
 $values[700]=100;
 $m->Tick();
 check(!$m->tile['groups'][0]['items'] && count($m->tile['groups'][0]['machines'])===2 && !str_contains($m->tile['groups'][0]['summary'],'fertig um'),'Neuer Lauf ersetzt die letzte Fertigmeldung');
@@ -1871,9 +1872,13 @@ foreach ($cycles as &$state) {
 unset($state);
 $m->history=json_encode($cycles);
 $m->Tick();
-check(empty($m->tile['groups']) && count($out)===1,'Vortag verschwindet beim Timerlauf ohne Wertänderung oder erneuten Versand');
+$nightGroup=$m->tile['groups'][0];
+$idle=$nightGroup['machines'][0];
+check(!$nightGroup['items'] && $nightGroup['ok'] && $idle['phase']==='idle' && $idle['status']==='Nicht in Betrieb'
+    && $idle['sourceID']===4 && count($out)===1,'Gerät bleibt am Folgetag mit Haken und ohne erneuten Versand sichtbar');
+check(!array_intersect(['start','end','duration'],array_keys($idle)),'Keine Zeiten vom Vortag in der Detailansicht');
 $m->ApplyChanges();
-check(empty($m->tile['groups']) && count($out)===1,'Alte Fertigmeldung bleibt auch nach Übernehmen ausgeblendet');
+check($m->tile['groups'][0]===$nightGroup && count($out)===1,'Ruhezustand bleibt auch nach Übernehmen erhalten');
 $values[4]=80;
 $m->Tick();
 check(!$m->tile['groups'][0]['items'] && $m->tile['groups'][0]['machines'][0]['phase']==='running','Neuer Lauf ersetzt automatisch die fertige Zeile');
