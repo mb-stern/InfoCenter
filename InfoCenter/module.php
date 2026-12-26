@@ -308,7 +308,7 @@ class InfoCenter extends IPSModuleStrict
         return $name . ' · ' . ($count ? $count . ' von ' . $total . ' aktiv' : 'Keine aktiven Meldungen');
     }
 
-    private function refreshTile(bool $force = false, string $feedback = ''): void
+    private function refreshTile(bool $force = false): void
     {
         $groups = $this->liveGroups();
         $data = $groups ? ['groups'=>$groups] : [];
@@ -317,54 +317,13 @@ class InfoCenter extends IPSModuleStrict
             return;
         }
         $this->SetBuffer('GroupState', $signature);
-        if ($feedback !== '') {
-            $data['feedback'] = $feedback;
-        }
         $this->UpdateVisualizationValue(json_encode($data, JSON_INVALID_UTF8_SUBSTITUTE));
-    }
-
-    private function sendGroupAlarm(string $name): string
-    {
-        foreach ($this->liveGroups() as $group) {
-            if ($name !== $group['name'] || !$group['items']) {
-                continue;
-            }
-            $parts = [];
-            foreach ($group['items'] as $item) {
-                $parts[] = $item['device'] . ' – ' . $item['value'];
-            }
-            $title = $this->pushTitle('Alarm', $name);
-            $text = $this->shorten(count($parts) . ' aktiv · ' . implode(', ', $parts), 256);
-            $targets = $this->enabledIDs('Visu');
-            if (!$targets) {
-                return 'Keine Ziel-Visu eingerichtet.';
-            }
-            $success = 0;
-            foreach ($targets as $target) {
-                try {
-                    $this->dispatch($target, $title, $text, 'alarm');
-                    $success++;
-                } catch (Throwable $e) {
-                    $this->LogMessage('Gruppenalarm – Visu ' . $target . ' – ' . $e->getMessage(), KL_ERROR);
-                }
-            }
-            return 'Alarm angenommen von ' . $success . ' von ' . count($targets) . ' Visus.';
-        }
-        return 'Keine aktiven Melder in dieser Gruppe.';
     }
 
     public function GetVisualizationTile(): string
     {
         $json = json_encode(['groups'=>$this->liveGroups()], JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE);
         return str_replace('/*INITIAL*/[]', $json, file_get_contents(__DIR__ . '/module.html'));
-    }
-
-    public function RequestAction(string $Ident, mixed $Value): void
-    {
-        if ($Ident === 'GroupAlarm' && is_string($Value)) {
-            $feedback = $this->sendGroupAlarm($Value);
-            $this->refreshTile(true, $feedback);
-        }
     }
 
     private const OLD_BATTERY_TEXTS = [

@@ -81,8 +81,6 @@ Die Liste zeigt für jede Gruppe eine Zusammenfassung. Sind alle überwachten Ko
 Ein Tipp auf die Gruppe blendet zusätzliche Details ein oder aus. Alle aktuellen Meldungen stehen direkt unter der jeweiligen Rubrik.
 
 - **Aktiv** muss auch für reine Anzeige eingeschaltet sein. Schalte alle Ausgaben aus, wenn der Melder nur in der Gruppe erscheinen soll. Hierfür ist keine Ziel-Visu erforderlich. Bestehende Melder bleiben ohne Gruppe mit automatischem Versand erhalten.
-- **Alarm senden** erscheint bei aktiven Meldern. Nach Bestätigung prüft das Modul den aktuellen Stand und sendet je globaler Ziel-Visu einen Sammelalarm mit Alarmton. Dabei werden auch reine Anzeigemelder der Gruppe berücksichtigt. Die Nachricht ist auf 256 Zeichen begrenzt.
-- Die Kachel ist gemeinsam. Wer sie bedienen darf, kann auch Gruppenalarme an die eingerichteten Ziel-Visus auslösen.
 
 ## Kachel-Visualisierung
 
@@ -91,7 +89,7 @@ Füge die Instanz **InfoCenter** als eigene Kachel zur gewünschten Visualisieru
 - Jede aktive Meldung erscheint genau einmal unter ihrer Rubrik. Bei normalem Zustand verschwindet sie automatisch. Ein grüner Haken zeigt an, dass alles in Ordnung ist. Störungen und fehlende Messwerte bleiben sichtbar.
 - Aktive Melder ohne eigene Gruppe erscheinen unter **Meldungen**. Bei **Tür-/Fensterkontakte** siehst du nur offene Fenster und Türen. **Batterien** zeigt die betroffenen Geräte mit dem aktuellen Wert.
 - Unter den dauerhaft angezeigten Gruppen hat jeder aktive Fertigmelder eine eigene aufklappbare Zeile ohne gemeinsame Überschrift. Die Reihenfolge bleibt beim Starten und Beenden eines Geräts gleich.
-- Tippe auf eine Rubrik für zusätzliche Informationen und den manuellen Gruppenalarm. Der Haken ist eine Statusanzeige. Eine Quittierung ist nicht erforderlich.
+- Tippe auf eine Rubrik für zusätzliche Informationen. Der Haken ist eine Statusanzeige. Eine Quittierung ist nicht erforderlich.
 - Beim Update entfällt die bisherige Aufgabenansicht. Bereits versendete Nachrichten bleiben auf dem jeweiligen Endgerät erhalten.
 
 ## Melder bearbeiten
@@ -282,7 +280,7 @@ Die Annahme durch die API bestätigt keine Wiedergabe. Öffne [Speakers](https:/
 
 **Herstellerportale** — Im [LaMetric-Entwicklerportal](https://developer.lametric.com/) findest du den API-Schlüssel unter **User → My Devices**. In der [Voice-Monkey-Konsole](https://app.voicemonkey.io/) verwaltest du Geräte und Zugangsdaten. Für Abrechnung und Tarifwechsel öffne dort **Settings → Billing**. Die [Preisübersicht](https://voicemonkey.io/pricing) zeigt die verfügbaren Tarife. Die Schaltflächen öffnen nur die Herstellerseiten.
 
-Die Schlüsselfelder sind maskiert. Schütze Instanzkonfiguration und Sicherungen vor fremdem Zugriff. Die Zugangsdaten liegen als Symcon-Eigenschaften vor. Neue Ausgaben sind bei bestehenden Meldern ausgeschaltet. Der manuelle Gruppenalarm bleibt auf die globalen Visus beschränkt.
+Die Schlüsselfelder sind maskiert. Schütze Instanzkonfiguration und Sicherungen vor fremdem Zugriff. Die Zugangsdaten liegen als Symcon-Eigenschaften vor. Neue Ausgaben sind bei bestehenden Meldern ausgeschaltet.
 
 ## Mehrere Empfänger
 

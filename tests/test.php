@@ -381,12 +381,12 @@ check(!$out && $m->tile['groups'][0]['items'][0]['value']==='Offen','Nur offene 
 $values[5]=true;
 $m->Tick();
 check(count($out)===2 && !isset($m->tile['tasks']) && count($m->tile['groups'][1]['items'])===1,'Alarm und Anzeige ohne Mehrfacheintrag');
-$m->RequestAction('GroupAlarm','Tür-/Fensterkontakte');
-check(count($out)===4 && $out[2][1]==='Alarm – Tür-/Fensterkontakte' && str_contains($out[2][2],'Offen'),'Sammelalarm an eindeutige Visus');
+$html = $m->GetVisualizationTile();
+check(!str_contains($html,'Gruppenalarm senden') && !str_contains($html,'GroupAlarm'),'Kachel ohne manuellen Gruppenalarm');
+check(!str_contains($html,'id="confirm"'),'Kein Bestätigungsdialog in der Kachel');
 $values[202]=false;
-$m->RequestAction('GroupAlarm','Tür-/Fensterkontakte');
-$m->RequestAction('GroupAlarm','Unbekannt');
-check(count($out)===4 && !$m->tile['groups'][0]['items'],'Keine Meldung für inaktive oder unbekannte Gruppe');
+$m->MessageSink(0,202,VM_UPDATE,[false,true]);
+check(count($out)===2 && !$m->tile['groups'][0]['items'],'Geschlossener Kontakt verschwindet ohne weiteren Versand');
 $m->targets=[];
 $m->rules=[$m->rules[0]];
 $m->ApplyChanges();

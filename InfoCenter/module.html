@@ -10,7 +10,7 @@ main{height:100vh;overflow:auto;scrollbar-width:thin;padding:var(--margin-top,.7
 button{font:inherit;color:inherit;background:none;cursor:pointer;border:0;min-height:40px;padding:.35em}
 button:focus-visible{outline:2px solid var(--accent-color,currentColor)}
 section{border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent);padding:.45em 0}
-.heading,.line,.actions{display:flex;align-items:baseline;gap:.55em}
+.heading,.line{display:flex;align-items:baseline;gap:.55em}
 .heading{align-items:center;width:100%;min-height:34px;text-align:left;padding:0}
 button.heading:after{content:"›";opacity:.65;font-size:1.3em}
 .heading[aria-expanded=true]:after{transform:rotate(90deg)}
@@ -21,20 +21,15 @@ button.heading:after{content:"›";opacity:.65;font-size:1.3em}
 .Warnung{color:var(--warning-color,#e0a12e)}
 .running{color:var(--accent-color,currentColor)}
 .line{padding:.2em 0 .2em .45em}
-.meta,#status{font-size:.9em;opacity:.8}
-.actions{justify-content:space-between}
-[hidden],#status:empty{display:none}
-#confirm{padding:.5em 0}
+.meta{font-size:.9em;opacity:.8}
 </style></head>
 <body>
 <main id="main">
-<div id="confirm" hidden><div id="question"></div><div class="actions"><button id="cancel">Abbrechen</button><button id="yes">Alarm senden</button></div></div>
 <div id="list" aria-label="Aktuelle Zustände"></div>
-<div id="status" role="status"></div>
 </main>
 <script>
 const byId=id=>document.getElementById(id);
-let groups=[], active='', alarmGroup='', timer;
+let groups=[], active='';
 const initial=/*INITIAL*/[];
 function node(tag,text,cls){
     const element=document.createElement(tag);
@@ -57,11 +52,6 @@ function showIssues(group,block){
     for(const issue of group.issues||[])block.append(line(mark('!','issue'),issue));
     const missing=group.invalid-(group.issues||[]).length;
     if(missing>0)block.append(line(mark('!','issue'),missing+' nicht verfügbar'));
-}
-function alarmButton(name){
-    const alarm=node('button','Gruppenalarm senden');
-    alarm.onclick=()=>askAlarm(name);
-    return alarm;
 }
 function cycleDetails(item){
     if(item.phase==='idle')return '';
@@ -93,7 +83,6 @@ function showIndividualRows(group,list){
         if(detail)btn.onclick=()=>{
             if(open)expanded.delete(key);
             else expanded.add(key);
-            cancelAlarm();
             render();
         };
         block.append(btn);
@@ -101,7 +90,6 @@ function showIndividualRows(group,list){
         list.append(block);
     }
     showIssues(group,list);
-    if(group.items.some(item=>expanded.has(item.sourceID)))list.append(alarmButton(group.name));
 }
 function render(){
     const list=byId('list'), pos=byId('main').scrollTop;
@@ -119,7 +107,7 @@ function render(){
         const icon=group.invalid?mark('!','issue'):group.ok?mark('✓','ok'):mark('●');
         btn.setAttribute('aria-expanded',String(open));
         btn.append(icon,node('span',label,'content'));
-        btn.onclick=()=>{active=open?'':group.name;cancelAlarm();render();};
+        btn.onclick=()=>{active=open?'':group.name;render();};
         block.append(btn);
         for(const item of rows){
             let value=item.value;
@@ -129,33 +117,12 @@ function render(){
         showIssues(group,block);
         if(open){
             block.append(node('div',group.total+' überwacht','meta'));
-            if(group.items.length)block.append(alarmButton(group.name));
         }
         list.append(block);
     }
     if(!groups.length)list.append(node('div','Keine aktiven Meldungen'));
     byId('main').scrollTop=pos;
 }
-function cancelAlarm(){
-    alarmGroup='';
-    byId('confirm').hidden=true;
-}
-function askAlarm(name){
-    alarmGroup=name;
-    byId('question').textContent='Alarm für die aktiven Melder in „'+name+'“ an alle Ziel-Visus senden?';
-    byId('confirm').hidden=false;
-    byId('main').scrollTop=0;
-}
-byId('cancel').onclick=cancelAlarm;
-byId('yes').onclick=()=>{
-    if(!alarmGroup)return;
-    const name=alarmGroup;
-    cancelAlarm();
-    byId('status').textContent='Alarm wird gesendet …';
-    clearTimeout(timer);
-    timer=setTimeout(()=>{byId('status').textContent='Keine Bestätigung erhalten.';},10000);
-    requestAction('GroupAlarm',name);
-};
 function handleMessage(data){
     const next=typeof data==='string'?JSON.parse(data):data;
     if(!next)return;
@@ -163,9 +130,6 @@ function handleMessage(data){
     if(!groups.some(g=>g.name==='Fertigmelder'))openMachines.clear();
     if(!groups.some(g=>g.name==='Intervallmeldungen'))openIntervals.clear();
     if(!groups.some(g=>g.name===active))active='';
-    if(!groups.some(g=>g.name===alarmGroup&&g.items.length))cancelAlarm();
-    clearTimeout(timer);
-    byId('status').textContent=next.feedback||'';
     render();
 }
 handleMessage(initial);
