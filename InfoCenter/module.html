@@ -12,7 +12,7 @@ button:focus-visible{outline:2px solid var(--accent-color,currentColor)}
 section{border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent);padding:.45em 0}
 .heading,.line,.actions{display:flex;align-items:baseline;gap:.55em}
 .heading{align-items:center;width:100%;min-height:34px;text-align:left;padding:0}
-.heading:after{content:"›";opacity:.65;font-size:1.3em}
+button.heading:after{content:"›";opacity:.65;font-size:1.3em}
 .heading[aria-expanded=true]:after{transform:rotate(90deg)}
 .content{flex:1;min-width:0;overflow-wrap:anywhere}
 .mark{flex:0 0 1em;text-align:center}
@@ -63,6 +63,17 @@ function alarmButton(name){
     alarm.onclick=()=>askAlarm(name);
     return alarm;
 }
+function cycleDetails(item){
+    if(item.phase==='idle')return '';
+    const available=value=>value && value!=='–';
+    const times=[];
+    if(available(item.start))times.push('Start '+item.start);
+    if(available(item.end)){
+        times.push('Ende '+item.end);
+        if(available(item.duration))times.push('Laufzeit '+item.duration);
+    }
+    return times.join(' · ');
+}
 function showIndividualRows(group,list){
     const interval=group.name==='Intervallmeldungen';
     const expanded=interval?openIntervals:openMachines;
@@ -71,25 +82,22 @@ function showIndividualRows(group,list){
         if(!rows.some(item=>item.sourceID===key))expanded.delete(key);
     }
     for(const item of rows){
-        const key=item.sourceID, open=expanded.has(key);
-        const block=node('section'), btn=node('button',undefined,'heading');
+        const key=item.sourceID, detail=interval?item.source:cycleDetails(item);
+        if(!detail)expanded.delete(key);
+        const open=expanded.has(key);
+        const block=node('section'), btn=node(detail?'button':'div',undefined,'heading');
         const done=item.phase==='finished'||item.phase==='idle';
         const icon=interval?mark('●',item.priority):done?mark('✓','ok'):mark(item.phase==='pending'?'…':'▶','running');
-        btn.setAttribute('aria-expanded',String(open));
+        if(detail)btn.setAttribute('aria-expanded',String(open));
         btn.append(icon,node('span',item.device+' · '+(interval?item.value:item.status.replace(/^·\s*/,'')),'content'));
-        btn.onclick=()=>{
+        if(detail)btn.onclick=()=>{
             if(open)expanded.delete(key);
             else expanded.add(key);
             cancelAlarm();
             render();
         };
         block.append(btn);
-        if(open && interval){
-            block.append(node('div',item.source,'meta'));
-        }else if(open){
-            const times=['Start '+(item.start||'–'),'Ende '+(item.end||'–'),'Laufzeit '+(item.duration||'–')];
-            block.append(node('div',times.join(' · '),'meta'));
-        }
+        if(open)block.append(node('div',detail,'meta'));
         list.append(block);
     }
     showIssues(group,list);
