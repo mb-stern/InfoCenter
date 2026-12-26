@@ -537,6 +537,10 @@ $values[700]=2;
 $m->Tick();
 check(!$out && str_contains($m->history,'belowSince'),'Wartezeit startet beim Unterschreiten');
 $hist=json_decode($m->history,true);
+// The simulated finishes two minutes ago must be today even for midnight CI runs.
+if (date('H:i') < '00:05' || date('H:i') > '23:55') {
+    date_default_timezone_set((int)gmdate('G') < 12 ? 'Etc/GMT-6' : 'Etc/GMT+6');
+}
 $hist[array_key_first($hist)]['belowSince']=time()-121;
 $m->history=json_encode($hist);
 $m->Tick();
@@ -1301,6 +1305,17 @@ check(count($group['items'])+count($group['machines'])===2 && str_contains($grou
 check($done['start']===date('H:i',$start) && $done['end']===date('H:i',$end) && $done['duration']==='0:40:00','Aufgeklappte Zeitangaben ohne Wartezeit');
 check(!isset($done['taskId']) && !$group['ok'],'Fertiges Gerät und laufendes Gerät ohne Quittierung');
 check($cyclePreview()['PreviewDisplay']==='Vorschau · Waschmaschine fertig','Bestätigtes Ende im Meldedialog');
+$night=json_decode($m->history,true);
+foreach ($night as &$entry) {
+    $entry['started']=strtotime('yesterday 22:00');
+    if (!empty($entry['ready'])) $entry['ended']=$entry['belowSince']=strtotime('yesterday 23:00');
+}
+unset($entry);
+$m->history=json_encode($night);
+$m->Tick();
+$group=$m->tile['groups'][0];
+check($group['total']===1 && !$group['items'] && $group['machines'][0]['sourceID']===705
+    && $group['machines'][0]['phase']==='running' && count($out)===1,'Nur der noch laufende Tumbler bleibt über Nacht sichtbar');
 $values[700]=100;
 $m->Tick();
 check(!$m->tile['groups'][0]['items'] && count($m->tile['groups'][0]['machines'])===2 && !str_contains($m->tile['groups'][0]['summary'],'fertig um'),'Neuer Lauf ersetzt die letzte Fertigmeldung');
@@ -1839,6 +1854,26 @@ $m->rules=[['Source'=>4,'Enabled'=>true,'GroupName'=>'Fertigmelder','Op'=>'<=','
 $m->ApplyChanges();
 foreach ([80,0,0] as $values[4]) $m->Tick();
 check(count($out)===1 && $m->tile['groups'][0]['ok'] && $m->tile['groups'][0]['items'][0]['phase']==='finished','Fertigmeldung mit grünem Haken ohne Wiederholung');
+$midnight=strtotime('today');
+$cycles=json_decode($m->history,true);
+foreach ($cycles as &$state) {
+    $state['started']=$midnight-3600;
+    $state['belowSince']=$state['ended']=$midnight;
+}
+unset($state);
+$m->history=json_encode($cycles);
+$m->Tick();
+check($m->tile['groups'][0]['items'][0]['end']==='00:00' && $m->tile['groups'][0]['items'][0]['duration']==='1:00:00',
+    'Ein über Nacht laufendes Gerät mit Ende um Mitternacht zählt zum neuen Tag');
+foreach ($cycles as &$state) {
+    $state['belowSince']=$state['ended']=$midnight-1;
+}
+unset($state);
+$m->history=json_encode($cycles);
+$m->Tick();
+check(empty($m->tile['groups']) && count($out)===1,'Vortag verschwindet beim Timerlauf ohne Wertänderung oder erneuten Versand');
+$m->ApplyChanges();
+check(empty($m->tile['groups']) && count($out)===1,'Alte Fertigmeldung bleibt auch nach Übernehmen ausgeblendet');
 $values[4]=80;
 $m->Tick();
 check(!$m->tile['groups'][0]['items'] && $m->tile['groups'][0]['machines'][0]['phase']==='running','Neuer Lauf ersetzt automatisch die fertige Zeile');
