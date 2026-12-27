@@ -173,7 +173,7 @@ Die Reihenfolge gilt für neue Suchvorschläge. Bestehende Melder behalten ihre 
 
 Die Suche läuft unabhängig von Zusatzmodulen auf der eigenen Symcon-Installation. Sie wertet unter anderem LOWBAT, BATTERY_OK, Batteriestand, Batteriesymbole und Einheiten aus. Umgekehrte Statusmeldungen werden berücksichtigt. Bei Spannungswerten schlägt die Analyse eine Wechselgrenze vor. Für benannte, aufsteigende Stufen schlägt die Suche die niedrigste als leer und ab vier Stufen die zweite als schwach vor. Kontrolliere die Reihenfolge vor dem Aktivieren.
 
-Unter **Batteriegrenzen** siehst du zwei Stufen. Bei 20 % erfolgt noch keine Meldung, bei 19 % die Wechselwarnung und bei 5 % der Alarm. Direkt darunter stehen 1 × und 2 × 1,5 V Alkali. Die Grenzen weiterer Batterietypen bleiben im Hintergrund erhalten. Die gemessene Gesamtspannung allein belegt weder die Zellzahl noch den Batterietyp. Ein geräteeigener Batteriestatus wie LOW_BAT kann als eigener Melder verwendet werden. Speichere die Werte vor einer neuen Analyse. Bei automatischen Prozent-, Matter- und Spannungsmeldern zeigt die Spalte **Grenzwert** die aktuelle Wechselgrenze an, auch bei bestehenden Meldern. Änderungen erscheinen direkt in der Liste und gelten nach **Übernehmen** für die Auswertung. Manuelle Vergleiche und Batteriestufen behalten ihre eigenen Werte. Bei einem direkten Sprung auf leer kommt nur der Alarm. Matter-Werte in halben Prozentpunkten werden umgerechnet.
+Unter **Batteriegrenzen** siehst du zwei Stufen. Bei 20 % erfolgt noch keine Meldung, bei 19 % die Wechselwarnung und bei 5 % der Alarm. Darunter kannst du die Grenzen für sieben Spannungsgruppen einstellen. Die gemessene Gesamtspannung allein belegt weder die Zellzahl noch den Batterietyp. Ein geräteeigener Batteriestatus wie LOW_BAT kann als eigener Melder verwendet werden. Speichere die Werte vor einer neuen Analyse. Bei automatischen Prozent-, Matter- und Spannungsmeldern zeigt die Spalte **Grenzwert** die aktuelle Wechselgrenze an, auch bei bestehenden Meldern. Änderungen erscheinen direkt in der Liste und gelten nach **Übernehmen** für die Auswertung. Manuelle Vergleiche und Batteriestufen behalten ihre eigenen Werte. Bei einem direkten Sprung auf leer kommt nur der Alarm. Matter-Werte in halben Prozentpunkten werden umgerechnet.
 
 ### Automatische Wechselvorschläge in Volt
 
@@ -190,11 +190,8 @@ Hinweise im Objektpfad wie CR2032, 2 × AA oder 9 V haben Vorrang. Fehlen sie, s
 | 6 V | 5,160 | 4,600 |
 | 9 V | 7,335 | 6,300 |
 | 12 V | 9,833 | 8,750 |
-| 2 × 1,5 V Alkali | 2,300 | 2,100 |
-| 3 V Lithium (CR) | 2,540 | 2,200 |
-| 1,5 V Lithium | 1,450 | 1,300 |
 
-Die Startwerte sind aus den [DG65-Spannungskurven](https://github.com/DG65/Batteriewaechter/blob/beta/Batteriewaechter/BWACHZelle.php) für 20 % und 5 % interpoliert. Bei mehrdeutigen Gruppen sind es eigene Näherungen aus dem Mittel passender Bauarten. Für 3 V ohne Typangabe zählen eine Lithiumzelle sowie zwei Alkalizellen oder zwei Lithium-AA in Reihe. Die Voltwerte bleiben unabhängig von späteren Änderungen der Prozentgrenzen. Es besteht keine Abhängigkeit vom Batteriewächter. Bestehende manuelle Melder bleiben unverändert.
+Die Voltwerte bleiben unabhängig von den Prozentgrenzen. Bestehende Melder werden anhand der Nennspannung einer der sieben Gruppen zugeordnet. Dabei gelten die Grenzwerte der neuen Gruppe.
 
 ## Texte pro Ausgabe
 

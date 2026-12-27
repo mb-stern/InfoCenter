@@ -11,9 +11,6 @@ class InfoCenter extends IPSModuleStrict
         'V6' => [5.16, 4.6], // 6 V
         'V9' => [7.335, 6.3], // 9 V
         'V12' => [9.833, 8.75], // 12 V
-        'Pair' => [2.3, 2.1], // 2 × 1,5 V Alkali
-        'Coin' => [2.54, 2.2], // 3 V Lithium (CR)
-        'AAli' => [1.45, 1.3], // 1,5 V Lithium
     ];
 
     public function Create(): void
@@ -369,7 +366,7 @@ class InfoCenter extends IPSModuleStrict
         foreach ($rows as &$row) {
             // The new-row default must not activate legacy entries without a saved flag.
             $row['Enabled'] ??= false;
-            $changed = $this->migrateSensor($row) || $changed;
+            $changed = $this->migrateRow($row) || $changed;
             if (!empty($row['ToSMS']) && !isset($row['SMSGateway'])) {
                 $row['SMSGateway'] = $this->ReadPropertyInteger('SMSInstance');
                 $changed = true;
@@ -657,7 +654,7 @@ class InfoCenter extends IPSModuleStrict
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true)['elements'][0]['form'];
         $draft = json_decode($Draft, true) ?: [];
         $draft['GroupName'] ??= $Group;
-        $this->migrateSensor($draft);
+        $this->migrateRow($draft);
         $Group = $draft['GroupName'];
         $mail = !empty($draft['ToMail']);
         $sms = !empty($draft['ToSMS']);
@@ -1018,7 +1015,7 @@ class InfoCenter extends IPSModuleStrict
                 $hint = 'Noch kein Messwert vorhanden.';
                 $value = GetValue($id);
                 if ($value !== null && (IPS_GetVariable($id)['VariableUpdated'] ?? 1) > 0) {
-                    $this->migrateSensor($r);
+                    $this->migrateRow($r);
                     $r['GroupName'] = $this->groupName($r);
                     $this->applyGroupMode($r);
                     $r['Finish'] = $r['GroupName'] === 'Fertigmelder' || $r['Finish'];
@@ -1564,7 +1561,7 @@ class InfoCenter extends IPSModuleStrict
         $rule['Test'] = true;
         $source = (int) $rule['Source'];
         $rule['Problem'] = $this->communicationError($source, $this->reachabilityMap([$source]));
-        $this->migrateSensor($rule);
+        $this->migrateRow($rule);
         $rule['GroupName'] = $this->groupName($rule);
         $this->applyGroupMode($rule);
         $rule['Finish'] = $rule['GroupName'] === 'Fertigmelder' || $rule['Finish'];
@@ -1649,13 +1646,10 @@ class InfoCenter extends IPSModuleStrict
     {
         $path = str_replace(',', '.', $path);
         if (preg_match('/\b([12])\s*[x×]\s*(?:1\.5\s*v|aaa?\b)/iu', $path, $pack)) {
-            if (preg_match('/lithium/iu', $path)) {
-                return [$pack[1] === '1' ? 'AAli' : 'V3', 'Bauform'];
-            }
-            return [$pack[1] === '2' ? 'Pair' : 'V1p5', 'Alkali angenommen'];
+            return [$pack[1] === '2' ? 'V3' : 'V1p5', 'Nennspannung'];
         }
         if (preg_match('/\b(?:CR(?:2032|2450|2025|2016|1632|1220|2477|123A?|2))\b/iu', $path)) {
-            return ['Coin', 'Lithium'];
+            return ['V3', 'Bauform'];
         }
         if (preg_match('/\bSR44\b/i', $path)) {
             return ['V1p55', 'SR44'];
@@ -1664,9 +1658,6 @@ class InfoCenter extends IPSModuleStrict
             return ['V12', 'A23'];
         }
         if (preg_match('/(?<![\d.])(1\.55|1\.5|3|4\.5|6|9|12)(?:\.0+)?\s*V\b/i', $path, $nominal)) {
-            if ($nominal[1] === '1.5' && stripos($path, 'lithium') !== false) {
-                return ['AAli', 'Lithium'];
-            }
             return ['V' . str_replace('.', 'p', $nominal[1]), 'Nennspannung'];
         }
         if ($value < 0.6 || $value > 14) {
@@ -1680,9 +1671,6 @@ class InfoCenter extends IPSModuleStrict
             $value <= 10.1 => 'V9',
             default => 'V12'
         };
-        if ($key === 'V3' && preg_match('/\bAAA?\b/iu', $path) && !preg_match('/lithium/iu', $path)) {
-            $key = 'Pair';
-        }
         return [$key, 'Geschätzt'];
     }
 
@@ -2272,7 +2260,7 @@ class InfoCenter extends IPSModuleStrict
         if ($added) {
             foreach ($rules as &$draft) {
                 $this->restoreMessageTexts($draft, $defaults);
-                $this->migrateSensor($draft);
+                $this->migrateRow($draft);
                 $this->splitState($draft);
                 $draft['LimitPreview'] = $this->limitPreview($draft);
                 $draft['ChannelPreview'] = $this->channelPreview($draft + $defaults);
@@ -2297,11 +2285,17 @@ class InfoCenter extends IPSModuleStrict
 
     private const OLD_SENSOR_GROUPS = ['Sensoren', 'Sensorstatus', 'Wassersensoren', 'Feuchtigkeit'];
 
-    private function migrateSensor(array &$row): bool
+    private function migrateRow(array &$row): bool
     {
+        $legacyCells = ['Pair'=>'V3', 'Coin'=>'V3', 'AAli'=>'V1p5'];
+        $cell = $row['CellType'] ?? '';
+        $changed = isset($legacyCells[$cell]);
+        if ($changed) {
+            $row['CellType'] = $legacyCells[$cell];
+        }
         $group = $row['GroupName'] ?? '';
         if (!in_array($group, self::OLD_SENSOR_GROUPS, true)) {
-            return false;
+            return $changed;
         }
         // Older water detectors encoded the type in the group or title.
         if ($group !== 'Sensoren' && !in_array($row['SensorKind'] ?? '', ['Wasser','Feuchtigkeit'], true)) {
@@ -2370,7 +2364,7 @@ class InfoCenter extends IPSModuleStrict
             $this->restoreMessageTexts($row, $defaults);
             // Derive this legacy key to preserve the history of existing rules.
             $row['UseGate'] = (bool) $this->conditions($row);
-            $this->migrateSensor($row);
+            $this->migrateRow($row);
             $row['GroupName'] = $this->groupName($row);
             $this->applyGroupMode($row);
             $row['Finish'] = $row['GroupName'] === 'Fertigmelder' || $row['Finish'];
@@ -2480,7 +2474,7 @@ class InfoCenter extends IPSModuleStrict
 
     private function suggestedIcon(array $row): string
     {
-        $this->migrateSensor($row);
+        $this->migrateRow($row);
         $group = $this->groupName($row);
         $source = (int) ($row['Source'] ?? 0);
         $label = trim($row['DeviceLabel'] ?? '');

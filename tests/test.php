@@ -262,7 +262,7 @@ $out=[];
 foreach ([1.15,1.14,1.05,1.04] as $values[118]) $m->Tick();
 check(count($out)===2 && str_contains($out[0][2],'1.14 V') && str_starts_with($out[1][1],'Alarm'),'Wechsel unter 1,15 V und leer bei 1,05 V');
 $m->rules=[];
-foreach ([['Sensor 2 × AA',2.9,'Pair','2.3'],['CR2032',2.85,'Coin','2.54'],['Sensor',2.9,'V3','2.58'],['Sensor 9 V',7.8,'V9','7.335'],['SR44',1.4,'V1p55','1.4']] as [$label,$v,$key,$limit]) {
+foreach ([['Sensor 2 × AA',2.9,'V3','2.58'],['CR2032',2.85,'V3','2.58'],['Sensor',2.9,'V3','2.58'],['Sensor 9 V',7.8,'V9','7.335'],['SR44',1.4,'V1p55','1.4']] as [$label,$v,$key,$limit]) {
     $fixture[118]['ObjectName']=$label;
     $samples[118]['VariableValue']=$v;
     $m->Suggest('[]',118);
@@ -289,7 +289,19 @@ $m->Suggest('[]',0);
 check(!in_array(118,array_column($m->fields['Suggestions'],'ID')),'Akku nicht als Spannungsmelder vorschlagen');
 
 $limits=$form['elements'][2]['items'];
-check($limits[1]['items'][1]['name']==='LowPercent' && $limits[3]['items'][1]['name']==='VoltV1p5Low' && $limits[4]['items'][1]['name']==='VoltPairLow' && !$limits[5]['expanded'] && count($limits[5]['items'])===8,'Prozent und Volt direkt untereinander');
+$expectedVolts=['V1p5'=>[1.15,1.05],'V1p55'=>[1.4,1.3],'V3'=>[2.58,2.3],'V4p5'=>[3.9,3.525],'V6'=>[5.16,4.6],'V9'=>[7.335,6.3],'V12'=>[9.833,8.75]];
+check((new ReflectionClass(InfoCenter::class))->getConstant('VOLTS')===$expectedVolts,'Sieben Spannungsgruppen mit korrekten Grenzen');
+check($limits[1]['items'][1]['name']==='LowPercent' && count($limits)===10,'Prozent und sieben Spannungen direkt untereinander');
+foreach (array_keys($expectedVolts) as $i=>$cell) {
+    check(array_column($limits[3+$i]['items'],'name')===['Volt'.$cell.'Low','Volt'.$cell.'Empty'],'Grenzwerte für '.$cell);
+}
+$legacyTest=new InfoCenter();
+foreach (['Pair'=>'V3','Coin'=>'V3','AAli'=>'V1p5'] as $old=>$new) {
+    $legacyTest->rules=[['CellType'=>$old]+$volt];
+    $legacyTest->ApplyChanges();
+    $mapped=json_decode($legacyTest->GetConfigurationForm(),true)['elements'][0]['values'][0];
+    check($legacyTest->status===102 && $mapped['CellType']===$new,'Bestehende Spannungsmelder übernehmen '.$old);
+}
 check(!preg_match('/kritisch|Critical|wichtige Geräte/i',json_encode($form, JSON_UNESCAPED_UNICODE)),'Keine Sondergrenzen im Formular');
 
 $samples[201]=['VariableType'=>1,'VariableCustomProfile'=>'Program'];
@@ -519,7 +531,7 @@ check($out[6][1]==='TEST – Noch kein Messwert','Kein falsches OK bei fehlendem
 $m->rules=[['BatteryMode'=>'Volt']+$volt];
 $m->rules[0]['CellType']='V3';
 $optional=json_decode($m->GetConfigurationForm(),true)['elements'][2];
-check(!$optional['expanded'] && $optional['items'][5]['visible']===false && count($optional['items'][5]['items'])===8,'Weitere Batteriegrenzen unsichtbar erhalten');
+check(!$optional['expanded'] && $optional['items'][5]['items'][0]['caption']==='3 V' && !str_contains(json_encode($optional),'VoltPair'),'3 V direkt unter den Batteriegrenzen');
 
 $m=new InfoCenter();
 $out=[];
@@ -1056,10 +1068,10 @@ check(array_keys($visibleWidths,'auto',true)===['MessagePreview'] && (int)$visib
 check(!$cols['Limit']['visible'] && !$cols['LimitPreview']['save'] && $cols['LimitPreview']['caption']==='Grenzwert','Berechneter Grenzwert ohne Überschreiben des Originals');
 $batTest=new OutputTest();
 $batTest->limits['LowPercent']=15;
-$batTest->volts['VoltPairLow']=2.35;
+$batTest->volts['VoltV3Low']=2.35;
 $batTest->rules=[];
 foreach (['Prozent','Matter 0–200','Volt','Manuell','Batteriestufen','Volt'] as $mode) {
-    $batTest->rules[]=['Source'=>102,'GroupName'=>'Batterien','BatteryMode'=>$mode,'Limit'=>'20','CellType'=>'Pair','Op'=>'<'];
+    $batTest->rules[]=['Source'=>102,'GroupName'=>'Batterien','BatteryMode'=>$mode,'Limit'=>'20','CellType'=>'V3','Op'=>'<'];
 }
 $batTest->rules[5]['CellType']='Unknown';
 $batForm=json_decode($batTest->GetConfigurationForm(),true);
@@ -1067,9 +1079,9 @@ $batRows=$batForm['elements'][0]['values'];
 check(array_column($batRows,'LimitPreview')===['15 %','15 %','2,35 V','20','20',''],'Globale Grenzen für bestehende Melder und unveränderte eigene Werte');
 check(array_unique(array_column($batRows,'Limit'))===['20'],'Gespeicherte Vergleichswerte bleiben erhalten');
 $batInputs=$batForm['elements'][2]['items'];
-$runEditor($batInputs[1]['items'][1]['onChange'],['Rules'=>$batRows,'LowPercent'=>12,'VoltPairLow'=>2.35]);
+$runEditor($batInputs[1]['items'][1]['onChange'],['Rules'=>$batRows,'LowPercent'=>12,'VoltV3Low'=>2.35]);
 check($editorModule->fields['Rules']==='12 %','Prozentgrenze vor dem Speichern aktualisieren');
-$runEditor($batInputs[4]['items'][1]['onChange'],['Rules'=>$batRows,'LowPercent'=>15,'VoltPairLow'=>2.4]);
+$runEditor($batInputs[5]['items'][1]['onChange'],['Rules'=>$batRows,'LowPercent'=>15,'VoltV3Low'=>2.4]);
 check($editorModule->fields['Rules']==='2,4 V','Spannungsgrenze vor dem Speichern aktualisieren');
 check(!$cols['Body']['visible'] && !$cols['MessagePreview']['save'] && $cols['MessagePreview']['width']==='auto','Breite Nachrichtenspalte ohne gespeicherte Vorschau');
 check(array_column($table['values'],'MessagePreview')===['Kontakt Fenster Ankleide · Offen','Anzeige Offen','Ansage Offen'],'Aufgelöste Vorschau pro Kanal in der Liste');
