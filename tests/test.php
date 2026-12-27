@@ -14,7 +14,9 @@ class IPSModuleStrict {
     function UpdateVisualizationValue($json) {$this->tile=json_decode($json,true);}
     public string $ignored='{}';
     function UpdateFormField($k,$attr,$json) {if ($attr==='image') $this->fields[$k.'Data']=$json; if ($attr==='options') $this->fields[$k.'Options']=json_decode($json,true); if ($attr==='visible') $this->fields[$k.'Visible']=$json; if ($attr==='visible' && in_array($k,['Priority','Sound','Title','Body','Clear'])) return; $this->fields[$k]=$attr==='values'?json_decode($json,true):$json;}
-    public string $history = '{}';
+    public string $history = '{}', $outbox = '[]';
+    public bool $autoDrain = true;
+    public int $deliveryTimer = 0;
     public int $status;
     public function ApplyChanges(): void {}
     public array $mailTargets = [];
@@ -31,20 +33,43 @@ class IPSModuleStrict {
         throw new Exception($k);
     }
     function ReadPropertyInteger($k) {return $this->limits[$k] ?? 0;}
-    function ReadAttributeString($k) {if ($k==='SourceNames') return $this->names; return $k==='Ignored' ? $this->ignored : $this->history;}
-    function WriteAttributeString($k,$v) {if ($k==='SourceNames') $this->names=$v; elseif ($k==='Ignored') $this->ignored=$v; else $this->history=$v;}
+    function ReadAttributeString($k) {if ($k==='Outbox') return $this->outbox; if ($k==='SourceNames') return $this->names; return $k==='Ignored' ? $this->ignored : $this->history;}
+    function WriteAttributeString($k,$v) {if ($k==='Outbox') {$this->outbox=$v;return;} if ($k==='SourceNames') $this->names=$v; elseif ($k==='Ignored') $this->ignored=$v; else $this->history=$v;}
     function GetMessageList() {return $this->watch;}
     function GetReferenceList() {return [];}
     function RegisterReference($id) {}
     function RegisterMessage($id,$msg) {$this->watch[$id]=[$msg];}
     function UnregisterMessage($id,$msg) {unset($this->watch[$id]);}
     public array $timerIntervals=[];
-    function SetTimerInterval($k,$i) { $this->timerIntervals[$k]=$i; }
+    function SetTimerInterval($k,$i) {
+        if ($k==='Delivery') {
+            $this->deliveryTimer=$i;
+            if ($i && $this->autoDrain) $GLOBALS['scheduled']=$this;
+        } else $this->timerIntervals[$k]=$i;
+    }
     function SetStatus($s) {$this->status=$s;}
     function LogMessage($text,$level) {throw new Exception($text);}
 }
-function IPS_SemaphoreEnter(...$args) {return true;}
-function IPS_SemaphoreLeave(...$args) {}
+$locks=[];
+function IPS_SemaphoreEnter($name,$wait) {
+    if (isset($GLOBALS['locks'][$name])) return false;
+    return $GLOBALS['locks'][$name]=true;
+}
+function IPS_SemaphoreLeave($name) {
+    global $locks,$scheduled,$draining;
+    unset($locks[$name]);
+    // Run simulated timers only after the event handler releases its lock.
+    if (!$locks && empty($draining) && isset($scheduled)) {
+        $draining=true;
+        try {
+            while (isset($scheduled)) {
+                $module=$scheduled;
+                $scheduled=null;
+                $module->DeliverNext();
+            }
+        } finally { $draining=false; }
+    }
+}
 function IPS_VariableExists($id) {return isset($GLOBALS['samples'][$id]) || in_array($id,[1,4,5]);}
 function IPS_GetInstanceListByModuleID($id) {return match($id) {
     '{375EAF21-35EF-4BC4-83B3-C780FD8BD88A}'=>[91,92],
@@ -2188,6 +2213,80 @@ check(array_column($out,2)===array_fill(0,2,'Quittiertaster am Wasseralarmgerät
     'Vollständige Tasterbezeichnung im Push-Text');
 $push->TestChannel('Push',json_encode(['Body'=>'Eigener Text']+$alarmButton));
 check($out[2][1]==='TEST – Wasseralarmgerät' && $out[2][2]==='Eigener Text','Test-Push mit unverändertem eigenem Text');
+// Manually advance the delivery timer to simulate overlapping channel requests and short pulses.
+class QueueTest extends OutputTest {
+    public array $errors=[];
+    public $whileSending;
+    function LogMessage($text,$level) { $this->errors[]=$text; }
+    protected function sendJSON(string $url,array $headers,array $payload): array {
+        if ($callback=$this->whileSending) {
+            $this->whileSending=null;
+            $callback();
+        }
+        return parent::sendJSON($url,$headers,$payload);
+    }
+}
+$q=new QueueTest();
+$q->autoDrain=false;
+$q->settings=['VoiceURL'=>'https://api-v3.voicemonkey.io/announce','VoiceToken'=>'queue-secret',
+    'VoiceSpeakers'=>json_encode([['DeviceID'=>'kitchen','Speaker'=>'Küche']])];
+$voiceRule=['Source'=>5,'Enabled'=>true,'AutoPush'=>false,'ToVoiceMonkey'=>true,'VoiceTarget1'=>'kitchen'];
+$q->rules=[$voiceRule,$alarmButton];
+$values[1]=false;
+$values[5]=true;
+$out=[];
+$q->ApplyChanges();
+$q->Tick();
+check(!$q->requests && !$out && $q->deliveryTimer===100 && count(json_decode($q->outbox,true))===1,'Auswertung stellt nur den Versandauftrag ein');
+check(!str_contains($q->outbox,'queue-secret'),'Keine Zugangsdaten aus den Kanaleinstellungen in der Warteschlange');
+$q->whileSending=static function () use ($q) {
+    global $values,$locks,$out;
+    check(!isset($locks['InfoCenter.10']),'Keine Auswertungssperre während der Sprachausgabe');
+    foreach ([true,false,true,false] as $press) {
+        $values[1]=$press;
+        $q->MessageSink(0,1,VM_UPDATE,[$press,true]);
+    }
+    $q->DeliverNext();
+    check(!$out && count(json_decode($q->outbox,true))===4,'Zwei kurze Tastendrücke während Voice Monkey, kein paralleler Versand');
+};
+$q->DeliverNext();
+check(count($q->requests)===1 && !$q->errors,'Erster Versand abgeschlossen');
+$q->ApplyChanges();
+check($q->deliveryTimer===100,'Wartende Aufträge aktivieren den Versandtimer nach Übernahme');
+for ($i=0;$i<4;$i++) $q->DeliverNext();
+check(array_column($out,2)===array_merge(...array_fill(0,2,['Quittiertaster am Wasseralarmgerät betätigt.','Quittiertaster losgelassen'])),'Tastendruck und Entwarnung in Eingangsreihenfolge mit ursprünglichem Text');
+check(!$locks && $q->outbox==='[]' && !$q->deliveryTimer,'Leere Warteschlange stoppt den Timer und gibt die Sperren frei');
+$values[1]=true;
+$q->Tick();
+$q->rules=[$voiceRule];
+$q->ApplyChanges();
+$q->DeliverNext();
+check(count($out)===4,'Kein Versand nach Entfernen des Melders');
+$q->rules=[$voiceRule,$alarmButton];
+$q->history='{}';
+$q->ApplyChanges();
+$q->accept=false;
+$q->Tick();
+$q->DeliverNext();
+$q->DeliverNext();
+$q->Tick();
+check(count($q->errors)===1 && count($out)===5 && $q->outbox==='[]','Ausfall eines Kanals blockiert keine weiteren Aufträge');
+$pending=json_decode($q->history,true);
+foreach ($pending as &$state) if (isset($state['retry'])) $state['retry']=time()-1;
+unset($state);
+$q->history=json_encode($pending);
+$q->accept=true;
+$q->Tick();
+$q->DeliverNext();
+check(count($q->requests)===3 && count($out)===5,'Nur fehlgeschlagenes Ziel nach Wartezeit erneut versenden');
+$q->rules=[['GateID'=>5,'GateOp'=>'Ein']+$alarmButton];
+$q->ApplyChanges();
+$q->Tick();
+check($q->outbox!=='[]','Versand bei erfüllter Bedingung vorgemerkt');
+$values[5]=false;
+$q->DeliverNext();
+check(count($out)===5 && $q->outbox==='[]','Zusatzbedingung vor Versand nochmals prüfen');
+
 $compact=new ReflectionMethod(InfoCenter::class,'pushTitle');
 $exact='Info – '.str_repeat('a',21).'ü';
 check(strlen($exact)===32 && $compact->invoke($push,'Info',substr($exact,strlen('Info – ')))===$exact,

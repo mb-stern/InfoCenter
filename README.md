@@ -321,6 +321,14 @@ Für negative Werte das normale Minuszeichen eingeben, etwa `-15`. **Ein/Aus** g
 - Änderungen werden direkt verarbeitet. Ein zusätzlicher 15-Sekunden-Timer prüft fällige Meldungen. Identische Melder teilen sich einen Versandstatus. Bearbeitete Melder starten neu. Versandfehler erscheinen im Symcon-Log.
 - Für einen ersten Praxistest eine ausgeschaltete Testvariable wählen, **Gleich** und den Zustand **Ein** auswählen. Den Melder aktivieren und speichern. Beim Einschalten sollte genau eine Meldung eintreffen. Beim Ausschalten folgt die optionale Entwarnung.
 
+## Versandwarteschlange
+
+Automatische Nachrichten für Push, LaMetric, Voice Monkey, E-Mail und SMS werden mit dem Text und Messwert zum Zeitpunkt des Ereignisses vorgemerkt. Ein eigener Timer arbeitet die Aufträge der Instanz nacheinander ab. Während ein Dienst antwortet, kann das InfoCenter weitere Ereignisse erfassen. Eine langsame Antwort kann die folgenden Ausgaben verzögern. Die Testbuttons senden direkt und zeigen das Ergebnis sofort an.
+
+Vor dem Versand prüft das InfoCenter, ob der Melder mit seinem Ziel noch unverändert aktiv ist und die Zusatzbedingungen erfüllt sind. Andernfalls entfällt der Auftrag. Wenn ein Ziel ausfällt, bleiben die anderen Aufträge erhalten. Bei weiterhin anstehender Meldung prüft das InfoCenter nach fünf Minuten einen erneuten Versuch für das fehlgeschlagene Ziel. Fehler stehen im Symcon-Log.
+
+Pro Instanz können bis zu 1.000 Aufträge warten. Ist die Warteschlange voll, protokolliert das InfoCenter den Fehler. Wartende Aufträge bleiben bei einem regulären Neustart erhalten. Einen bereits begonnenen Versand wiederholt das InfoCenter nach einem Abbruch nicht automatisch, damit beispielsweise eine SMS nicht doppelt berechnet wird.
+
 ## Entwicklung
 
 `php -n tests/test.php` prüft den Melderlogik mit simulierten Symcon-Funktionen ohne Nachrichtenversand. Die Tests ersetzen keinen Praxistest in der Konsole und auf dem Endgerät.

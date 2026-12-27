@@ -42,6 +42,8 @@ class InfoCenter extends IPSModuleStrict
         $this->RegisterAttributeString('SourceNames', '{}');
         $this->RegisterAttributeString('History', '{}');
         $this->RegisterAttributeString('Ignored', '{}');
+        $this->RegisterAttributeString('Outbox', '[]');
+        $this->RegisterTimer('Delivery', 0, 'PZST_DeliverNext($_IPS["TARGET"]);');
         $this->RegisterTimer('Check', 0, 'PZST_Tick($_IPS["TARGET"]);');
     }
 
@@ -1578,7 +1580,7 @@ class InfoCenter extends IPSModuleStrict
                     throw new RuntimeException('Keine gültige Visu');
                 }
                 $rule['Target'] = $target;
-                $this->notify($rule, $rule['Body'], $value, false);
+                $this->deliverOutput($rule, $this->renderOutput($rule, $rule['Body'], $value, false), false);
                 $results[] = ($target < 0 ? $this->destinationName($target, $mailID, $smsKey) : IPS_GetName($target)) . ' – angenommen';
             } catch (Throwable $e) {
                 $results[] = $this->destinationName($target, $mailID, $smsKey) . ' – ' . $e->getMessage();
@@ -3023,6 +3025,20 @@ class InfoCenter extends IPSModuleStrict
     public function ApplyChanges(): void
     {
         parent::ApplyChanges();
+        $lock = 'InfoCenter.' . $this->InstanceID;
+        if (!IPS_SemaphoreEnter($lock, 5000)) {
+            throw new RuntimeException('InfoCenter – Übernahme während der Auswertung nicht möglich.');
+        }
+        try {
+            $this->configureMonitoring();
+            $this->SetTimerInterval('Delivery', $this->ReadAttributeString('Outbox') === '[]' ? 0 : 100);
+        } finally {
+            IPS_SemaphoreLeave($lock);
+        }
+    }
+
+    private function configureMonitoring(): void
+    {
         $this->SetVisualizationType(INSTANCE_VISUALIZATION_TYPE_HTML);
         foreach ($this->GetMessageList() as $id => $messages) {
             $this->UnregisterMessage($id, VM_UPDATE);
@@ -3186,6 +3202,7 @@ class InfoCenter extends IPSModuleStrict
             return;
         }
         try {
+            $batch = null;
             $old = $this->ReadAttributeString('History');
             $history = json_decode($old, true);
             foreach ($this->rules() as $i => $r) {
@@ -3215,10 +3232,16 @@ class InfoCenter extends IPSModuleStrict
                         continue;
                     }
                     $current = $sender === $id ? $value : GetValue($id);
-                    $this->step($r, $history[$key], $current, time());
+                    $this->step($r, $history[$key], $current, time(), $key, $batch);
                 } catch (Throwable $e) {
                     $history[$key]['retry'] = time() + 300;
                     $this->LogMessage('Zeile ' . ($i + 1) . ' / ' . $this->destinationName($r['Target'], $r['MailID'], $r['SMSKey']) . ' – ' . $e->getMessage(), KL_ERROR);
+                }
+            }
+            if ($batch !== null && count($batch['jobs']) > $batch['original']) {
+                $this->WriteAttributeString('Outbox', json_encode($batch['jobs'], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
+                if ($batch['original'] === 0) {
+                    $this->SetTimerInterval('Delivery', 100);
                 }
             }
             $new = json_encode($history);
@@ -3301,8 +3324,9 @@ class InfoCenter extends IPSModuleStrict
         return !$running || isset($running[(string) (is_bool($value) ? (int) $value : $value)]);
     }
 
-    private function step(array $r, array &$s, mixed $value, int $now): void
+    private function step(array $r, array &$s, mixed $value, int $now, string $key, ?array &$batch): void
     {
+        $route = $this->routeHash($r);
         if ($r['Op'] === 'Intervall') {
             $seconds = 60 * (int) $r['IntervalMinutes'];
             $s['next'] ??= $now + $seconds;
@@ -3311,7 +3335,7 @@ class InfoCenter extends IPSModuleStrict
                     $s['tile'] = ['value'=>$value, 'until'=>microtime(true) + self::CHECK_SECONDS];
                 }
                 if ($r['AutoPush']) {
-                    $this->notify($r, $r['Body'], $value, false);
+                    $this->enqueue($batch, $this->renderOutput($r, $r['Body'], $value, false), false, $key, $route);
                 }
                 $s['next'] = $now + $seconds;
                 unset($s['retry']);
@@ -3370,7 +3394,7 @@ class InfoCenter extends IPSModuleStrict
                 } elseif ($now < ($s['retry'] ?? 0)) {
                     return;
                 }
-                $this->notify($r, $clear, $value, true);
+                $this->enqueue($batch, $this->renderOutput($r, $clear, $value, true), true, $key, $route);
             }
             unset($s['sent'], $s['retry'], $s['empty']);
             return;
@@ -3382,7 +3406,7 @@ class InfoCenter extends IPSModuleStrict
         if ($empty) {
             $r['Priority'] = 'Alarm';
         }
-        $this->notify($r, $r['Body'], $value, false);
+        $this->enqueue($batch, $this->renderOutput($r, $r['Body'], $value, false), false, $key, $route);
         $s['empty'] = $empty;
         $s['sent'] = true;
         unset($s['retry']);
@@ -3892,9 +3916,134 @@ class InfoCenter extends IPSModuleStrict
         return [$title, $text, $this->pushTitle($prefix, $title), $message, $tokens];
     }
 
-    private function notify(array $r, string $body, mixed $value, bool $clear): array
+    // Queue access shares the evaluation lock. Only the worker lock spans network I/O.
+    private function enqueue(?array &$batch, array $output, bool $clear, string $key, string $route): void
     {
-        [$title, $text, $pushTitle, $message] = $this->renderOutput($r, $body, $value, $clear);
+        // Read and write the persistent queue only once per event, even with many recipients.
+        if ($batch === null) {
+            $jobs = json_decode($this->ReadAttributeString('Outbox'), true, 512, JSON_THROW_ON_ERROR);
+            $batch = ['jobs'=>$jobs, 'original'=>count($jobs)];
+        }
+        if (count($batch['jobs']) >= 1000) {
+            throw new RuntimeException('Versandwarteschlange voll (1000 Aufträge).');
+        }
+        $batch['jobs'][] = [
+            'key'=>$key, 'route'=>$route, 'clear'=>$clear,
+            'output'=>array_slice($output, 0, 4)
+        ];
+    }
+
+    public function DeliverNext(): void
+    {
+        $worker = 'InfoCenter.Delivery.' . $this->InstanceID;
+        if (!IPS_SemaphoreEnter($worker, 1)) {
+            return;
+        }
+        try {
+            $this->processDelivery();
+        } finally {
+            IPS_SemaphoreLeave($worker);
+        }
+    }
+
+    private function processDelivery(): void
+    {
+        $lock = 'InfoCenter.' . $this->InstanceID;
+        if (!IPS_SemaphoreEnter($lock, 5000)) {
+            return;
+        }
+        try {
+            $jobs = json_decode($this->ReadAttributeString('Outbox'), true, 512, JSON_THROW_ON_ERROR);
+            $job = array_shift($jobs);
+            if (!$job) {
+                $this->SetTimerInterval('Delivery', 0);
+                return;
+            }
+            // Claim before sending, especially for paid SMS. Never replay an uncertain delivery after restart.
+            $this->WriteAttributeString('Outbox', json_encode($jobs, JSON_THROW_ON_ERROR));
+            $this->SetTimerInterval('Delivery', $jobs ? 1000 : 0);
+        } finally {
+            IPS_SemaphoreLeave($lock);
+        }
+
+        try {
+            // Resolve only an unchanged, enabled destination. No credentials are stored in the queue.
+            foreach ($this->rules() as $index => $r) {
+                if (!$r['AutoPush'] || $this->routeHash($r) !== $job['route']) {
+                    continue;
+                }
+                if ($r['UseGate'] && !$this->gateOpen($r)) {
+                    return;
+                }
+                try {
+                    $this->deliverOutput($r, $job['output'], $job['clear']);
+                } catch (Throwable $e) {
+                    $this->deliveryFailed($job, $r);
+                    $this->LogMessage('Zeile ' . ($index + 1) . ' / ' . $this->destinationName($r['Target'], $r['MailID'], $r['SMSKey']) . ' – ' . $e->getMessage(), KL_ERROR);
+                }
+                return;
+            }
+        } finally {
+            if ($jobs) {
+                $this->SetTimerInterval('Delivery', 100);
+            }
+        }
+    }
+
+    private function routeHash(array $rule): string
+    {
+        return hash('sha256', json_encode($rule, JSON_THROW_ON_ERROR));
+    }
+
+    private function deliveryFailed(array $job, array $rule): void
+    {
+        $lock = 'InfoCenter.' . $this->InstanceID;
+        if (!IPS_SemaphoreEnter($lock, 5000)) {
+            return;
+        }
+        try {
+            $jobs = json_decode($this->ReadAttributeString('Outbox'), true, 512, JSON_THROW_ON_ERROR);
+            $key = $job['key'];
+            foreach ($jobs as $i => $next) {
+                if ($next['key'] === $key) {
+                    // A later transition takes precedence. Do not clear an undelivered alarm.
+                    if (!$job['clear'] && $next['clear']) {
+                        unset($jobs[$i]);
+                        $this->WriteAttributeString('Outbox', json_encode(array_values($jobs), JSON_THROW_ON_ERROR));
+                    }
+                    return;
+                }
+            }
+            $history = json_decode($this->ReadAttributeString('History'), true, 512, JSON_THROW_ON_ERROR);
+            if (!isset($history[$key])) {
+                return;
+            }
+            $state = &$history[$key];
+            if ($rule['Op'] === 'Intervall') {
+                if (!isset($state['next'])) {
+                    return;
+                }
+                $state['next'] = time();
+            } elseif ($job['clear']) {
+                if ($rule['Finish'] || !empty($state['sent'])) {
+                    return;
+                }
+                $state['sent'] = true;
+            } elseif (!empty($state['sent'])) {
+                unset($state['sent'], $state['empty']);
+            } else {
+                return;
+            }
+            $state['retry'] = time() + 300;
+            $this->WriteAttributeString('History', json_encode($history, JSON_THROW_ON_ERROR));
+        } finally {
+            IPS_SemaphoreLeave($lock);
+        }
+    }
+
+    private function deliverOutput(array $r, array $output, bool $clear): void
+    {
+        [, $text, $pushTitle, $message] = $output;
         if ($r['Target'] === self::SMS) {
             $this->sendSMS($r, $message);
         } elseif ($r['Target'] === self::MAIL) {
@@ -3920,7 +4069,6 @@ class InfoCenter extends IPSModuleStrict
         } else {
             $this->dispatch($r['Target'], $pushTitle, $text, $r['Sound']);
         }
-        return [$title, $text];
     }
 
     private function pushTitle(string $priority, string $title): string
