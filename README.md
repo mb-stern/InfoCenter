@@ -1,5 +1,9 @@
 # InfoCenter
 
+**Version 1.0 · Erste Beta**
+
+Das Modul setzt laut `library.json` mindestens IP-Symcon 8.1 voraus. Die bisherige Praxisprüfung erfolgte mit Symcon 10.0.
+
 Das InfoCenter bündelt aktive Meldungen, Alarme und Gerätezustände in einer IP-Symcon-Kachel. Für jeden Melder kannst du die **fünf Nachrichtenkanäle** frei kombinieren oder die Meldung nur in der Kachel anzeigen.
 
 ## Fünf Nachrichtenkanäle
@@ -16,7 +20,7 @@ Das InfoCenter bündelt aktive Meldungen, Alarme und Gerätezustände in einer I
 
 ## Installation
 
-Bei einem Update bleiben Bibliotheks-ID, Modul-ID und Funktionspräfix `PZST` gleich. Git-Updates behalten den bisherigen lokalen Ordnernamen bei. Für den aktuellen Entwicklungsstand wähle den Branch `development`.
+Bei einem Update bleiben Bibliotheks-ID, Modul-ID und Funktionspräfix `PZST` gleich. Git-Updates behalten den bisherigen lokalen Ordnernamen bei. Für die erste Beta wähle den Branch `beta`. Auf `development` liegen laufende Änderungen.
 
 1. Öffne in der Symcon-Verwaltungskonsole **Module Control** und füge die Bibliothek über `https://github.com/mb-stern/InfoCenter.git` hinzu. Bei einem privaten Repository benötigt der Symcon-Server Lesezugriff. Alternativ den entpackten Quellordner mit library.json als lokale Bibliothek verwenden.
 2. Lege eine Instanz **InfoCenter** an. Öffne unten **Nachrichtenkanäle** und richte die gewünschten Ausgaben ein. Für Push wählst du unter **Push → Visualisierungen für Push-Benachrichtigungen** über **Aktiv** eine oder mehrere automatisch erkannte Kachel- oder WebFront-Visualisierungen. Die Endgeräte müssen für Push registriert und die Symcon-Subskription gültig sein.
@@ -307,7 +311,7 @@ Der Versandstatus gilt je Ziel. Ein fehlerhaftes Ziel blockiert die anderen nich
 |---|---|---|---|---|
 | Waschmaschine fertig | Ein | Info | bell | Die Wäsche ist fertig. |
 | Fenster Bad offen | Ein | Warnung | digital | Bitte schliesse das Fenster. |
-| Gefrierschrank | > −15 | Alarm | siren | Temperatur bei {wert} °C |
+| Gefrierschrank | > −15 | Alarm | siren | Temperatur bei {wert} |
 
 Für negative Werte das normale Minuszeichen eingeben, etwa `-15`. **Ein/Aus** gilt für boolesche Variablen. Zahlen lassen sich mit =, !=, <, <=, > und >= vergleichen. Für Text gelten = und != mit exakter Schreibweise.
 
@@ -315,7 +319,7 @@ Für negative Werte das normale Minuszeichen eingeben, etwa `-15`. **Ein/Aus** g
 
 - Lange Push-Titel werden inklusive Meldungsart auf höchstens 32 UTF-8-Bytes gekürzt. Die Vorschau zeigt den gekürzten Titel. Bei „Quittiertaster am Wasseralarmgerät“ erscheint beispielsweise „Info – Wasseralarmgerät“. Der automatische Nachrichtentext nennt weiterhin den vollständigen Taster.
 - **Info, Warnung und Alarm** stehen am Anfang des Titels. Die Stufe ändert keine Systemeinstellungen am Telefon. Der ausgewählte Ton wird an [Kachel](https://www.symcon.de/en/service/documentation/module-reference/visualizations/tile-visualization/visu-postnotificationex/) oder [WebFront](https://www.symcon.de/de/service/dokumentation/modulreferenz/visualisierungen/webfront-visualisierung/wfc-pushnotification/) übergeben. Die Wiedergabe hängt von App und Gerät ab.
-- **Platzhalter** in Titel und Nachricht sind `{name}` (Variablenname), `{wert}` (Zustandsname, sonst Wert oder Ein/Aus), `{roh}` (Rohwert) und `{zeit}` (Uhrzeit). Der Titel einschliesslich Meldungsart wird auf 32 Zeichen und der Text auf 256 Zeichen begrenzt.
+- **Platzhalter** in Titel und Nachricht sind `{name}` (Variablenname), `{wert}` (Zustandsname, sonst Wert oder Ein/Aus), `{roh}` (Rohwert) und `{zeit}` (Uhrzeit). Der Push-Titel einschliesslich Meldungsart ist auf 32 UTF-8-Bytes begrenzt, der Nachrichtentext auf 256 Zeichen.
 - Jede Meldung wird einmal beim Eintreten der Bedingung versendet. Erst nach dem Ende des Zustands kann sie erneut auslösen. Eine automatische Batterie-Leermeldung kann auf eine Warnung folgen.
 - **Entwarnung** wird beim Ende der Bedingung nach erfolgreichem Versand gesendet. Ein leeres Feld deaktiviert sie.
 - Änderungen werden direkt verarbeitet. Ein zusätzlicher 15-Sekunden-Timer prüft fällige Meldungen. Identische Melder teilen sich einen Versandstatus. Bearbeitete Melder starten neu. Versandfehler erscheinen im Symcon-Log.
@@ -331,9 +335,13 @@ Pro Instanz können bis zu 1.000 Aufträge warten. Ist die Warteschlange voll, p
 
 ## Entwicklung
 
-`php -n tests/test.php` prüft den Melderlogik mit simulierten Symcon-Funktionen ohne Nachrichtenversand. Die Tests ersetzen keinen Praxistest in der Konsole und auf dem Endgerät.
+`php -n tests/test.php` prüft die Melderlogik mit simulierten Symcon-Funktionen ohne Nachrichtenversand. Die Tests ersetzen keinen Praxistest in der Konsole und auf dem Endgerät.
 
-Bis zur Veröffentlichung bleibt die Version auf 1.0 ohne laufende Revision. Während der Inbetriebnahme erhalten `main`, `beta` und `development` denselben Stand. Nach erfolgreichem Praxistest erfolgen weitere Änderungen nur auf `development`.
+## Versionsverlauf
+
+### 1.0 – Initiale Version (Beta)
+
+Die erste Version umfasst die gemeinsame Kachel, die automatische Meldersuche, Zusatzbedingungen, Fertig- und Intervallmeldungen sowie fünf kombinierbare Nachrichtenkanäle mit Versandwarteschlange.
 
 ## Unterstützung
 
