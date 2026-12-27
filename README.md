@@ -1,6 +1,18 @@
 # InfoCenter
 
-Das InfoCenter bündelt aktive Meldungen, Alarme und Gerätezustände in einer IP-Symcon-Kachel. Pro Melder wählst du Push, LaMetric, Voice Monkey, E-Mail und SMS einzeln oder zusammen. Auch eine reine Anzeige ist möglich.
+Das InfoCenter bündelt aktive Meldungen, Alarme und Gerätezustände in einer IP-Symcon-Kachel. Für jeden Melder kannst du die **fünf Nachrichtenkanäle** frei kombinieren oder die Meldung nur in der Kachel anzeigen.
+
+## Fünf Nachrichtenkanäle
+
+**LaMetric und Voice Monkey** unterstützt das InfoCenter direkt. Dafür brauchst du keine zusätzlichen Symcon-Module. **Push, E-Mail und SMS** nutzen die vorhandenen Schnittstellen von IP-Symcon.
+
+| Kanal | Anbindung | Was du einrichtest |
+| --- | --- | --- |
+| LaMetric | Direkt über die lokale Geräte-API | IP-Adresse und API-Schlüssel der LaMetric TIME |
+| Voice Monkey | Direkt über die Voice Monkey API V3 | API-Token, Lautsprecher und Alexa-Routine je Ausgabegerät |
+| Push | IP-Symcon | Eine oder mehrere Kachel- oder WebFront-Visualisierungen mit registrierten Endgeräten |
+| E-Mail | IP-Symcon | Eine oder mehrere konfigurierte SMTP-Instanzen |
+| SMS | IP-Symcon | SMS-Instanz und Telefonnummern der Empfänger |
 
 ## Installation
 
