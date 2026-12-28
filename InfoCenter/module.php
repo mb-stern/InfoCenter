@@ -3039,7 +3039,11 @@ class InfoCenter extends IPSModuleStrict
 
     private function configureMonitoring(): void
     {
-        $this->SetVisualizationType(INSTANCE_VISUALIZATION_TYPE_HTML);
+        // Symcon 8.1–9.0 only support the standard HTML tile.
+        if (!defined('INSTANCE_VISUALIZATION_TYPE_HTML_FULLSCREEN')
+            || !$this->SetVisualizationType(INSTANCE_VISUALIZATION_TYPE_HTML_FULLSCREEN)) {
+            $this->SetVisualizationType(INSTANCE_VISUALIZATION_TYPE_HTML);
+        }
         foreach ($this->GetMessageList() as $id => $messages) {
             $this->UnregisterMessage($id, VM_UPDATE);
         }

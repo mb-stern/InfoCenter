@@ -10,7 +10,12 @@ class IPSModuleStrict {
     public array $tile=[], $buffers=[];
     function GetBuffer($key){return $this->buffers[$key]??'';}
     function SetBuffer($key,$value){$this->buffers[$key]=$value;}
-    function SetVisualizationType($type) {}
+    public array $visualizationTypes=[];
+    public bool $allowFullscreen=true;
+    function SetVisualizationType($type) {
+        $this->visualizationTypes[]=$type;
+        return $type===INSTANCE_VISUALIZATION_TYPE_HTML || $this->allowFullscreen;
+    }
     function UpdateVisualizationValue($json) {$this->tile=json_decode($json,true);}
     public string $ignored='{}';
     function UpdateFormField($k,$attr,$json) {if ($attr==='image') $this->fields[$k.'Data']=$json; if ($attr==='options') $this->fields[$k.'Options']=json_decode($json,true); if ($attr==='visible') $this->fields[$k.'Visible']=$json; if ($attr==='visible' && in_array($k,['Priority','Sound','Title','Body','Clear'])) return; $this->fields[$k]=$attr==='values'?json_decode($json,true):$json;}
@@ -101,6 +106,17 @@ check($manifest['name']==='InfoCenter' && $manifest['aliases']===[],'Einheitlich
 require __DIR__.'/../InfoCenter/module.php';
 $values=[1=>false,4=>-14.5,5=>false];
 $out=[];
+$tileTest=new InfoCenter();
+$tileTest->ApplyChanges();
+check($tileTest->visualizationTypes===[1],'Normale HTML-Kachel ohne Vollbildkonstante vor Symcon 9.1');
+define('INSTANCE_VISUALIZATION_TYPE_HTML_FULLSCREEN',2);
+$tileTest->visualizationTypes=[];
+$tileTest->ApplyChanges();
+check($tileTest->visualizationTypes===[2],'Maximierbare HTML-Kachel ab Symcon 9.1');
+$tileTest->visualizationTypes=[];
+$tileTest->allowFullscreen=false;
+$tileTest->ApplyChanges();
+check($tileTest->visualizationTypes===[2,1],'Normale HTML-Kachel bei abgelehntem Vollbildmodus');
 $m=new InfoCenter();
 $row=['Enabled'=>true,'Source'=>1,'Clear'=>'Zu','Sound'=>'siren','Priority'=>'Alarm'];
 $m->rules=[$row];
