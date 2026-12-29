@@ -1062,6 +1062,12 @@ class InfoCenter extends IPSModuleStrict
                     $this->applyGroupMode($r);
                     $r['Finish'] = $r['GroupName'] === 'Fertigmelder' || $r['Finish'];
                     $this->normalizeStatus($r);
+                    if ($this->missingVoltageGroup($r)) {
+                        foreach (self::PREVIEW_CHANNELS as $channel => $_) {
+                            $data['Preview'.$channel] = $data['Examples'.$channel] = 'Bitte Gesamt-Nennspannung auswählen';
+                        }
+                        return $data;
+                    }
                     if (($this->condition($r, $value)[1] ?? false)) {
                         $r['Priority'] = 'Alarm';
                     }
@@ -1706,10 +1712,19 @@ class InfoCenter extends IPSModuleStrict
         }
     }
 
-    private function thresholds(array $r): array
+    private function missingVoltageGroup(array $r): bool
+    {
+        return str_starts_with($r['BatteryMode'] ?? '', 'Volt')
+            && !isset(self::VOLTS[$r['CellType'] ?? '']);
+    }
+
+    private function thresholds(array $r): ?array
     {
         $mode = $r['BatteryMode'] ?? 'Manuell';
         if (str_starts_with($mode, 'Volt')) {
+            if ($this->missingVoltageGroup($r)) {
+                return null;
+            }
             $prefix = 'Volt' . $r['CellType'];
             $low = $this->ReadPropertyFloat($prefix . 'Low');
             $empty = $this->ReadPropertyFloat($prefix . 'Empty');
@@ -3383,8 +3398,7 @@ class InfoCenter extends IPSModuleStrict
                 return is_numeric($r['StageEmpty']) && is_numeric($r['Limit']) && $r['StageEmpty'] <= $r['Limit']
                     ? '' : 'Batteriestufen prüfen';
             }
-            if (str_starts_with($r['BatteryMode'], 'Volt') &&
-                !isset(self::VOLTS[$r['CellType']])) {
+            if ($this->missingVoltageGroup($r)) {
                 return 'Bitte Gesamt-Nennspannung auswählen';
             }
             [$low, $empty] = $this->thresholds($r);
@@ -3709,7 +3723,11 @@ class InfoCenter extends IPSModuleStrict
             $empty = $value == $r['StageEmpty'];
             $active = $value >= $r['StageEmpty'] && $value <= $r['Limit'];
         } elseif ($r['BatteryMode'] !== 'Manuell') {
-            [$low, $floor] = $this->thresholds($r);
+            $limits = $this->thresholds($r);
+            if ($limits === null) {
+                return null;
+            }
+            [$low, $floor] = $limits;
             $scale = str_starts_with($r['BatteryMode'], 'Matter') ? 2 : 1;
             if ($value < 0 || (!str_starts_with($r['BatteryMode'], 'Volt') && $value > 100 * $scale)) {
                 return null;

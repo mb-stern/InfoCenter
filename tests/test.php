@@ -1116,6 +1116,19 @@ foreach (['Prozent','Matter 0–200','Volt','Manuell','Batteriestufen','Volt'] a
     $batTest->rules[]=['Source'=>102,'GroupName'=>'Batterien','BatteryMode'=>$mode,'Limit'=>'20','CellType'=>'V3','Op'=>'<'];
 }
 $batTest->rules[5]['CellType']='Unknown';
+$voltCondition=new ReflectionMethod(InfoCenter::class,'condition');
+foreach (['Unknown','','V99',null] as $cellType) {
+    $draftVolt=$batTest->rules[5];
+    if ($cellType===null) unset($draftVolt['CellType']);
+    else $draftVolt['CellType']=$cellType;
+    check($voltCondition->invoke($batTest,$draftVolt,2.1)===null,'Volt ohne gültige Nennspannung überspringen · '.var_export($cellType,true));
+}
+check($voltCondition->invoke($batTest,$batTest->rules[2],2.32)===[true,false]
+    && $voltCondition->invoke($batTest,$batTest->rules[2],2.1)===[true,true]
+    && $voltCondition->invoke($batTest,$batTest->rules[2],2.35)===[false,false],'Volt nach Typauswahl mit konfigurierten Grenzen auswerten');
+$voltPreview=(new ReflectionMethod(InfoCenter::class,'previewData'))->invoke($batTest,$batTest->rules[5]);
+check(($voltPreview['PreviewPush']??'')==='Bitte Gesamt-Nennspannung auswählen'
+    && count(array_unique($voltPreview))===1,'Volt-Vorschau fordert für alle Kanäle die Nennspannung an');
 $batForm=json_decode($batTest->GetConfigurationForm(),true);
 $batRows=$batForm['elements'][0]['values'];
 check(array_column($batRows,'LimitPreview')===['15 %','15 %','2,35 V','20','20',''],'Globale Grenzen für bestehende Melder und unveränderte eigene Werte');

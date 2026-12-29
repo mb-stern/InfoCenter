@@ -361,7 +361,7 @@
                         "type": "Select",
                         "options": [
                             {
-                                "caption": "Noch kein Messwert",
+                                "caption": "Gesamt-Nennspannung auswählen",
                                 "value": "Unknown"
                             },
                             {
@@ -667,7 +667,7 @@
                     "type": "Select",
                     "options": [
                         {
-                            "caption": "Noch kein Messwert",
+                            "caption": "Gesamt-Nennspannung auswählen",
                             "value": "Unknown"
                         },
                         {
