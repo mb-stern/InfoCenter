@@ -385,15 +385,15 @@
                                 "caption": "5 × 1,5 V Alkali (7,5 V)"
                             },
                             {
-                                "value": "Alk6",
-                                "caption": "6 × 1,5 V Alkali (9 V Block)"
+                                "value": "Series6",
+                                "caption": "6 × 1,5 V Alkali (9 V)"
                             },
                             {
                                 "value": "Alk7",
                                 "caption": "7 × 1,5 V Alkali (10,5 V)"
                             },
                             {
-                                "value": "Alk8",
+                                "value": "Series8",
                                 "caption": "8 × 1,5 V Alkali (12 V)"
                             },
                             {
@@ -401,8 +401,12 @@
                                 "caption": "3 V Lithium (CR, RuuviTag)"
                             },
                             {
-                                "value": "V1p55",
-                                "caption": "1,55 V (SR44)"
+                                "value": "V9",
+                                "caption": "9 V Block"
+                            },
+                            {
+                                "value": "V12",
+                                "caption": "12 V A23"
                             }
                         ]
                     }
@@ -703,15 +707,15 @@
                             "caption": "5 × 1,5 V Alkali (7,5 V)"
                         },
                         {
-                            "value": "Alk6",
-                            "caption": "6 × 1,5 V Alkali (9 V Block)"
+                            "value": "Series6",
+                            "caption": "6 × 1,5 V Alkali (9 V)"
                         },
                         {
                             "value": "Alk7",
                             "caption": "7 × 1,5 V Alkali (10,5 V)"
                         },
                         {
-                            "value": "Alk8",
+                            "value": "Series8",
                             "caption": "8 × 1,5 V Alkali (12 V)"
                         },
                         {
@@ -719,8 +723,12 @@
                             "caption": "3 V Lithium (CR, RuuviTag)"
                         },
                         {
-                            "value": "V1p55",
-                            "caption": "1,55 V (SR44)"
+                            "value": "V9",
+                            "caption": "9 V Block"
+                        },
+                        {
+                            "value": "V12",
+                            "caption": "12 V A23"
                         }
                     ],
                     "visible": false
@@ -886,7 +894,11 @@
             "items": [
                 {
                     "type": "Label",
-                    "caption": "Warnung unter der Wechselgrenze, Alarm ab der Leergrenze."
+                    "caption": "Warnung – Batterie demnächst wechseln. Die Meldung kommt unterhalb der Warnschwelle."
+                },
+                {
+                    "type": "Label",
+                    "caption": "Alarm – Batterie sofort wechseln. Die Meldung kommt bei Erreichen oder Unterschreiten der Alarmschwelle."
                 },
                 {
                     "type": "RowLayout",
@@ -898,7 +910,7 @@
                         },
                         {
                             "name": "LowPercent",
-                            "caption": "Wechsel unter",
+                            "caption": "Warnung unter",
                             "type": "NumberSpinner",
                             "minimum": 1,
                             "maximum": 100,
@@ -906,7 +918,7 @@
                         },
                         {
                             "name": "EmptyPercent",
-                            "caption": "Leer bis einschliesslich",
+                            "caption": "Alarm bei oder unter",
                             "type": "NumberSpinner",
                             "minimum": 0,
                             "maximum": 100,
@@ -916,7 +928,7 @@
                 },
                 {
                     "type": "Label",
-                    "caption": "Alkali je Zelle einstellen. Die Grenzwerte werden mit der Anzahl der Zellen in Reihe multipliziert."
+                    "caption": "Bei 1,5-V-Alkalibatterien gelten die Werte pro Zelle. Das InfoCenter berechnet die Grenzen für die gewählte Anzahl in Reihe."
                 },
                 {
                     "type": "RowLayout",
@@ -931,7 +943,7 @@
                             "name": "VoltV1p5Low",
                             "digits": 3,
                             "minimum": 0,
-                            "caption": "Wechsel unter",
+                            "caption": "Warnung unter",
                             "width": "165px"
                         },
                         {
@@ -939,33 +951,7 @@
                             "name": "VoltV1p5Empty",
                             "digits": 3,
                             "minimum": 0,
-                            "caption": "Leer bis einschliesslich",
-                            "width": "200px"
-                        }
-                    ]
-                },
-                {
-                    "type": "RowLayout",
-                    "items": [
-                        {
-                            "type": "Label",
-                            "caption": "1,55 V",
-                            "width": "225px"
-                        },
-                        {
-                            "type": "NumberSpinner",
-                            "name": "VoltV1p55Low",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Wechsel unter",
-                            "width": "165px"
-                        },
-                        {
-                            "type": "NumberSpinner",
-                            "name": "VoltV1p55Empty",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Leer bis einschliesslich",
+                            "caption": "Alarm bei oder unter",
                             "width": "200px"
                         }
                     ]
@@ -983,7 +969,7 @@
                             "name": "VoltLithiumLow",
                             "digits": 3,
                             "minimum": 0,
-                            "caption": "Wechsel unter",
+                            "caption": "Warnung unter",
                             "width": "165px"
                         },
                         {
@@ -991,7 +977,7 @@
                             "name": "VoltLithiumEmpty",
                             "digits": 3,
                             "minimum": 0,
-                            "caption": "Leer bis einschliesslich",
+                            "caption": "Alarm bei oder unter",
                             "width": "200px"
                         }
                     ]
@@ -1001,85 +987,7 @@
                     "items": [
                         {
                             "type": "Label",
-                            "caption": "3 V",
-                            "width": "225px"
-                        },
-                        {
-                            "type": "NumberSpinner",
-                            "name": "VoltV3Low",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Wechsel unter",
-                            "width": "165px"
-                        },
-                        {
-                            "type": "NumberSpinner",
-                            "name": "VoltV3Empty",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Leer bis einschliesslich",
-                            "width": "200px"
-                        }
-                    ]
-                },
-                {
-                    "type": "RowLayout",
-                    "items": [
-                        {
-                            "type": "Label",
-                            "caption": "4,5 V",
-                            "width": "225px"
-                        },
-                        {
-                            "type": "NumberSpinner",
-                            "name": "VoltV4p5Low",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Wechsel unter",
-                            "width": "165px"
-                        },
-                        {
-                            "type": "NumberSpinner",
-                            "name": "VoltV4p5Empty",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Leer bis einschliesslich",
-                            "width": "200px"
-                        }
-                    ]
-                },
-                {
-                    "type": "RowLayout",
-                    "items": [
-                        {
-                            "type": "Label",
-                            "caption": "6 V",
-                            "width": "225px"
-                        },
-                        {
-                            "type": "NumberSpinner",
-                            "name": "VoltV6Low",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Wechsel unter",
-                            "width": "165px"
-                        },
-                        {
-                            "type": "NumberSpinner",
-                            "name": "VoltV6Empty",
-                            "digits": 3,
-                            "minimum": 0,
-                            "caption": "Leer bis einschliesslich",
-                            "width": "200px"
-                        }
-                    ]
-                },
-                {
-                    "type": "RowLayout",
-                    "items": [
-                        {
-                            "type": "Label",
-                            "caption": "9 V",
+                            "caption": "9 V Block",
                             "width": "225px"
                         },
                         {
@@ -1087,7 +995,7 @@
                             "name": "VoltV9Low",
                             "digits": 3,
                             "minimum": 0,
-                            "caption": "Wechsel unter",
+                            "caption": "Warnung unter",
                             "width": "165px"
                         },
                         {
@@ -1095,7 +1003,7 @@
                             "name": "VoltV9Empty",
                             "digits": 3,
                             "minimum": 0,
-                            "caption": "Leer bis einschliesslich",
+                            "caption": "Alarm bei oder unter",
                             "width": "200px"
                         }
                     ]
@@ -1105,7 +1013,7 @@
                     "items": [
                         {
                             "type": "Label",
-                            "caption": "12 V",
+                            "caption": "12 V A23",
                             "width": "225px"
                         },
                         {
@@ -1113,7 +1021,7 @@
                             "name": "VoltV12Low",
                             "digits": 3,
                             "minimum": 0,
-                            "caption": "Wechsel unter",
+                            "caption": "Warnung unter",
                             "width": "165px"
                         },
                         {
@@ -1121,7 +1029,7 @@
                             "name": "VoltV12Empty",
                             "digits": 3,
                             "minimum": 0,
-                            "caption": "Leer bis einschliesslich",
+                            "caption": "Alarm bei oder unter",
                             "width": "200px"
                         }
                     ]

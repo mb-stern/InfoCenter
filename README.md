@@ -224,30 +224,40 @@ Die Reihenfolge gilt für neue Suchvorschläge. Bestehende Melder behalten ihre 
 
 Die Suche läuft unabhängig von Zusatzmodulen auf der eigenen Symcon-Installation. Sie wertet unter anderem LOWBAT, BATTERY_OK, Batteriestand, Batteriesymbole und Einheiten aus. Umgekehrte Statusmeldungen werden berücksichtigt. Bei Spannungswerten schlägt die Analyse eine Wechselgrenze vor. Für benannte, aufsteigende Stufen schlägt die Suche die niedrigste als leer und ab vier Stufen die zweite als schwach vor. Kontrolliere die Reihenfolge vor dem Aktivieren.
 
-Unter **Batteriegrenzen** siehst du zwei Stufen. Bei 20 % erfolgt noch keine Meldung, bei 19 % die Wechselwarnung und bei 5 % der Alarm. Darunter kannst du die Grenzen für sieben Spannungsgruppen einstellen. Die gemessene Gesamtspannung allein belegt weder die Zellzahl noch den Batterietyp. Ein geräteeigener Batteriestatus wie LOW_BAT kann als eigener Melder verwendet werden. Speichere die Werte vor einer neuen Analyse. Bei automatischen Prozent-, Matter- und Spannungsmeldern zeigt die Spalte **Grenzwert** die aktuelle Wechselgrenze an, auch bei bestehenden Meldern. Änderungen erscheinen direkt in der Liste und gelten nach **Übernehmen** für die Auswertung. Manuelle Vergleiche und Batteriestufen behalten ihre eigenen Werte. Bei einem direkten Sprung auf leer kommt nur der Alarm. Matter-Werte in halben Prozentpunkten werden umgerechnet.
+Unter **Batteriegrenzen** legst du zwei Meldestufen fest.
 
-### Automatische Wechselvorschläge in Volt
+- **Warnung** – Die Batterie sollte demnächst gewechselt werden. Die Warnung kommt, sobald der Messwert unter die eingestellte Warnschwelle fällt.
+- **Alarm** – Die Batterie gilt als leer und sollte umgehend gewechselt werden. Der Alarm kommt, sobald der Messwert die Alarmschwelle erreicht oder unterschreitet.
 
-**Alkali ist der Standard.** Unter **Batteriegrenzen** stellst du die Warn- und Leergrenze für eine einzelne 1,5-V-Zelle ein. Das InfoCenter multipliziert beide Werte mit der Anzahl der in Reihe geschalteten Zellen. Wähle im Melder unter **Batterietyp und Anzahl in Reihe** die passende Bestückung aus. Bei parallelen Zellen zählt nur die Anzahl in Reihe.
+**Beispiel mit den Standardwerten von 20 % und 5 %**
 
-| Bestückung | Wechsel unter (V) | Leer bis einschliesslich (V) |
+| Verlauf | Meldungen je aktivem Kanal |
+|---|---|
+| 25 % → 20 % | Keine Meldung |
+| 25 % → 19 % → 5 % | Erst eine Warnung bei 19 %, später ein Alarm bei 5 % |
+| 25 % → 5 % | Nur ein Alarm |
+| 5 % → 4 % → 3 % | Nach dem Alarm keine weiteren Meldungen, solange die Batterie leer bleibt |
+
+Nach der Rückkehr in den normalen Bereich kann der Melder erneut auslösen. Ein eingetragener Entwarnungstext löst bei der Rückkehr zusätzlich eine Entwarnung aus.
+
+### Vier Batterietypen für Spannungsmelder
+
+| Batterietyp | Warnung unter | Alarm bei oder unter |
 |---|---:|---:|
-| 1 × 1,5 V Alkali | 1,15 | 1,05 |
-| 2 × 1,5 V Alkali | 2,30 | 2,10 |
-| 3 × 1,5 V Alkali | 3,45 | 3,15 |
-| 4 × 1,5 V Alkali | 4,60 | 4,20 |
-| 5 × 1,5 V Alkali | 5,75 | 5,25 |
-| 6 × 1,5 V Alkali (9-V-Block) | 6,90 | 6,30 |
-| 7 × 1,5 V Alkali | 8,05 | 7,35 |
-| 8 × 1,5 V Alkali | 9,20 | 8,40 |
-| 3 V Lithium (z. B. CR2477T) | 2,58 | 2,30 |
-| 1,55 V (SR44) | 1,40 | 1,30 |
+| 1,5 V Alkali je Zelle | 1,15 V | 1,05 V |
+| 3 V Lithium, z. B. RuuviTag Pro | 2,58 V | 2,30 V |
+| 9 V Block, z. B. PontosBase | 7,335 V | 6,30 V |
+| 12 V A23 | 9,833 V | 8,75 V |
 
-**3-V-Lithiumzellen** und **1,55-V-Zellen** haben eigene Grenzwerte. Die Tabelle zeigt konfigurierbare Vorschläge. Prüfe, bei welcher Spannung dein Gerät noch zuverlässig funktioniert.
+Die Werte sind einstellbare Vorschläge. Prüfe, bei welcher Spannung dein Gerät noch zuverlässig funktioniert.
 
-Die Suche berücksichtigt Hinweise wie „2 × AA“, „CR2032“, „RuuviTag“ oder „Shelly BLU Motion“. Ohne eindeutige Angaben schätzt sie die Bestückung anhand der Gesamtspannung in Volt. Prüfe die Auswahl, da sich aus einem Messwert allein weder Batterietyp noch Anzahl sicher bestimmen lassen. Beim Entladen bleibt die gewählte Gruppe erhalten. Bei unbekannter Gruppe wartet die Auswertung auf deine Auswahl.
+**Alkali ist der Standard.** Wähle im Melder unter **Batterietyp und Anzahl in Reihe** die Bestückung aus. Für eine bis acht einzelne 1,5-V-Zellen multipliziert das InfoCenter beide Grenzen mit der Anzahl der Zellen in Reihe. Bei zwei AA-Zellen kommt die Warnung unter 2,30 V und der Alarm bei 2,10 V oder darunter. Bei sechs AA-Zellen gelten 6,90 V und 6,30 V. Ein 9-V-Block hat trotz gleicher Nennspannung eigene Grenzwerte. Das gilt auch für eine A23 im Vergleich zu acht AA-Zellen.
 
-Bestehende Spannungsmelder mit Standardgrenzen werden automatisch zugeordnet. Bei 3 V erkennt das InfoCenter bekannte Lithiumgeräte, sonst nimmt es zwei Alkalizellen an. Individuell angepasste frühere Gruppengrenzen bleiben als **bisherige Grenzen** verfügbar. Wähle im Melder eine neue Bestückung, um auf die Berechnung je Zelle umzusteigen. Prozentwerte, Batteriestufen und LOW_BAT bleiben unverändert.
+Die Suche berücksichtigt Hinweise wie „2 × AA“, „CR2032“, „RuuviTag“, „Shelly BLU Motion“, „PontosBase“ oder „A23“. Ohne eindeutige Angaben schätzt sie die Bestückung anhand der Gesamtspannung in Volt. Prüfe den Vorschlag vor dem Übernehmen. Beim Entladen bleibt die gewählte Gruppe erhalten. Bei unbekannter Gruppe wartet die Auswertung auf deine Auswahl.
+
+Die Spalte **Grenzwert** zeigt die Warnschwelle für automatische Prozent-, Matter- und Spannungsmelder. Änderungen erscheinen direkt in der Liste und gelten nach **Übernehmen** für die Auswertung. Speichere die Werte vor einer neuen Analyse. Matter-Werte in halben Prozentpunkten werden umgerechnet. Manuelle Vergleiche, Batteriestufen und LOW_BAT bleiben unverändert.
+
+Bestehende 9-V- und 12-V-Melder mit den bisherigen Blocktypen behalten ihre eigenen Grenzen. Bei früher zusammengefassten Meldern erkennt das InfoCenter unter anderem PontosBase und A23 am Objektpfad. Ohne eindeutige Hinweise bleiben solche Reihenschaltungen erhalten. Prüfe bei diesen Meldern die Bestückung. Ältere Sondertypen und individuell angepasste frühere Gruppengrenzen bleiben für vorhandene Melder intern erhalten.
 
 ## Texte pro Ausgabe
 

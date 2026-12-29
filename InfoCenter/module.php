@@ -3,8 +3,8 @@
 class InfoCenter extends IPSModuleStrict
 {
     // Total nominal voltage, then low and empty in volts.
-    private const ALKALINE = ['V1p5'=>1,'Alk2'=>2,'Alk3'=>3,'Alk4'=>4,'Alk5'=>5,'Alk6'=>6,'Alk7'=>7,'Alk8'=>8];
-    private const OLD_PACKS = ['V3'=>'Alk2','V4p5'=>'Alk3','V6'=>'Alk4','V9'=>'Alk6','V12'=>'Alk8'];
+    private const ALKALINE = ['V1p5'=>1,'Alk2'=>2,'Alk3'=>3,'Alk4'=>4,'Alk5'=>5,'Series6'=>6,'Alk7'=>7,'Series8'=>8];
+    private const OLD_PACKS = ['V3'=>'Alk2','V4p5'=>'Alk3','V6'=>'Alk4'];
     private const VOLTS = [
         'Lithium' => [2.58, 2.3], // 3 V CR
         'V1p5' => [1.15, 1.05], // 1,5 V Alkali
@@ -341,16 +341,6 @@ class InfoCenter extends IPSModuleStrict
     public function GetConfigurationForm(): string
     {
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true);
-        foreach ($form['elements'][2]['items'] as &$item) {
-            $key = $item['items'][1]['name'] ?? '';
-            foreach (self::OLD_PACKS as $cell => $_) {
-                if ($key === 'Volt' . $cell . 'Low') {
-                    $item['visible'] = $this->customPack($cell);
-                    $item['items'][0]['caption'] .= ' (bisherige Grenzen)';
-                }
-            }
-        }
-        unset($item);
         $this->addCustomPacks($form['elements'][0]['form']);
         $this->addCustomPacks($form['elements'][0]['columns'], true);
         $rows = json_decode($this->ReadPropertyString('Rules'), true) ?: [];
@@ -370,8 +360,11 @@ class InfoCenter extends IPSModuleStrict
             'add'=>'', 'visible'=>true, 'save'=>false
         ]]);
         $inputs = ["'LowPercent' => \$LowPercent ?? null"];
-        foreach (self::VOLTS as $cell => $_) {
-            $name = 'Volt' . $cell . 'Low';
+        foreach ($form['elements'][2]['items'] as $item) {
+            $name = $item['items'][1]['name'] ?? '';
+            if (!str_starts_with($name, 'Volt')) {
+                continue;
+            }
             $inputs[] = "'$name' => $" . $name . ' ?? null';
         }
         $refresh = ' if (isset($Rules)) { $limits = []; foreach ($Rules as $row) { '
@@ -1711,9 +1704,11 @@ class InfoCenter extends IPSModuleStrict
             if (($field['name'] ?? '') !== 'CellType') {
                 continue;
             }
-            foreach (self::OLD_PACKS as $cell => $pack) {
-                if ($this->customPack($cell)) {
-                    $label = str_replace('.', ',', (string) (1.5 * self::ALKALINE[$pack]));
+            $saved = json_decode($this->ReadPropertyString('Rules'), true) ?: [];
+            $types = array_column($saved, 'CellType');
+            foreach (self::OLD_PACKS + ['V1p55'=>null] as $cell => $pack) {
+                if (in_array($cell, $types, true) && ($pack === null || $this->customPack($cell))) {
+                    $label = $pack === null ? '1,55' : str_replace('.', ',', (string) (1.5 * self::ALKALINE[$pack]));
                     $option = ['value'=>$cell, 'caption'=>$label . ' V (bisherige Grenzen)'];
                     if ($columns) {
                         $field['edit']['options'][] = $option;
@@ -1800,16 +1795,16 @@ class InfoCenter extends IPSModuleStrict
         if (preg_match('/\b([1-8])\s*[x×]\s*(?:1\.5\s*v\b|aaa?\b|LR0?[36]\b)/iu', $path, $pack)) {
             return [array_search((int) $pack[1], self::ALKALINE, true), 'Zellen in Reihe'];
         }
-        if (preg_match('/\bSR44\b/i', $path)) {
-            return ['V1p55', 'SR44'];
+        if (preg_match('/\bSR44\b|(?<![\d.])1\.55\s*V\b/i', $path)) {
+            return ['Unknown', 'Batterietyp prüfen'];
         }
         if (preg_match('/Pontos[ _-]*Base|6LR61/i', $path)) {
-            return ['Alk6', '9 V Block'];
+            return ['V9', '9 V Block'];
         }
         if (preg_match('/\b(A23|23A)\b/i', $path)) {
-            return ['Alk8', 'A23'];
+            return ['V12', 'A23'];
         }
-        if (preg_match('/(?<![\d.])(1\.55|1\.5|3|4\.5|6|7\.5|9|10\.5|12)(?:\.0+)?\s*V\b/i', $path, $nominal)) {
+        if (preg_match('/(?<![\d.])(1\.5|3|4\.5|6|7\.5|9|10\.5|12)(?:\.0+)?\s*V\b/i', $path, $nominal)) {
             $key = 'V' . str_replace('.', 'p', $nominal[1]);
             $groups = self::OLD_PACKS + ['V7p5'=>'Alk5', 'V10p5'=>'Alk7'];
             return [$groups[$key] ?? $key, 'Nennspannung'];
@@ -1823,9 +1818,9 @@ class InfoCenter extends IPSModuleStrict
             $value <= 5.2 => 'Alk3',
             $value <= 7.0 => 'Alk4',
             $value <= 8.3 => 'Alk5',
-            $value <= 10.1 => 'Alk6',
+            $value <= 10.1 => 'V9',
             $value <= 11.4 => 'Alk7',
-            default => 'Alk8'
+            default => 'V12'
         };
         return [$key, 'Geschätzt'];
     }
@@ -1880,7 +1875,7 @@ class InfoCenter extends IPSModuleStrict
             if ($group !== 'Unknown') {
                 [$low, $empty] = $this->thresholds($rule);
                 $rule['Limit'] = (string) $low;
-                $condition = 'Wechsel < ' . str_replace('.', ',', (string) $low) . ' V';
+                $condition = 'Warnung < ' . str_replace('.', ',', (string) $low) . ' V';
                 $hint .= ' · ' . str_replace('.', ',', (string) $value) . ' V';
             }
         }
@@ -2445,6 +2440,16 @@ class InfoCenter extends IPSModuleStrict
     {
         $legacyCells = ['Pair'=>'Alk2', 'Coin'=>'Lithium', 'AAli'=>'V1p5'];
         $cell = $row['CellType'] ?? '';
+        // The previous form used one key for both a block and individual cells.
+        // New explicit series selections have distinct keys and are never remapped.
+        if ($cell === 'Alk6' || $cell === 'Alk8') {
+            $id = (int) ($row['Source'] ?? 0);
+            $path = $id && IPS_VariableExists($id) ? IPS_GetLocation($id) : '';
+            $series = $cell === 'Alk6' ? 'Series6' : 'Series8';
+            [$group] = $this->voltageGroup($path, 0.0, $id);
+            $block = $cell === 'Alk6' ? 'V9' : 'V12';
+            $legacyCells[$cell] = $group === $block ? $block : $series;
+        }
         if (isset(self::OLD_PACKS[$cell]) && !$this->customPack($cell)) {
             $id = (int) ($row['Source'] ?? 0);
             $legacyCells[$cell] = $cell === 'V3' && $id && IPS_VariableExists($id)
@@ -3471,7 +3476,7 @@ class InfoCenter extends IPSModuleStrict
                 return 'Bitte Gesamt-Nennspannung auswählen';
             }
             [$low, $empty] = $this->thresholds($r);
-            return $empty < $low ? '' : 'Leergrenze muss unter der Warnschwelle liegen';
+            return $empty < $low ? '' : 'Die Alarmschwelle muss unter der Warnschwelle liegen.';
         }
         if (in_array($r['Op'], ['Ein', 'Aus'], true)) {
             return $type === 0 ? '' : 'Ein/Aus benötigt eine Ja/Nein-Variable';
