@@ -458,6 +458,25 @@
                     "onChange": "PZST_GroupChanged($id, (string) $GroupName, (string) $Op);"
                 },
                 {
+                    "type": "Select",
+                    "options": [
+                        {
+                            "value": "Info",
+                            "caption": "Info"
+                        },
+                        {
+                            "value": "Warnung",
+                            "caption": "Warnung"
+                        },
+                        {
+                            "value": "Alarm",
+                            "caption": "Alarm"
+                        }
+                    ],
+                    "name": "Priority",
+                    "caption": "Meldungsart"
+                },
+                {
                     "type": "NumberSpinner",
                     "name": "FinishMinutes",
                     "caption": "So lange unter der Grenze (Minuten)",
@@ -482,25 +501,6 @@
                     "caption": "Automatisch Push senden",
                     "type": "CheckBox",
                     "onChange": "PZST_PushChanged($id, (bool) $AutoPush, (bool) ($ToLaMetric ?? false), (bool) ($ToVoiceMonkey ?? false));"
-                },
-                {
-                    "type": "Select",
-                    "options": [
-                        {
-                            "value": "Info",
-                            "caption": "Info"
-                        },
-                        {
-                            "value": "Warnung",
-                            "caption": "Warnung"
-                        },
-                        {
-                            "value": "Alarm",
-                            "caption": "Alarm"
-                        }
-                    ],
-                    "name": "Priority",
-                    "caption": "Meldungsart"
                 },
                 {
                     "type": "Select",

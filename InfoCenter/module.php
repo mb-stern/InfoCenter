@@ -797,7 +797,7 @@ class InfoCenter extends IPSModuleStrict
             $input = ($layout[$input['name']] ?? []) + $input;
         }
         unset($input);
-        $order = array_flip(['Enabled','Source','GateMode','DeviceLabel','GroupName','CustomGroup','SensorKind',
+        $order = array_flip(['Enabled','Source','GateMode','DeviceLabel','GroupName','Priority','CustomGroup','SensorKind',
             'BatteryMode','CellType','Op','State','Limit','StageEmpty','FinishMinutes','Finish','IntervalMinutes']);
         usort($form, static fn($a, $b) => ($order[$a['name']] ?? 99) <=> ($order[$b['name']] ?? 99));
         $position = array_search('ToVoiceMonkey', array_column($form, 'name'), true);
@@ -2484,7 +2484,7 @@ class InfoCenter extends IPSModuleStrict
         return $name === 'Kontakte' ? 'Tür-/Fensterkontakte' : $name;
     }
 
-    private const PUSH_FIELDS = ['Priority', 'Sound', 'Title', 'Body', 'Clear'];
+    private const PUSH_FIELDS = ['Sound', 'Title', 'Body', 'Clear'];
 
     public function PushChanged(bool $Push, bool $Display = false, bool $Speech = false): void
     {

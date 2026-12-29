@@ -826,7 +826,18 @@ check(str_contains($m->TestRule('[]',json_encode($rule)),'in diesem Melder') && 
 $rule['VoiceTarget1']='missing';
 check(str_contains($m->TestRule('[]',json_encode($rule)),'nicht verfügbar') && count($m->requests)===2,'Kein Ausweichen auf fremde Räume');
 
-check(!$editor['Priority']['visible'] && !$editor['Sound']['visible'] && $editor['SpeechText']['visible'] && !$editor['DisplayText']['visible'],'Nur Stimme ohne Push-Einstellungen');
+foreach ([false,true] as $pushEnabled) {
+    $topFields=json_decode($m->RuleForm(1,'Ein','Manuell','','Warnmeldungen',$pushEnabled),true);
+    $names=array_column($topFields,'name');
+    check($names[array_search('GroupName',$names,true)+1]==='Priority'
+        && (array_column($topFields,null,'name')['Priority']['visible']??true)
+        && !in_array('Priority',array_column(array_column($topFields,null,'name')['ChannelPush']['items']??[],'name'),true),
+        'Meldungsart direkt unter Gruppe mit Push '.($pushEnabled?'ein':'aus'));
+    $switchTest=new InfoCenter();
+    $switchTest->PushChanged($pushEnabled);
+    check(!array_key_exists('Priority',$switchTest->fields),'Push-Schalter verändert die Meldungsart nicht');
+}
+check(($editor['Priority']['visible']??true) && !$editor['Sound']['visible'] && $editor['SpeechText']['visible'] && !$editor['DisplayText']['visible'],'Nur Stimme ohne Push-Einstellungen');
 $m=new OutputTest();
 $m->settings=$settings;
 $values[1]=true;
