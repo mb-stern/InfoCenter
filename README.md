@@ -123,7 +123,7 @@ Wähle eine Variable und die passende Gruppe. Die Felder darunter passen sich an
 - **Tür-/Fensterkontakte** zeigt den Auslösezustand von Fenstern und Türen. Bestehende Melder der Gruppe „Kontakte“ bleiben erhalten.
 - **Warnmeldungen** bündelt Sensoren und andere Warnzustände. Als Sensortyp stehen **Messwert oder Status**, **Wasser** und **Feuchtigkeit** zur Wahl. Eindeutig erkannte Wasser- und Feuchtigkeitsmelder werden mit der Meldungsart **Alarm** vorgeschlagen.
 - Beim Update erscheinen bisherige Melder der Gruppe **Sensoren** automatisch unter **Warnmeldungen**, auch ohne erneute Suche. Beim nächsten Übernehmen wird die Zuordnung gespeichert. Auslöser, Zusatzbedingungen, Meldungsart, eigene Texte und Kanäle bleiben erhalten. Eigene Gruppen bleiben bestehen. Auch die bisherigen Gruppennamen „Warnmeldung“ und „Warnmeldungen“ werden weiterhin zusammengefasst.
-- **Batterien** zeigt je nach Variable den Gerätestatus oder die Auswertung für Prozent, Volt und Batteriestufen.
+- **Batterien** zeigt pro Gerät eine Zeile, etwa „Gefrierschrank · Batterie wechseln · 2,50 V“. Bei Erreichen der Alarmschwelle wechselt dieselbe Zeile zu „Gefrierschrank · Batterie leer · 2,30 V“. Prozentwerte und Batteriestufen erscheinen ebenfalls hinter dem Hinweis. Bei einem reinen LOW_BAT-Signal entfällt der Messwert.
 - **Fertigmelder** bietet bei einer Leistungsgrenze zusätzlich die Wartezeit an.
 - **Intervallmeldungen** zeigt aktuelle Messwerte und sendet sie auf Wunsch in regelmässigen Abständen.
 

@@ -458,9 +458,29 @@ $m->ApplyChanges();
 $values[102]=15;
 $m->Tick();
 check($m->tile['groups'][0]['items'][0]['priority']==='Warnung','Aktive Warnung unter Batterien');
+check($m->tile['groups'][0]['items'][0]['value']==='Batterie wechseln · 15 %','Kachel zeigt Wechselhinweis mit Prozentwert');
 $values[102]=5;
 $m->Tick();
 check(count($m->tile['groups'][0]['items'])===1 && $m->tile['groups'][0]['items'][0]['priority']==='Alarm','Alarm ersetzt Warnung ohne zweite Zeile');
+check($m->tile['groups'][0]['items'][0]['value']==='Batterie leer · 5 %','Kachel zeigt Alarm mit Prozentwert');
+$tileBattery=new InfoCenter();
+foreach ([
+    [118,'Volt','Lithium',2.5,'Batterie wechseln · 2,50 V'],
+    [118,'Volt','Lithium',2.3,'Batterie leer · 2,30 V'],
+    [118,'Volt','V9',7.334,'Batterie wechseln · 7,334 V'],
+    [102,'Matter 0–200','Unknown',31,'Batterie wechseln · 15,5 %'],
+    [113,'Batteriestufen','Unknown',1,'Batterie wechseln · Stufe 1'],
+    [1,'Manuell','Unknown',true,'Batterie wechseln']
+] as [$source,$mode,$cell,$sample,$expected]) {
+    $oldSample=$values[$source]??null;
+    $values[$source]=$sample;
+    $tileBattery->rules=[['Source'=>$source,'Enabled'=>true,'AutoPush'=>false,'GroupName'=>'Batterien',
+        'Op'=>$mode==='Manuell'?'Ein':'<','Limit'=>'1','StageEmpty'=>'0','BatteryMode'=>$mode,'CellType'=>$cell,'Priority'=>'Warnung']];
+    $tileBattery->ApplyChanges();
+    $tileBattery->Tick();
+    check(($tileBattery->tile['groups'][0]['items'][0]['value']??'')===$expected,'Batteriekachel · '.$expected);
+    $values[$source]=$oldSample;
+}
 
 $m=new InfoCenter();
 $m->rules=[['Enabled'=>true,'Source'=>202,'Op'=>'Ein','GroupName'=>'Fenster','AutoPush'=>false],

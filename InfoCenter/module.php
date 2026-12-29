@@ -223,6 +223,18 @@ class InfoCenter extends IPSModuleStrict
                 if ($name === 'Tür-/Fensterkontakte') {
                     $reading = $display;
                 }
+                if ($name === 'Batterien') {
+                    $status = $tokens['{zustand}'];
+                    $mode = $rule['BatteryMode'];
+                    if (str_starts_with($mode, 'Volt')) {
+                        $reading = number_format($value, round($value, 2) == $value ? 2 : 3, ',', '') . ' V';
+                    } elseif (str_starts_with($mode, 'Prozent') || str_starts_with($mode, 'Matter')) {
+                        $percent = str_starts_with($mode, 'Matter') ? $value / 2 : $value;
+                        $reading = str_replace('.', ',', (string) $percent) . ' %';
+                    }
+                    $reading = is_bool($value) || $reading === '' || $reading === $status
+                        ? $status : $status . ' · ' . $reading;
+                }
                 if ($rule['Finish']) {
                     [$times] = $this->finishTimes($rule);
                     $reading = 'Fertig' . ($times['{endzeit}'] === '–' ? '' : ' um ' . $times['{endzeit}'] . ' Uhr')
