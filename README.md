@@ -21,7 +21,7 @@ Das InfoCenter bündelt aktive Meldungen, Alarme und Gerätezustände in einer I
 
 ## Installation
 
-Bei einem Update bleiben Bibliotheks-ID, Modul-ID und Funktionspräfix `PZST` gleich. Git-Updates behalten den bisherigen lokalen Ordnernamen bei. Für die erste Beta wähle den Branch `beta`. Auf `development` liegen laufende Änderungen. Für [Pushover](#pushover-einrichten) benötigst du derzeit den Branch `development`. Der Kanal ist in der ersten Beta noch nicht enthalten.
+Bei einem Update bleiben Bibliotheks-ID, Modul-ID und Funktionspräfix `PZST` gleich. Git-Updates behalten den bisherigen lokalen Ordnernamen bei. Für die Beta mit [Pushover](#pushover-einrichten) wähle den Branch `beta`. Auf `development` liegen laufende Änderungen.
 
 1. Öffne in der Symcon-Verwaltungskonsole **Module Control** und füge die Bibliothek über `https://github.com/mb-stern/InfoCenter.git` hinzu. Bei einem privaten Repository benötigt der Symcon-Server Lesezugriff. Alternativ den entpackten Quellordner mit library.json als lokale Bibliothek verwenden.
 2. Lege eine Instanz **InfoCenter** an. Öffne unten **Nachrichtenkanäle** und richte die gewünschten Ausgaben ein. Für Push wählst du unter **Push → Visualisierungen für Push-Benachrichtigungen** über **Aktiv** eine oder mehrere automatisch erkannte Kachel- oder WebFront-Visualisierungen. Die Endgeräte müssen für Push registriert und die Symcon-Subskription gültig sein.
@@ -389,13 +389,11 @@ Pro Instanz können bis zu 1.000 Aufträge warten. Ist die Warteschlange voll, p
 
 ## Versionsverlauf
 
-### In Entwicklung
+### 1.0 – Initiale Version (Beta)
 
 Pushover als sechster Nachrichtenkanal mit Konten und Gruppen, Empfängerauswahl pro Melder, Schlüsselprüfung, Vorschau, Testversand und Monatskontingent.
 
-### 1.0 – Initiale Version (Beta)
-
-Die erste Version umfasst die gemeinsame Kachel, die automatische Meldersuche, Zusatzbedingungen, Fertig- und Intervallmeldungen sowie fünf kombinierbare Nachrichtenkanäle mit Versandwarteschlange.
+Die erste Version umfasst die gemeinsame Kachel, die automatische Meldersuche, Zusatzbedingungen, Fertig- und Intervallmeldungen sowie sechs kombinierbare Nachrichtenkanäle mit Versandwarteschlange.
 
 ## Unterstützung
 
