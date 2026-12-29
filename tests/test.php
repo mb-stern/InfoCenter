@@ -303,7 +303,10 @@ $out=[];
 foreach ([1.15,1.14,1.05,1.04] as $values[118]) $m->Tick();
 check(count($out)===2 && str_contains($out[0][2],'1.14 V') && str_starts_with($out[1][1],'Alarm'),'Wechsel unter 1,15 V und leer bei 1,05 V');
 $m->rules=[];
-foreach ([['Sensor 2 × AA',2.9,'V3','2.58'],['CR2032',2.85,'V3','2.58'],['Sensor',2.9,'V3','2.58'],['Sensor 9 V',7.8,'V9','7.335'],['SR44',1.4,'V1p55','1.4']] as [$label,$v,$key,$limit]) {
+foreach ([['Sensor 2 × AA',2.9,'Alk2','2.3'],['CR2032',2.85,'Lithium','2.58'],['Sensor',2.9,'Alk2','2.3'],
+    ['RuuviTag Pro',2.2,'Lithium','2.58'],['CR2477T',2.7,'Lithium','2.58'],['Shelly BLU Motion',2.9,'Lithium','2.58'],
+    ['Sensor 3xAAA',3.3,'Alk3','3.45'],['Sensor 4 × 1,5 V',4.2,'Alk4','4.6'],['Sensor 9 V',7.8,'Alk6','6.9'],
+    ['PontosBase',6.9,'Alk6','6.9'],['Sensor 12 V',11,'Alk8','9.2'],['Sensor 7,5 V',6.1,'Alk5','5.75'],['Sensor 10.5 V',8.2,'Alk7','8.05'],['SR44',1.4,'V1p55','1.4']] as [$label,$v,$key,$limit]) {
     $fixture[118]['ObjectName']=$label;
     $samples[118]['VariableValue']=$v;
     $m->Suggest('[]',118);
@@ -329,15 +332,40 @@ $fixture[118]['ObjectName']='Akku Li-Ion';
 $m->Suggest('[]',0);
 check(!in_array(118,array_column($m->fields['Suggestions'],'ID')),'Akku nicht als Spannungsmelder vorschlagen');
 
-$limits=$form['elements'][2]['items'];
-$expectedVolts=['V1p5'=>[1.15,1.05],'V1p55'=>[1.4,1.3],'V3'=>[2.58,2.3],'V4p5'=>[3.9,3.525],'V6'=>[5.16,4.6],'V9'=>[7.335,6.3],'V12'=>[9.833,8.75]];
-check((new ReflectionClass(InfoCenter::class))->getConstant('VOLTS')===$expectedVolts,'Sieben Spannungsgruppen mit korrekten Grenzen');
-check($limits[1]['items'][1]['name']==='LowPercent' && count($limits)===10,'Prozent und sieben Spannungen direkt untereinander');
-foreach (array_keys($expectedVolts) as $i=>$cell) {
+$limits=json_decode((new InfoCenter())->GetConfigurationForm(),true)['elements'][2]['items'];
+$expectedVolts=['Lithium'=>[2.58,2.3],'V1p5'=>[1.15,1.05],'V1p55'=>[1.4,1.3],'V3'=>[2.58,2.3],'V4p5'=>[3.9,3.525],'V6'=>[5.16,4.6],'V9'=>[7.335,6.3],'V12'=>[9.833,8.75]];
+check((new ReflectionClass(InfoCenter::class))->getConstant('VOLTS')===$expectedVolts,'Grenzen für Lithium, Alkali, SR44 und ältere Gruppen');
+check($limits[1]['items'][1]['name']==='LowPercent' && count(array_filter($limits,static fn($f)=>$f['visible']??true))===6,'Nur Prozent, Alkali, SR44 und Lithium sichtbar');
+foreach (['V1p5','V1p55','Lithium','V3','V4p5','V6','V9','V12'] as $i=>$cell) {
     check(array_column($limits[3+$i]['items'],'name')===['Volt'.$cell.'Low','Volt'.$cell.'Empty'],'Grenzwerte für '.$cell);
 }
+$packTest=new InfoCenter();
+$packLimits=new ReflectionMethod(InfoCenter::class,'thresholds');
+$packPreview=new ReflectionMethod(InfoCenter::class,'limitPreview');
+foreach (range(1,8) as $count) {
+    $rowPack=['BatteryMode'=>'Volt','CellType'=>$count===1?'V1p5':'Alk'.$count];
+    check($packLimits->invoke($packTest,$rowPack)===[round(1.15*$count,3),round(1.05*$count,3)]
+        && $packPreview->invoke($packTest,$rowPack,['VoltV1p5Low'=>1.175])===str_replace('.',',',(string)round(1.175*$count,3)).' V',
+        'Grenzen und Vorschau für '.$count.' Alkalizellen');
+}
+$packTest->volts=['VoltV1p5Low'=>1.2,'VoltV1p5Empty'=>1.1,'VoltV3Empty'=>2.3000000000000003];
+$fixture[118]['ObjectName']='Keller\\Gefrierschrank (RuuviTag Pro)\\Batteriespannung';
+$packTest->rules=[['CellType'=>'V3','BatteryMode'=>'Volt']+$volt];
+$mapped=json_decode($packTest->GetConfigurationForm(),true)['elements'][0]['values'][0];
+check($mapped['CellType']==='Lithium' && $mapped['LimitPreview']==='2,58 V'
+    && $packLimits->invoke($packTest,$mapped)===[2.58,2.3],'RuuviTag übernimmt eigene Lithiumgrenzen auch bei Rundungsabweichungen');
+$fixture[118]['ObjectName']='Sensor';
+$mapped=json_decode($packTest->GetConfigurationForm(),true)['elements'][0]['values'][0];
+check($mapped['CellType']==='Alk2' && $mapped['LimitPreview']==='2,4 V'
+    && $packLimits->invoke($packTest,$mapped)===[2.4,2.2],'Vorhandener 3-V-Melder nutzt beide geänderten Zellgrenzen');
+$packTest->volts['VoltV3Low']=2.44;
+$customForm=json_decode($packTest->GetConfigurationForm(),true);
+$mapped=$customForm['elements'][0]['values'][0];
+check($customForm['elements'][2]['items'][6]['visible'] && $mapped['CellType']==='V3'
+    && $mapped['LimitPreview']==='2,44 V','Bewusst geänderte ältere Spannungsgrenzen bleiben erhalten');
+$fixture[118]['ObjectName']='Akku Li-Ion';
 $legacyTest=new InfoCenter();
-foreach (['Pair'=>'V3','Coin'=>'V3','AAli'=>'V1p5'] as $old=>$new) {
+foreach (['Pair'=>'Alk2','Coin'=>'Lithium','AAli'=>'V1p5','V3'=>'Alk2','V4p5'=>'Alk3','V6'=>'Alk4','V9'=>'Alk6','V12'=>'Alk8'] as $old=>$new) {
     $legacyTest->rules=[['CellType'=>$old]+$volt];
     $legacyTest->ApplyChanges();
     $mapped=json_decode($legacyTest->GetConfigurationForm(),true)['elements'][0]['values'][0];
@@ -572,7 +600,7 @@ check($out[6][1]==='TEST – Noch kein Messwert','Kein falsches OK bei fehlendem
 $m->rules=[['BatteryMode'=>'Volt']+$volt];
 $m->rules[0]['CellType']='V3';
 $optional=json_decode($m->GetConfigurationForm(),true)['elements'][2];
-check(!$optional['expanded'] && $optional['items'][5]['items'][0]['caption']==='3 V' && !str_contains(json_encode($optional),'VoltPair'),'3 V direkt unter den Batteriegrenzen');
+check(!$optional['expanded'] && $optional['items'][5]['items'][0]['caption']==='3 V Lithium' && !str_contains(json_encode($optional),'VoltPair'),'3 V direkt unter den Batteriegrenzen');
 
 $m=new InfoCenter();
 $out=[];
@@ -1110,10 +1138,10 @@ check(array_keys($visibleWidths,'auto',true)===['MessagePreview'] && (int)$visib
 check(!$cols['Limit']['visible'] && !$cols['LimitPreview']['save'] && $cols['LimitPreview']['caption']==='Grenzwert','Berechneter Grenzwert ohne Überschreiben des Originals');
 $batTest=new OutputTest();
 $batTest->limits['LowPercent']=15;
-$batTest->volts['VoltV3Low']=2.35;
+$batTest->volts['VoltLithiumLow']=2.35;
 $batTest->rules=[];
 foreach (['Prozent','Matter 0–200','Volt','Manuell','Batteriestufen','Volt'] as $mode) {
-    $batTest->rules[]=['Source'=>102,'GroupName'=>'Batterien','BatteryMode'=>$mode,'Limit'=>'20','CellType'=>'V3','Op'=>'<'];
+    $batTest->rules[]=['Source'=>102,'GroupName'=>'Batterien','BatteryMode'=>$mode,'Limit'=>'20','CellType'=>'Lithium','Op'=>'<'];
 }
 $batTest->rules[5]['CellType']='Unknown';
 $voltCondition=new ReflectionMethod(InfoCenter::class,'condition');
@@ -1134,9 +1162,9 @@ $batRows=$batForm['elements'][0]['values'];
 check(array_column($batRows,'LimitPreview')===['15 %','15 %','2,35 V','20','20',''],'Globale Grenzen für bestehende Melder und unveränderte eigene Werte');
 check(array_unique(array_column($batRows,'Limit'))===['20'],'Gespeicherte Vergleichswerte bleiben erhalten');
 $batInputs=$batForm['elements'][2]['items'];
-$runEditor($batInputs[1]['items'][1]['onChange'],['Rules'=>$batRows,'LowPercent'=>12,'VoltV3Low'=>2.35]);
+$runEditor($batInputs[1]['items'][1]['onChange'],['Rules'=>$batRows,'LowPercent'=>12,'VoltLithiumLow'=>2.35]);
 check($editorModule->fields['Rules']==='12 %','Prozentgrenze vor dem Speichern aktualisieren');
-$runEditor($batInputs[5]['items'][1]['onChange'],['Rules'=>$batRows,'LowPercent'=>15,'VoltV3Low'=>2.4]);
+$runEditor($batInputs[5]['items'][1]['onChange'],['Rules'=>$batRows,'LowPercent'=>15,'VoltLithiumLow'=>2.4]);
 check($editorModule->fields['Rules']==='2,4 V','Spannungsgrenze vor dem Speichern aktualisieren');
 check(!$cols['Body']['visible'] && !$cols['MessagePreview']['save'] && $cols['MessagePreview']['width']==='auto','Breite Nachrichtenspalte ohne gespeicherte Vorschau');
 check(array_column($table['values'],'MessagePreview')===['Kontakt Fenster Ankleide · Offen','Anzeige Offen','Ansage Offen'],'Aufgelöste Vorschau pro Kanal in der Liste');

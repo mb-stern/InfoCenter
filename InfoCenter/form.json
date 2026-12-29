@@ -353,7 +353,7 @@
                 },
                 {
                     "name": "CellType",
-                    "caption": "Spannungsvorschlag (bei Bedarf ändern)",
+                    "caption": "Batterietyp und Anzahl in Reihe",
                     "add": "Unknown",
                     "width": "120px",
                     "visible": false,
@@ -366,31 +366,43 @@
                             },
                             {
                                 "value": "V1p5",
-                                "caption": "1,5 V Alkali"
+                                "caption": "1 × 1,5 V Alkali"
+                            },
+                            {
+                                "value": "Alk2",
+                                "caption": "2 × 1,5 V Alkali (3 V)"
+                            },
+                            {
+                                "value": "Alk3",
+                                "caption": "3 × 1,5 V Alkali (4,5 V)"
+                            },
+                            {
+                                "value": "Alk4",
+                                "caption": "4 × 1,5 V Alkali (6 V)"
+                            },
+                            {
+                                "value": "Alk5",
+                                "caption": "5 × 1,5 V Alkali (7,5 V)"
+                            },
+                            {
+                                "value": "Alk6",
+                                "caption": "6 × 1,5 V Alkali (9 V Block)"
+                            },
+                            {
+                                "value": "Alk7",
+                                "caption": "7 × 1,5 V Alkali (10,5 V)"
+                            },
+                            {
+                                "value": "Alk8",
+                                "caption": "8 × 1,5 V Alkali (12 V)"
+                            },
+                            {
+                                "value": "Lithium",
+                                "caption": "3 V Lithium (CR, RuuviTag)"
                             },
                             {
                                 "value": "V1p55",
-                                "caption": "1,55 V"
-                            },
-                            {
-                                "value": "V3",
-                                "caption": "3 V"
-                            },
-                            {
-                                "value": "V4p5",
-                                "caption": "4,5 V"
-                            },
-                            {
-                                "value": "V6",
-                                "caption": "6 V"
-                            },
-                            {
-                                "value": "V9",
-                                "caption": "9 V"
-                            },
-                            {
-                                "value": "V12",
-                                "caption": "12 V"
+                                "caption": "1,55 V (SR44)"
                             }
                         ]
                     }
@@ -663,7 +675,7 @@
                 },
                 {
                     "name": "CellType",
-                    "caption": "Spannungsvorschlag (bei Bedarf ändern)",
+                    "caption": "Batterietyp und Anzahl in Reihe",
                     "type": "Select",
                     "options": [
                         {
@@ -672,31 +684,43 @@
                         },
                         {
                             "value": "V1p5",
-                            "caption": "1,5 V Alkali"
+                            "caption": "1 × 1,5 V Alkali"
+                        },
+                        {
+                            "value": "Alk2",
+                            "caption": "2 × 1,5 V Alkali (3 V)"
+                        },
+                        {
+                            "value": "Alk3",
+                            "caption": "3 × 1,5 V Alkali (4,5 V)"
+                        },
+                        {
+                            "value": "Alk4",
+                            "caption": "4 × 1,5 V Alkali (6 V)"
+                        },
+                        {
+                            "value": "Alk5",
+                            "caption": "5 × 1,5 V Alkali (7,5 V)"
+                        },
+                        {
+                            "value": "Alk6",
+                            "caption": "6 × 1,5 V Alkali (9 V Block)"
+                        },
+                        {
+                            "value": "Alk7",
+                            "caption": "7 × 1,5 V Alkali (10,5 V)"
+                        },
+                        {
+                            "value": "Alk8",
+                            "caption": "8 × 1,5 V Alkali (12 V)"
+                        },
+                        {
+                            "value": "Lithium",
+                            "caption": "3 V Lithium (CR, RuuviTag)"
                         },
                         {
                             "value": "V1p55",
-                            "caption": "1,55 V"
-                        },
-                        {
-                            "value": "V3",
-                            "caption": "3 V"
-                        },
-                        {
-                            "value": "V4p5",
-                            "caption": "4,5 V"
-                        },
-                        {
-                            "value": "V6",
-                            "caption": "6 V"
-                        },
-                        {
-                            "value": "V9",
-                            "caption": "9 V"
-                        },
-                        {
-                            "value": "V12",
-                            "caption": "12 V"
+                            "caption": "1,55 V (SR44)"
                         }
                     ],
                     "visible": false
@@ -892,14 +916,14 @@
                 },
                 {
                     "type": "Label",
-                    "caption": "Spannung des gesamten Batteriesatzes"
+                    "caption": "Alkali je Zelle einstellen. Die Grenzwerte werden mit der Anzahl der Zellen in Reihe multipliziert."
                 },
                 {
                     "type": "RowLayout",
                     "items": [
                         {
                             "type": "Label",
-                            "caption": "1,5 V Alkali",
+                            "caption": "Alkali je 1,5-V-Zelle",
                             "width": "225px"
                         },
                         {
@@ -939,6 +963,32 @@
                         {
                             "type": "NumberSpinner",
                             "name": "VoltV1p55Empty",
+                            "digits": 3,
+                            "minimum": 0,
+                            "caption": "Leer bis einschliesslich",
+                            "width": "200px"
+                        }
+                    ]
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "Label",
+                            "caption": "3 V Lithium",
+                            "width": "225px"
+                        },
+                        {
+                            "type": "NumberSpinner",
+                            "name": "VoltLithiumLow",
+                            "digits": 3,
+                            "minimum": 0,
+                            "caption": "Wechsel unter",
+                            "width": "165px"
+                        },
+                        {
+                            "type": "NumberSpinner",
+                            "name": "VoltLithiumEmpty",
                             "digits": 3,
                             "minimum": 0,
                             "caption": "Leer bis einschliesslich",

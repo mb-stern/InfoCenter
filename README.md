@@ -228,21 +228,26 @@ Unter **Batteriegrenzen** siehst du zwei Stufen. Bei 20 % erfolgt noch keine Mel
 
 ### Automatische Wechselvorschläge in Volt
 
-Bei **Variablen analysieren** steht der Vorschlag direkt in der Trefferliste, etwa **Wechsel < 1,15 V**. Beim Übernehmen speichert das InfoCenter die ermittelte Spannungsgruppe im neuen Melder. Der Wert wandert beim Entladen nicht mit. Unter **Batteriegrenzen** kannst du die beiden Voltwerte jeder Gruppe ändern. Die aktiven Spannungsmelder verwenden jeweils die gespeicherten Gruppengrenzen.
+**Alkali ist der Standard.** Unter **Batteriegrenzen** stellst du die Warn- und Leergrenze für eine einzelne 1,5-V-Zelle ein. Das InfoCenter multipliziert beide Werte mit der Anzahl der in Reihe geschalteten Zellen. Wähle im Melder unter **Batterietyp und Anzahl in Reihe** die passende Bestückung aus. Bei parallelen Zellen zählt nur die Anzahl in Reihe.
 
-Hinweise im Objektpfad wie CR2032, 2 × AA oder 9 V haben Vorrang. Fehlen sie, schätzt die Suche die Gruppe anhand der gemessenen Spannung. Bei 1,2 V wird beispielsweise eine übliche 1,5-V-Alkalibatterie angenommen. Eine einzelne Messung bestimmt weder Bauform noch Ladezustand eindeutig. Prüfe gekennzeichnete Schätzungen vor dem Aktivieren. Bei unplausiblen Werten bleibt der Melder gesperrt. Die Vorschläge gelten für nicht aufladbare Batterien und Messwerte in Volt.
-
-| Gruppe | Wechsel unter (V) | Leer bis einschliesslich (V) |
+| Bestückung | Wechsel unter (V) | Leer bis einschliesslich (V) |
 |---|---:|---:|
-| 1,5 V Alkali | 1,150 | 1,050 |
-| 1,55 V | 1,400 | 1,300 |
-| 3 V | 2,580 | 2,300 |
-| 4,5 V | 3,900 | 3,525 |
-| 6 V | 5,160 | 4,600 |
-| 9 V | 7,335 | 6,300 |
-| 12 V | 9,833 | 8,750 |
+| 1 × 1,5 V Alkali | 1,15 | 1,05 |
+| 2 × 1,5 V Alkali | 2,30 | 2,10 |
+| 3 × 1,5 V Alkali | 3,45 | 3,15 |
+| 4 × 1,5 V Alkali | 4,60 | 4,20 |
+| 5 × 1,5 V Alkali | 5,75 | 5,25 |
+| 6 × 1,5 V Alkali (9-V-Block) | 6,90 | 6,30 |
+| 7 × 1,5 V Alkali | 8,05 | 7,35 |
+| 8 × 1,5 V Alkali | 9,20 | 8,40 |
+| 3 V Lithium (z. B. CR2477T) | 2,58 | 2,30 |
+| 1,55 V (SR44) | 1,40 | 1,30 |
 
-Die Voltwerte bleiben unabhängig von den Prozentgrenzen. Bestehende Melder werden anhand der Nennspannung einer der sieben Gruppen zugeordnet. Dabei gelten die Grenzwerte der neuen Gruppe.
+**3-V-Lithiumzellen** und **1,55-V-Zellen** haben eigene Grenzwerte. Die Tabelle zeigt konfigurierbare Vorschläge. Prüfe, bei welcher Spannung dein Gerät noch zuverlässig funktioniert.
+
+Die Suche berücksichtigt Hinweise wie „2 × AA“, „CR2032“, „RuuviTag“ oder „Shelly BLU Motion“. Ohne eindeutige Angaben schätzt sie die Bestückung anhand der Gesamtspannung in Volt. Prüfe die Auswahl, da sich aus einem Messwert allein weder Batterietyp noch Anzahl sicher bestimmen lassen. Beim Entladen bleibt die gewählte Gruppe erhalten. Bei unbekannter Gruppe wartet die Auswertung auf deine Auswahl.
+
+Bestehende Spannungsmelder mit Standardgrenzen werden automatisch zugeordnet. Bei 3 V erkennt das InfoCenter bekannte Lithiumgeräte, sonst nimmt es zwei Alkalizellen an. Individuell angepasste frühere Gruppengrenzen bleiben als **bisherige Grenzen** verfügbar. Wähle im Melder eine neue Bestückung, um auf die Berechnung je Zelle umzusteigen. Prozentwerte, Batteriestufen und LOW_BAT bleiben unverändert.
 
 ## Texte pro Ausgabe
 
