@@ -4,11 +4,11 @@
 
 Das Modul setzt laut `library.json` mindestens IP-Symcon 8.1 voraus. Die bisherige Praxisprüfung erfolgte mit Symcon 10.0.
 
-Das InfoCenter bündelt aktive Meldungen, Alarme und Gerätezustände in einer IP-Symcon-Kachel. Für jeden Melder kannst du die **fünf Nachrichtenkanäle** frei kombinieren oder die Meldung nur in der Kachel anzeigen.
+Das InfoCenter bündelt aktive Meldungen, Alarme und Gerätezustände in einer IP-Symcon-Kachel. Für jeden Melder kannst du die **sechs Nachrichtenkanäle** frei kombinieren oder die Meldung nur in der Kachel anzeigen.
 
-## Fünf Nachrichtenkanäle
+## Sechs Nachrichtenkanäle
 
-**LaMetric und Voice Monkey** unterstützt das InfoCenter direkt. Dafür brauchst du keine zusätzlichen Symcon-Module. **Push, E-Mail und SMS** nutzen die vorhandenen Schnittstellen von IP-Symcon.
+**LaMetric, Voice Monkey und Pushover** unterstützt das InfoCenter direkt. Dafür brauchst du keine zusätzlichen Symcon-Module. **Push, E-Mail und SMS** nutzen die vorhandenen Schnittstellen von IP-Symcon.
 
 | Kanal | Anbindung | Was du einrichtest |
 | --- | --- | --- |
@@ -17,6 +17,7 @@ Das InfoCenter bündelt aktive Meldungen, Alarme und Gerätezustände in einer I
 | Push | IP-Symcon | Eine oder mehrere Kachel- oder WebFront-Visualisierungen mit registrierten Endgeräten |
 | E-Mail | IP-Symcon | Eine oder mehrere konfigurierte SMTP-Instanzen |
 | SMS | IP-Symcon | SMS-Instanz und Telefonnummern der Empfänger |
+| Pushover | Direkt über die Pushover-API | API Token und User Key oder Group Key |
 
 ## Installation
 
@@ -53,6 +54,19 @@ Zusatzbedingungen gelten immer für die Kachel und alle automatischen Ausgaben. 
 4. Den gewünschten Kanal aktivieren. Mit `Solarleistung aktuell {messwert}` erhältst du etwa „Solarleistung aktuell 1234 W“, wenn die Variable in Symcon die Einheit W hat.
 
 Die erste Meldung folgt nach einem vollständigen Intervall. Ist die Zusatzbedingung nicht mehr erfüllt, stoppt das Intervall. Beim erneuten Einschalten beginnt es von vorn. Jede fällige Intervallmeldung erscheint ohne Gruppenüberschrift in einer eigenen Zeile unter den Fertigmeldern, zum Beispiel „Solarleistung · 1234 W“. Der Messwert bleibt ab der Fälligkeit für einen Prüfzyklus von etwa 15 Sekunden sichtbar. Beim nächsten Prüflauf verschwindet die Meldung automatisch. Dazwischen bleibt die Intervallmeldung ausgeblendet. Das gilt auch ohne Versandkanal. Die Prüfung auf fällige Meldungen läuft alle 15 Sekunden. Verpasste Termine werden nicht gesammelt nachgesendet.
+
+## Pushover einrichten
+
+1. Melde dich bei [Pushover](https://pushover.net/) an und registriere mindestens ein Gerät in der App. Kopiere deinen **User Key**. Für mehrere Personen kannst du stattdessen den **Group Key** einer Zustellgruppe verwenden.
+2. [Erstelle eine Anwendung](https://pushover.net/apps/build), zum Beispiel „InfoCenter“, und kopiere ihren **API Token**.
+3. Öffne **Nachrichtenkanäle → Pushover** und trage beide Schlüssel ein. **Schlüssel prüfen** validiert das Ziel ohne Nachricht. **Testnachricht senden** sendet eine echte Nachricht an den Benutzer oder die ganze Gruppe. Beide Schaltflächen verwenden die aktuellen Eingaben.
+4. Klicke auf **Übernehmen**. Öffne den gewünschten Melder, klappe **Pushover** auf und aktiviere **Über Pushover senden**. Titel, Nachricht, Entwarnung, Priorität und Ton lassen sich pro Melder einstellen. **Pushover testen** nutzt auch noch nicht gespeicherte Änderungen am Melder.
+
+Alle Pushover-Melder derselben InfoCenter-Instanz verwenden dasselbe Ziel. Eine Symcon-Visualisierung ist dafür nicht erforderlich. Pushover erhält Titel und Text über HTTPS. Die Schlüssel gehören ausschliesslich in die maskierten Felder der Instanz.
+
+**Normal** respektiert Ruhezeiten. **Hoch** kann Ruhezeiten übergehen. **Leise** unterdrückt Ton und Vibration, **Still** legt die Nachricht nur in der App ab. Der Standardton kommt aus der App. Entwarnungen verwenden keinen ausgewählten Alarmton und höchstens normale Priorität. Eine leere Entwarnung bleibt ausgeschaltet.
+
+Die [Pushover-API](https://pushover.net/api) erlaubt 250 Zeichen im Titel und 1.024 Zeichen im Text. Das InfoCenter kürzt längere Eingaben. Eine Bestätigung bedeutet, dass Pushover die Nachricht angenommen hat. Bei einer Ablehnung aufgrund ungültiger Eingaben oder eines erschöpften Kontingents wird der Auftrag nicht automatisch wiederholt.
 
 ## SMS über Symcon
 
@@ -201,9 +215,9 @@ Die Voltwerte bleiben unabhängig von den Prozentgrenzen. Bestehende Melder werd
 
 ## Texte pro Ausgabe
 
-Unter **Nachrichtenkanäle** sind alle fünf Kanäle verfügbar. Beim Bearbeiten eines Melders erscheinen nur eingerichtete Kanäle. Bereits eingeschaltete Ausgaben bleiben bei fehlender Konfiguration sichtbar, damit du sie korrigieren oder ausschalten kannst. Jeder Kanal hat einen eigenen, zunächst eingeklappten Bereich. Die Überschrift zeigt **Aktiv** oder **Aus**. Bei Push, Voice Monkey, E-Mail und SMS siehst du zusätzlich die Anzahl der ausgewählten Ziele. **Keine Auswahl** bedeutet, dass noch ein Ziel fehlt. Bei **Auswahl prüfen** ist ein gespeichertes Ziel nicht mehr verfügbar.
+Unter **Nachrichtenkanäle** sind alle sechs Kanäle verfügbar. Beim Bearbeiten eines Melders erscheinen nur eingerichtete Kanäle. Bereits eingeschaltete Ausgaben bleiben bei fehlender Konfiguration sichtbar, damit du sie korrigieren oder ausschalten kannst. Jeder Kanal hat einen eigenen, zunächst eingeklappten Bereich. Die Überschrift zeigt **Aktiv** oder **Aus**. Bei Push, Voice Monkey, E-Mail und SMS siehst du zusätzlich die Anzahl der ausgewählten Ziele. **Keine Auswahl** bedeutet, dass noch ein Ziel fehlt. Bei **Auswahl prüfen** ist ein gespeichertes Ziel nicht mehr verfügbar.
 
-Die Reihenfolge bleibt immer gleich, auch nach dem erneuten Öffnen des Melders. Auf Push folgen LaMetric, Voice Monkey, E-Mail und SMS. Die Überschriften aktualisieren sich direkt beim Bearbeiten. Klappe einen Kanal auf, um ihn ein- oder auszuschalten, Texte und Empfänger zu bearbeiten oder eine Testnachricht zu senden. Nur Push hat eine Meldungsart und einen Ton. LaMetric, Voice Monkey, E-Mail und SMS haben je einen eigenen Text und eine optionale Entwarnung. Ohne Entwarnungstext bleibt der jeweilige Kanal bei Rückkehr in den Normalzustand still.
+Die Reihenfolge bleibt immer gleich, auch nach dem erneuten Öffnen des Melders. Auf Push folgen LaMetric, Voice Monkey, E-Mail, SMS und Pushover. Die Überschriften aktualisieren sich direkt beim Bearbeiten. Klappe einen Kanal auf, um ihn ein- oder auszuschalten, Texte und Empfänger zu bearbeiten oder eine Testnachricht zu senden. Die Meldungsart gehört zu Push. Für Push, LaMetric und Pushover kannst du eigene Töne wählen. Jeder Kanal hat einen eigenen Text und eine optionale Entwarnung. Ohne Entwarnungstext bleibt der jeweilige Kanal bei Rückkehr in den Normalzustand still.
 
 Jeder Kanal hat eigene editierbare Felder. Neue Melder verwenden für Push `{meldung}`, für LaMetric `{kurztext}` und für Voice Monkey `{ansage}`. Du kannst jede Vorlage mit eigenem Text kombinieren oder ganz ersetzen. Bereits eingetragene Vorlagen wie `{titel}. {nachricht}` übernehmen weiterhin den Push-Text ohne Meldungsart. Für die neuen Texte ersetze diese Vorlage durch den gewünschten Platzhalter. Eine leere Entwarnung bleibt stumm.
 
@@ -230,16 +244,17 @@ Unter **Gerätebezeichnung** kannst du den automatisch aus dem Objektpfad ermitt
 | Voice Monkey | Die aktuelle Solarleistung beträgt 3400 Watt. | Die Ansage verwendet ausgeschriebene Einheiten für bekannte Messwerte. |
 | E-Mail | Aussentemperatur · 24 °C | Bei der Standardvorlage `{meldung}` folgen der aus dem Objektpfad ermittelte Standort, falls bekannt, und der Zeitpunkt der Ausgabe. |
 | SMS | Waschmaschine fertig um 18:42 Uhr | Die Standardvorlage `{kurztext}` ergänzt bei Fertigmeldern die bekannte Endzeit und bei Batterien die Restladung oder Spannung. |
+| Pushover | Fenster Ankleide geöffnet | Der Titel verwendet `{titel}`, die Nachricht `{meldung}`. |
 
 Eigene Texte bleiben erhalten. Für natürlich klingende Ansagen kannst du die Gerätebezeichnung im Melder anpassen. Bei Warnmeldungen bleibt der vom Sensor gemeldete Zustand entscheidend. Die Textvorlagen ändern weder Auslöser noch Versandziele.
 
 ## Live-Vorschau und Platzhalter
 
-Löschst du den Nachrichtentext eines Kanals vollständig, setzt das InfoCenter die Standardvorlage wieder ins Feld ein. Die Vorschau direkt darunter zeigt die formatierte Meldung. Push und E-Mail verwenden `{meldung}`, LaMetric und SMS `{kurztext}` und Voice Monkey `{ansage}`. Beim Versand werden die Werte neu ermittelt. Eigene Texte in anderen Kanälen bleiben erhalten. Leere Entwarnungen bleiben ausgeschaltet.
+Löschst du den Nachrichtentext eines Kanals vollständig, setzt das InfoCenter die Standardvorlage wieder ins Feld ein. Die Vorschau direkt darunter zeigt die formatierte Meldung. Push, E-Mail und Pushover verwenden `{meldung}`, LaMetric und SMS `{kurztext}` und Voice Monkey `{ansage}`. Beim Versand werden die Werte neu ermittelt. Eigene Texte in anderen Kanälen bleiben erhalten. Leere Entwarnungen bleiben ausgeschaltet.
 
 Die Spalte **Nachrichtenkanäle** zeigt pro Melder alle eingeschalteten Ausgaben, zum Beispiel **Push · Voice Monkey · E-Mail**. **Nur Kachel** steht für eine Gruppenanzeige ohne Versand. **Keine Ausgabe** bedeutet, dass weder eine Gruppe noch ein Kanal gewählt ist. Die Spalte **Aktiv** zeigt separat, ob der Melder aktiv ist.
 
-Die Spalte **Nachricht** zeigt beim Öffnen, Hinzufügen und Bearbeiten den Text mit dem aktuellen Variablenwert. Bei mehreren Ausgaben hat Push Vorrang, danach folgen LaMetric, Voice Monkey, E-Mail und SMS. Bei reiner Listenanzeige siehst du den Nachrichtentext des Melders. Im Editor bleiben alle Platzhalter erhalten. Die Tabelle aktualisiert sich nicht bei jeder Sensoränderung.
+Die Spalte **Nachricht** zeigt beim Öffnen, Hinzufügen und Bearbeiten den Text mit dem aktuellen Variablenwert. Bei mehreren Ausgaben hat Push Vorrang, danach folgen LaMetric, Voice Monkey, E-Mail, SMS und Pushover. Bei reiner Listenanzeige siehst du den Nachrichtentext des Melders. Im Editor bleiben alle Platzhalter erhalten. Die Tabelle aktualisiert sich nicht bei jeder Sensoränderung.
 
 | Platzhalter | Beispiel oder Bedeutung |
 | --- | --- |
@@ -255,13 +270,13 @@ Die Spalte **Nachricht** zeigt beim Öffnen, Hinzufügen und Bearbeiten den Text
 | `{datum}`, `{zeit}` | Aktuelles Datum und Uhrzeit |
 | `{startzeit}`, `{endzeit}`, `{laufzeit}` | Zeiten bei Fertigmeldern |
 
-Unter jeder aktivierten Ausgabe erscheint beim Öffnen und Bearbeiten des Melders die Vorschau mit dem aktuellen Variablenwert. Sobald Symcon eine Feldänderung meldet, aktualisiert sich die Vorschau automatisch. Dabei wird nichts verschickt. **Verfügbare Platzhalter** zeigt die Ersetzungen für diesen Kanal. Für LaMetric, Voice Monkey, E-Mail und SMS stehen zusätzlich der aufgelöste Push-Titel `{titel}` und der Push-Text `{nachricht}` zur Verfügung. Die Vorschau berücksichtigt die automatische Textbildung, die Zustandsbezeichnungen und die Längenbegrenzung für Push.
+Unter jeder aktivierten Ausgabe erscheint beim Öffnen und Bearbeiten des Melders die Vorschau mit dem aktuellen Variablenwert. Sobald Symcon eine Feldänderung meldet, aktualisiert sich die Vorschau automatisch. Dabei wird nichts verschickt. **Verfügbare Platzhalter** zeigt die Ersetzungen für diesen Kanal. Für LaMetric, Voice Monkey, E-Mail, SMS und Pushover stehen zusätzlich der aufgelöste Push-Titel `{titel}` und der Push-Text `{nachricht}` zur Verfügung. Die Vorschau berücksichtigt die automatische Textbildung, die Zustandsbezeichnungen und die Längenbegrenzung für Push.
 
 Auch die Entwarnung verwendet zur Vorschau den aktuellen Wert. Der spätere Zustand wird nicht simuliert. Die Vorschau sendet nichts. Bei einer Änderung am Sensor den Dialog erneut öffnen oder ein Textfeld bearbeiten, um den Wert neu einzulesen.
 
 ## Testversand
 
-Beim Bearbeiten eines Melders steht direkt unter jeder Entwarnung ein eigener Testbutton. **Push testen**, **LaMetric testen**, **Testansage senden**, **E-Mail testen** und **SMS testen** verwenden den aktuellen Variablenwert und die Eingaben im offenen Dialog. Du kannst auch einen neuen Melder vor **OK** und **Übernehmen** testen. Der Test berücksichtigt die aktuellen Schalter für Lautsprecher, SMTP-Instanzen und SMS-Empfänger sowie bei LaMetric das Icon, den Ton und die Durchläufe. Jeder Test sendet nur über diesen Kanal. Die globale Einrichtung der Kanäle und ihrer verfügbaren Ziele muss bereits gespeichert sein.
+Beim Bearbeiten eines Melders steht direkt unter jeder Entwarnung ein eigener Testbutton. **Push testen**, **LaMetric testen**, **Testansage senden**, **E-Mail testen**, **SMS testen** und **Pushover testen** verwenden den aktuellen Variablenwert und die Eingaben im offenen Dialog. Du kannst auch einen neuen Melder vor **OK** und **Übernehmen** testen. Der Test berücksichtigt die aktuellen Schalter für Lautsprecher, SMTP-Instanzen und SMS-Empfänger sowie bei LaMetric das Icon, den Ton und die Durchläufe. Jeder Test sendet nur über diesen Kanal. Die globale Einrichtung der Kanäle und ihrer verfügbaren Ziele muss bereits gespeichert sein.
 
 Bei „Fenster geöffnet“ bedeutet Entwarnung, dass die Bedingung nicht mehr erfüllt ist. Das ist normalerweise beim Schliessen der Fall. Auch ein Wechsel auf „Gekippt“ kann die Bedingung beenden. Die Entwarnung wird nur nach erfolgreicher Meldung und mit eingetragenem Entwarnungstext gesendet.
 
@@ -269,7 +284,7 @@ Der Test funktioniert auch bei deaktivierten Meldern. Er überspringt die Auslö
 
 ## Nachrichtenkanäle
 
-Unten im Menü **Nachrichtenkanäle** richtest du **Push**, **LaMetric**, **Voice Monkey**, **E-Mail** und **SMS** unabhängig voneinander ein. Wähle je Melder einen, mehrere oder keinen Kanal. Für eine reine Anzeige in der Kachel reicht eine Gruppe. Nur für Push brauchst du eine Visualisierung. Das InfoCenter spricht LaMetric und Voice Monkey direkt über PHP cURL an. E-Mail und SMS nutzen die eingerichteten Symcon-Instanzen.
+Unten im Menü **Nachrichtenkanäle** richtest du **Push**, **LaMetric**, **Voice Monkey**, **E-Mail**, **SMS** und **Pushover** unabhängig voneinander ein. Wähle je Melder einen, mehrere oder keinen Kanal. Für eine reine Anzeige in der Kachel reicht eine Gruppe. Nur für Push brauchst du eine Visualisierung. Das InfoCenter spricht LaMetric, Voice Monkey und Pushover direkt über PHP cURL an. E-Mail und SMS nutzen die eingerichteten Symcon-Instanzen.
 
 1. **LaMetric TIME** — Nur die IP-Adresse des Geräts eingeben, z. B. `192.168.1.50`. Das InfoCenter ergänzt Protokoll, Port und Pfad automatisch. Den API-Schlüssel im separaten Feld eintragen und **Schlüssel prüfen** wählen. Nur in einem vertrauenswürdigen lokalen Netz verwenden, da die Übertragung unverschlüsselt erfolgt. [Lokale LaMetric-API](https://lametric-documentation.readthedocs.io/en/latest/guides/first-steps/first-local-notification.html)
    Beim Bearbeiten eines Melders unter **LaMetric → Icon** zeigt **Automatisch** den aktuellen Vorschlag. Auch bestehende Melder verwenden diese Voreinstellung. Zum Beispiel bekommen Batterien ein Batteriesymbol, Wassersensoren einen Tropfen und Intervallmeldungen zur Solarleistung eine Sonne. Du kannst stattdessen eines von zwölf eingebetteten Symbolen auswählen, **Ohne Icon** wählen oder über **Eigene LaMetric-ID** die [Icon-Galerie](https://developer.lametric.com/icons) öffnen. Gib die ID mit `i` für ein Standbild oder `a` für eine Animation ein. Eine reine Zahl gilt als Standbild. Die Live-Vorschau zeigt das Icon neben dem aktuellen Text. Eingebaute Icons funktionieren offline. Für eine eigene ID lädt der Symcon-Server das Vorschaubild über HTTPS von developer.lametric.com. Dabei übermittelt er nur die Icon-ID, keine Meldung oder Zugangsdaten. Ist das Bild nicht verfügbar, zeigt die Vorschau die ID und den Text. Die Vorschau simuliert keine Laufschrift.
@@ -286,7 +301,7 @@ Unten im Menü **Nachrichtenkanäle** richtest du **Push**, **LaMetric**, **Voic
 
    **Schlüssel prüfen** liest nur den [LaMetric-Gerätestatus](https://lametric-documentation.readthedocs.io/en/latest/reference-docs/device-state.html). **Testnachricht senden** zeigt eine Nachricht auf LaMetric an. **Testansage senden** spricht auf dem markierten Lautsprecher. Beide Tests sind unabhängig von Meldern.
 
-3. Übernehmen und den Melder öffnen. Jede konfigurierte Ausgabe hat einen eigenen Schalter. Push, LaMetric, Sprache, E-Mail und SMS lassen sich frei kombinieren. Nur Push benötigt eine Ziel-Visu. Beispiel Waschmaschine: Gruppe **Fertigmelder**, Push einschalten, **Auf LaMetric anzeigen** und **Über Voice Monkey ansagen** aktivieren.
+3. Übernehmen und den Melder öffnen. Jede konfigurierte Ausgabe hat einen eigenen Schalter. Push, LaMetric, Sprache, E-Mail, SMS und Pushover lassen sich frei kombinieren. Nur Push benötigt eine Ziel-Visu. Beispiel Waschmaschine: Gruppe **Fertigmelder**, Push einschalten, **Auf LaMetric anzeigen** und **Über Voice Monkey ansagen** aktivieren.
 4. Teste die gewünschte Ausgabe direkt im Melder. Der Test versendet eine echte Nachricht. Eine Bestätigung von Voice Monkey bedeutet, dass der Dienst die Ansage angenommen hat.
 
 ### Voice Monkey V3 ist verbunden, aber es bleibt still
@@ -329,9 +344,9 @@ Für negative Werte das normale Minuszeichen eingeben, etwa `-15`. **Ein/Aus** g
 
 ## Versandwarteschlange
 
-Automatische Nachrichten für Push, LaMetric, Voice Monkey, E-Mail und SMS werden mit dem Text und Messwert zum Zeitpunkt des Ereignisses vorgemerkt. Ein eigener Timer arbeitet die Aufträge der Instanz nacheinander ab. Während ein Dienst antwortet, kann das InfoCenter weitere Ereignisse erfassen. Eine langsame Antwort kann die folgenden Ausgaben verzögern. Die Testbuttons senden direkt und zeigen das Ergebnis sofort an.
+Automatische Nachrichten für Push, LaMetric, Voice Monkey, E-Mail, SMS und Pushover werden mit dem Text und Messwert zum Zeitpunkt des Ereignisses vorgemerkt. Ein eigener Timer arbeitet die Aufträge der Instanz nacheinander ab. Während ein Dienst antwortet, kann das InfoCenter weitere Ereignisse erfassen. Eine langsame Antwort kann die folgenden Ausgaben verzögern. Die Testbuttons senden direkt und zeigen das Ergebnis sofort an.
 
-Vor dem Versand prüft das InfoCenter, ob der Melder mit seinem Ziel noch unverändert aktiv ist und die Zusatzbedingungen erfüllt sind. Andernfalls entfällt der Auftrag. Wenn ein Ziel ausfällt, bleiben die anderen Aufträge erhalten. Bei weiterhin anstehender Meldung prüft das InfoCenter nach fünf Minuten einen erneuten Versuch für das fehlgeschlagene Ziel. Fehler stehen im Symcon-Log.
+Vor dem Versand prüft das InfoCenter, ob der Melder mit seinem Ziel noch unverändert aktiv ist und die Zusatzbedingungen erfüllt sind. Andernfalls entfällt der Auftrag. Wenn ein Ziel ausfällt, bleiben die anderen Aufträge erhalten. Bei vorübergehenden Fehlern und weiterhin anstehender Meldung prüft das InfoCenter nach fünf Minuten einen erneuten Versuch für das fehlgeschlagene Ziel. Fehler stehen im Symcon-Log.
 
 Pro Instanz können bis zu 1.000 Aufträge warten. Ist die Warteschlange voll, protokolliert das InfoCenter den Fehler. Wartende Aufträge bleiben bei einem regulären Neustart erhalten. Einen bereits begonnenen Versand wiederholt das InfoCenter nach einem Abbruch nicht automatisch, damit beispielsweise eine SMS nicht doppelt berechnet wird.
 
@@ -340,6 +355,10 @@ Pro Instanz können bis zu 1.000 Aufträge warten. Ist die Warteschlange voll, p
 `php -n tests/test.php` prüft die Melderlogik mit simulierten Symcon-Funktionen ohne Nachrichtenversand. Die Tests ersetzen keinen Praxistest in der Konsole und auf dem Endgerät.
 
 ## Versionsverlauf
+
+### In Entwicklung
+
+Pushover als sechster Nachrichtenkanal mit Schlüsselprüfung, Vorschau und Testversand.
 
 ### 1.0 – Initiale Version (Beta)
 

@@ -640,6 +640,7 @@ class OutputTest extends InfoCenter {
     protected function sendJSON(string $url, array $headers, array $payload): array {
         $this->requests[]=[$url,$headers,$payload];
         if (!$this->accept) return ['success'=>false,'error'=>'test-secret'];
+        if (str_starts_with($url,'https://api.pushover.net/1/')) return ['status'=>1];
         return ['success'=>isset($payload['speech']) ? true : ['id'=>'42']];
     }
 }
@@ -680,7 +681,7 @@ check(!$m->requests && str_contains($result,'HTTPS') && str_contains($result,'Sc
 $links=[];
 $sections=array_slice($form['elements'],3);
 array_walk_recursive($sections,function($v,$k) use (&$links){if($k==='onClick' && str_starts_with($v,"echo 'https://")) $links[]=$v;});
-check($links===["echo 'https://developer.lametric.com/';","echo 'https://app.voicemonkey.io/speakers';","echo 'https://voicemonkey.io/pricing';"],'Herstellerlinks ohne Zugangsdaten');
+check($links===["echo 'https://developer.lametric.com/';","echo 'https://app.voicemonkey.io/speakers';","echo 'https://voicemonkey.io/pricing';","echo 'https://pushover.net/';","echo 'https://pushover.net/apps/build';"],'Herstellerlinks ohne Zugangsdaten');
 
 class SpeakerTest extends OutputTest {
     public array $reply=[];
@@ -719,7 +720,7 @@ check(str_contains($m->TestOutput(true),'markieren') && count($m->requests)===6,
 
 $channels=$form['elements'][3];
 $panel=$channels['items'][3]['items'];
-check($channels['caption']==='Nachrichtenkanäle' && !$channels['expanded'] && array_column(array_slice($channels['items'],1),'caption')===['Push','LaMetric','Voice Monkey','E-Mail (SMTP)','SMS'],'Fünf gleichwertige Kanäle am Ende des Formulars');
+check($channels['caption']==='Nachrichtenkanäle' && !$channels['expanded'] && array_column(array_slice($channels['items'],1),'caption')===['Push','LaMetric','Voice Monkey','E-Mail (SMTP)','SMS','Pushover'],'Sechs gleichwertige Kanäle am Ende des Formulars');
 check($channels['items'][1]['items'][0]['name']==='Targets' && !str_contains(json_encode($form),'optional'),'Globale Push-Ziele im Push-Bereich und klare Beschriftungen');
 check(!in_array('VoiceToken',array_column($channels['items'][2]['items'],'name')) && !in_array('LaMetricKey',array_column($panel,'name')),'Getrennte Ausgabebereiche');
 $list=array_column(array_filter($panel,fn($f)=>($f['name']??'')==='VoiceSpeakers'),null,'name')['VoiceSpeakers'];
@@ -1059,8 +1060,8 @@ foreach (['Body'=>'Push','DisplayText'=>'Display','SpeechText'=>'Speech'] as $ke
     check(str_contains($editorModule->fields['Preview'.$channel],"Heute ist's Offen"),'Dialog mit Teiländerung '.$channel);
     check(!isset($dialog['Refresh'.$channel]),'Automatische Vorschau ohne Schaltfläche '.$channel);
 }
-$templates=['Body'=>['Push','{meldung}'],'DisplayText'=>['Display','{kurztext}'],'SpeechText'=>['Speech','{ansage}'],'MailText'=>['Mail','{meldung}'],'SMSText'=>['SMS','{kurztext}']];
-$allChannels=['AutoPush'=>true,'ToMail'=>true,'ToSMS'=>true]+$row;
+$templates=['Body'=>['Push','{meldung}'],'DisplayText'=>['Display','{kurztext}'],'SpeechText'=>['Speech','{ansage}'],'MailText'=>['Mail','{meldung}'],'SMSText'=>['SMS','{kurztext}'],'PushoverText'=>['Pushover','{meldung}']];
+$allChannels=['ToPushover'=>true,'AutoPush'=>true,'ToMail'=>true,'ToSMS'=>true]+$row;
 $standard=$open($allChannels);
 foreach ($templates as $key=>[$channel,$template]) {
     $custom=$open([$key=>'Eigener Text']+$allChannels);
@@ -1790,6 +1791,22 @@ $editorModule->Tick();
 $editorModule->Tick();
 check(count($smsOut)===1 && count($mailOut)===1 && count($out)===1 && count($editorModule->requests)===2 && count($editorModule->tile['groups'][0]['items'])===1,'Alle fünf Kanäle gemeinsam, eine Gruppenzeile');
 
+$six=clone $editorModule;
+$six->settings+=['PushoverToken'=>str_repeat('T',30),'PushoverUser'=>str_repeat('U',30)];
+$six->rules[0]['ToPushover']=true;
+$six->ApplyChanges();
+$six->Tick();
+check(count($six->requests)===3 && count($smsOut)===1 && count($mailOut)===1 && count($out)===1,
+    'Nachträglich aktiviertes Pushover wiederholt bestehende fünf Ausgaben nicht');
+$six->history='{}';
+$six->requests=$smsOut=$mailOut=$out=[];
+$six->ApplyChanges();
+$six->Tick();
+$six->Tick();
+check(count($six->requests)===3 && $six->requests[2][0]==='https://api.pushover.net/1/messages.json'
+    && count($smsOut)===1 && count($mailOut)===1 && count($out)===1 && count($six->tile['groups'][0]['items'])===1,
+    'Sechs Kanäle zusammen, jeder einmal und eine Kachelmeldung');
+
 function PZST_PushChanged(int $id,bool $push,bool $display,bool $speech): void {
     $GLOBALS['editorModule']->PushChanged($push,$display,$speech);
 }
@@ -1838,12 +1855,12 @@ $editorModule=$originalModule;
 $panelRow=['AutoPush'=>false,'ToLaMetric'=>false,'VoiceTarget2'=>'office']+$editorModule->rules[0];
 $rawEditor=json_decode($editorModule->RuleEditor(json_encode($panelRow)),true);
 $panels=array_values(array_filter($rawEditor,fn($f)=>str_starts_with($f['name'],'Channel')));
-check(array_column($panels,'name')===['ChannelPush','ChannelDisplay','ChannelSpeech','ChannelMail','ChannelSMS'],'Feste Reihenfolge auch bei inaktivem Push und LaMetric');
-check(array_column($panels,'caption')===['Push · Aus','LaMetric · Aus','Voice Monkey · Aktiv · 2 Lautsprecher','E-Mail · Aktiv · 1 SMTP-Instanz','SMS · Aktiv · 1 Empfänger'],'Kanalstatus und Empfängerzahl im Titel');
+check(array_column($panels,'name')===['ChannelPush','ChannelDisplay','ChannelSpeech','ChannelMail','ChannelSMS','ChannelPushover'],'Feste Reihenfolge auch bei inaktivem Push und LaMetric');
+check(array_column($panels,'caption')===['Push · Aus','LaMetric · Aus','Voice Monkey · Aktiv · 2 Lautsprecher','E-Mail · Aktiv · 1 SMTP-Instanz','SMS · Aktiv · 1 Empfänger','Pushover · Aus'],'Kanalstatus und Empfängerzahl im Titel');
 foreach ($panels as $panel) {
     $key=substr($panel['name'],7);
     $items=array_column($panel['items'],'name');
-    check($panel['visible'] && !$panel['expanded'] && $panel['type']==='ExpansionPanel' && $panel['items'][0]['type']==='CheckBox'
+    check($panel['visible']===($key!=='Pushover') && !$panel['expanded'] && $panel['type']==='ExpansionPanel' && $panel['items'][0]['type']==='CheckBox'
         && in_array('Test'.$key,$items) && in_array($key==='Display'?'PreviewDisplayRow':'Preview'.$key,$items) && in_array('Placeholders'.$key,$items),'Geschlossener Bereich mit Schalter, Vorschau und Test '.$key);
 }
 $reopened=json_decode($editorModule->RuleEditor(json_encode(['AutoPush'=>true,'ToSMS'=>false,'ToVoiceMonkey'=>false]+$panelRow)),true);
@@ -1864,7 +1881,7 @@ check($editorModule->fields['GatePanel']==='Zusatzbedingungen · 2','Anzahl der 
 $editorModule=new OutputTest();
 $editorModule->targets=[];
 $d=$open(['Source'=>1,'AutoPush'=>false]);
-foreach (['Push','Display','Speech','Mail','SMS'] as $key) {
+foreach (['Push','Display','Speech','Mail','SMS','Pushover'] as $key) {
     check(!$d['Channel'.$key]['visible'],'Nicht eingerichtetes Panel ausblenden '.$key);
 }
 
@@ -1982,7 +1999,7 @@ foreach ($exampleRows as $case) {
     $fixture[9501]=['ObjectName'=>$path];
     $samples[9501]=['VariableType'=>is_bool($value)?0:1,'VariableUpdated'=>1,'VariablePresentation'=>['SUFFIX'=>$case[5]??'','OPTIONS'=>isset($case[6])?[['Value'=>$value,'Caption'=>$case[6]]]:[]]];
     $rule=$changes+['GroupName'=>$group,'Source'=>9501,'Op'=>'Ein']+$exampleDefaults;
-    foreach (['Push'=>2,'LaMetric'=>-1,'Voice Monkey'=>-2,'E-Mail'=>-3,'SMS'=>-4] as $channel=>$target) {
+    foreach (['Push'=>2,'LaMetric'=>-1,'Voice Monkey'=>-2,'E-Mail'=>-3,'SMS'=>-4,'Pushover'=>-5] as $channel=>$target) {
         $rule['Target']=$target;
         [, $body, $heading, $external]=$renderExample->invoke($exampleModule,$rule,$rule['Body'],$value,false);
         $examples[$kind][$channel]=match ($channel) {
@@ -2001,7 +2018,7 @@ check($examples['Messwert']['Voice Monkey']==='Die Aussentemperatur beträgt 24 
 check($examples['Fertigmelder']['SMS']==='Waschmaschine fertig um 18:42 Uhr' && $examples['Fertigmelder']['LaMetric']==='Waschmaschine fertig','Fertigzeit in der SMS und Kurztext auf LaMetric');
 check($examples['Schalter']['Voice Monkey']==='Das Kellerlicht wurde eingeschaltet.' && $examples['Eigene Gruppe']['SMS']==='Lueftungsanlage · Automatik','Schalter und eigene Gruppen');
 foreach ($examples as $kind=>$channels) {
-    check(count($channels)===5 && str_contains($channels['E-Mail'],'Standort · ') && str_contains($channels['E-Mail'],'Zeitpunkt · ') && !str_contains(implode('',$channels),'{'),'Vollständige Kanaltexte für '.$kind);
+    check(count($channels)===6 && str_contains($channels['E-Mail'],'Standort · ') && str_contains($channels['E-Mail'],'Zeitpunkt · ') && !str_contains(implode('',$channels),'{'),'Vollständige Kanaltexte für '.$kind);
 }
 $rule['Title']='Mein Titel';
 $rule['Body']='Mein Push';
@@ -2009,7 +2026,8 @@ $rule['DisplayText']='Meine Uhr';
 $rule['SpeechText']='Meine Ansage';
 $rule['MailText']='Meine Mail';
 $rule['SMSText']='Meine SMS';
-foreach ([2=>'Mein Push',-1=>'Meine Uhr',-2=>'Meine Ansage',-3=>'Meine Mail',-4=>'Meine SMS'] as $target=>$expected) {
+$rule['PushoverText']='Mein Pushover';
+foreach ([2=>'Mein Push',-1=>'Meine Uhr',-2=>'Meine Ansage',-3=>'Meine Mail',-4=>'Meine SMS',-5=>'Mein Pushover'] as $target=>$expected) {
     $rule['Target']=$target;
     $rendered=$renderExample->invoke($exampleModule,$rule,$rule['Body'],1,false);
     check($rendered[$target===2?1:3]===$expected,'Eigener Text unverändert für Ziel '.$target);
@@ -2302,6 +2320,82 @@ check($q->outbox!=='[]','Versand bei erfüllter Bedingung vorgemerkt');
 $values[5]=false;
 $q->DeliverNext();
 check(count($out)===5 && $q->outbox==='[]','Zusatzbedingung vor Versand nochmals prüfen');
+
+// Pushover: only simulated HTTPS calls, including the unsaved global and per-channel dialogs.
+function PZST_CheckPushover(int $id,bool $send,string $token,string $user): string {
+    return $GLOBALS['editorModule']->CheckPushover($send,$token,$user);
+}
+$previousModule=$editorModule;
+$editorModule=new class extends SpeakerTest {
+    public array $errors=[];
+    function LogMessage($text,$level) { $this->errors[]=$text; }
+};
+$po=$editorModule;
+$po->targets=[];
+$po->reply=['status'=>1];
+$poInputs=['PushoverToken'=>str_repeat('aB1',10),'PushoverUser'=>str_repeat('Cd2',10)];
+$poForm=json_decode($po->GetConfigurationForm(),true)['elements'][3]['items'][6]['items'];
+check($poForm[1]['type']==='PasswordTextBox' && $poForm[2]['type']==='PasswordTextBox','Pushover-Schlüssel maskiert');
+$poButtons=$poForm[3]['items'];
+check(str_contains($runEditor($poButtons[0]['onClick'],$poInputs),'gültig') &&
+    $po->requests[0]===['https://api.pushover.net/1/users/validate.json',['Content-Type: application/json'],
+    ['token'=>$poInputs['PushoverToken'],'user'=>$poInputs['PushoverUser']]],'Globale Pushover-Prüfung ohne Versand vor Übernehmen');
+check(str_contains($runEditor($poButtons[1]['onClick'],$poInputs),'angenommen') &&
+    $po->requests[1][0]==='https://api.pushover.net/1/messages.json' && $po->requests[1][2]['priority']===0,'Globale Testnachricht vor Übernehmen');
+check(str_contains($po->CheckPushover(false,'bad',''),'30') && count($po->requests)===2,'Ungültige Schlüssel lokal abweisen');
+$po->settings=$poInputs;
+$po->requests=[];
+$poRule=['Enabled'=>true,'Source'=>1,'Op'=>'Ein','AutoPush'=>false,'ToPushover'=>true,
+    'PushoverTitle'=>'Zuhause','PushoverText'=>'Tür {wert}','PushoverClear'=>'Tür wieder zu','PushoverSound'=>'siren','PushoverPriority'=>1];
+$values[1]=true;
+$poDialog=$open($poRule);
+check($poDialog['ChannelPushover']['visible'] && $poDialog['ChannelPushover']['caption']==='Pushover · Aktiv' &&
+    str_contains($poDialog['PreviewPushover']['caption'],'Tür Ein') && str_contains($poDialog['ClearPreviewPushover']['caption'],'Tür wieder zu'),'Pushover mit Live-Vorschau und Entwarnung ohne Visu');
+$runEditor($poDialog['PushoverText']['onChange'],['PushoverText'=>'Neu {wert}']);
+check(str_contains($po->fields['PreviewPushover'],'Neu Ein'),'Aktuelle Pushover-Eingabe in der Vorschau');
+$poResult=$runEditor($poDialog['TestPushover']['onClick'],['PushoverTitle'=>'Testtitel','PushoverText'=>'Neu {wert}','PushoverSound'=>'bike','PushoverPriority'=>0,'AutoPush'=>true]);
+$sent=$po->requests[0][2];
+check(str_contains($poResult,'angenommen') && $sent['title']==='TEST – Testtitel' && $sent['message']==='Neu Ein' &&
+    $sent['sound']==='bike' && $sent['priority']===0 && !$po->rules,'Nur Pushover mit ungespeicherten Einstellungen testen');
+$po->TestChannel('Pushover',json_encode(['PushoverText'=>str_repeat('ü',1030),'PushoverTitle'=>str_repeat('a',300),'PushoverPriority'=>-1]+$poRule));
+$sent=$po->requests[1][2];
+check($sent['title']==='TEST – '.str_repeat('a',243) && $sent['message']===str_repeat('ü',1024) && !isset($sent['sound']),'UTF-8-Limits und leise Priorität');
+$po->rules=[$poRule];
+$po->autoDrain=false;
+$po->ApplyChanges();
+$po->Tick();
+$po->Tick();
+$poList=json_decode($po->GetConfigurationForm(),true)['elements'][0]['values'][0];
+check($poList['ChannelPreview']==='Pushover' && $poList['MessagePreview']==='Tür Ein','Pushover in der Melderliste');
+check($po->status===102 && count(json_decode($po->outbox,true))===1 && !str_contains($po->outbox,$poInputs['PushoverUser']) &&
+    !str_contains($po->outbox,$poInputs['PushoverToken']),'Pushover ohne Duplikate oder Schlüssel in der Warteschlange');
+$po->DeliverNext();
+$sent=$po->requests[2][2];
+check($sent['message']==='Tür Ein' && $sent['priority']===1 && $sent['sound']==='siren','Automatischer Pushover-Versand mit Priorität und Ton');
+$values[1]=false;
+$po->Tick();
+$po->DeliverNext();
+$sent=$po->requests[3][2];
+check($sent['title']==='Entwarnung – Zuhause' && $sent['message']==='Tür wieder zu' && $sent['priority']===0 && !isset($sent['sound']),'Pushover-Entwarnung ohne erhöhte Priorität und Alarmton');
+$values[1]=true;
+$po->Tick();
+$po->settings['PushoverUser']=str_repeat('z',30);
+$po->DeliverNext();
+check(count($po->requests)===4,'Kein wartender Auftrag an einen neu gewählten Empfänger');
+$po->reply=['status'=>0,'errors'=>[$poInputs['PushoverToken']]];
+$values[1]=false;
+$po->ApplyChanges();
+$po->Tick();
+check($po->outbox==='[]','Neuer Empfänger erhält keine alte Entwarnung');
+$values[1]=true;
+$po->Tick();
+$po->DeliverNext();
+$po->Tick();
+check($po->errors && !str_contains(json_encode($po->errors),$poInputs['PushoverToken']) && !str_contains($po->history,'retry') && $po->outbox==='[]','API-Ablehnung ohne Schlüssel im Log oder automatische Wiederholung');
+$values[1]=false;
+$po->Tick();
+check($po->outbox==='[]','Keine Entwarnung für abgelehnte Pushover-Nachricht');
+$editorModule=$previousModule;
 
 $compact=new ReflectionMethod(InfoCenter::class,'pushTitle');
 $exact='Info – '.str_repeat('a',21).'ü';
