@@ -27,7 +27,7 @@ class IPSModuleStrict {
     public array $mailTargets = [];
     public array $targets = [['VisuID'=>2]];
     public array $terms=[];
-    function ReadPropertyString($k) {if ($k==='SMSTargets') return '[]'; if ($k==='MailTargets') return json_encode($this->mailTargets); if (str_ends_with($k,'Names')) return $this->terms[$k] ?? ''; return json_encode($k==='Targets' ? $this->targets : $this->rules);}
+    function ReadPropertyString($k) {if (str_starts_with($k,'Pushover')) return ''; if ($k==='SMSTargets') return '[]'; if ($k==='MailTargets') return json_encode($this->mailTargets); if (str_ends_with($k,'Names')) return $this->terms[$k] ?? ''; return json_encode($k==='Targets' ? $this->targets : $this->rules);}
     public array $limits=['LowPercent'=>20,'EmptyPercent'=>5];
     public array $volts=[];
     function ReadPropertyFloat($k) {
@@ -2335,21 +2335,28 @@ $po->targets=[];
 $po->reply=['status'=>1];
 $poInputs=['PushoverToken'=>str_repeat('aB1',10),'PushoverUser'=>str_repeat('Cd2',10)];
 $poForm=json_decode($po->GetConfigurationForm(),true)['elements'][3]['items'][6]['items'];
-check($poForm[1]['type']==='PasswordTextBox' && $poForm[2]['type']==='PasswordTextBox','Pushover-Schlüssel maskiert');
+check($poForm[1]['type']==='PasswordTextBox' && $poForm[2]['type']==='List' && !$poForm[2]['columns'][1]['visible'] && $poForm[2]['form'][1]['type']==='PasswordTextBox','Pushover-Konten mit verdeckten Schlüsseln');
+$poDraft=['PushoverAccounts'=>['UserKey'=>$poInputs['PushoverUser']],'PushoverToken'=>$poInputs['PushoverToken']];
 $poButtons=$poForm[3]['items'];
-check(str_contains($runEditor($poButtons[0]['onClick'],$poInputs),'gültig') &&
+check(str_contains($runEditor($poButtons[0]['onClick'],$poDraft),'gültig') &&
     $po->requests[0]===['https://api.pushover.net/1/users/validate.json',['Content-Type: application/json'],
     ['token'=>$poInputs['PushoverToken'],'user'=>$poInputs['PushoverUser']]],'Globale Pushover-Prüfung ohne Versand vor Übernehmen');
-check(str_contains($runEditor($poButtons[1]['onClick'],$poInputs),'angenommen') &&
+check(str_contains($runEditor($poButtons[1]['onClick'],$poDraft),'angenommen') &&
     $po->requests[1][0]==='https://api.pushover.net/1/messages.json' && $po->requests[1][2]['priority']===0,'Globale Testnachricht vor Übernehmen');
-check(str_contains($po->CheckPushover(false,'bad',''),'30') && count($po->requests)===2,'Ungültige Schlüssel lokal abweisen');
+check(str_contains($po->CheckPushover(false,'bad','invalid'),'30') && count($po->requests)===2,'Ungültige Schlüssel lokal abweisen');
 $po->settings=$poInputs;
 $po->requests=[];
 $poRule=['Enabled'=>true,'Source'=>1,'Op'=>'Ein','AutoPush'=>false,'ToPushover'=>true,
     'PushoverTitle'=>'Zuhause','PushoverText'=>'Tür {wert}','PushoverClear'=>'Tür wieder zu','PushoverSound'=>'siren','PushoverPriority'=>1];
 $values[1]=true;
+$po->rules=[$poRule];
+$legacyForm=json_decode($po->GetConfigurationForm(),true);
+$poRule=$legacyForm['elements'][0]['values'][0];
+$previous=$legacyForm['elements'][3]['items'][6]['items'][2]['values'][0];
+check($previous['AccountName']==='Bisheriges Konto' && !str_contains(json_encode($legacyForm),$poInputs['PushoverUser']),'Bisheriges Konto ohne Klartext in der Formularbeschreibung');
+$po->rules=[];
 $poDialog=$open($poRule);
-check($poDialog['ChannelPushover']['visible'] && $poDialog['ChannelPushover']['caption']==='Pushover · Aktiv' &&
+check($poDialog['ChannelPushover']['visible'] && $poDialog['ChannelPushover']['caption']==='Pushover · Aktiv · 1 Empfänger' &&
     str_contains($poDialog['PreviewPushover']['caption'],'Tür Ein') && str_contains($poDialog['ClearPreviewPushover']['caption'],'Tür wieder zu'),'Pushover mit Live-Vorschau und Entwarnung ohne Visu');
 $runEditor($poDialog['PushoverText']['onChange'],['PushoverText'=>'Neu {wert}']);
 check(str_contains($po->fields['PreviewPushover'],'Neu Ein'),'Aktuelle Pushover-Eingabe in der Vorschau');
@@ -2382,6 +2389,7 @@ $po->Tick();
 $po->settings['PushoverUser']=str_repeat('z',30);
 $po->DeliverNext();
 check(count($po->requests)===4,'Kein wartender Auftrag an einen neu gewählten Empfänger');
+unset($po->rules[0]['PushoverSelection']);
 $po->reply=['status'=>0,'errors'=>[$poInputs['PushoverToken']]];
 $values[1]=false;
 $po->ApplyChanges();
@@ -2395,6 +2403,61 @@ check($po->errors && !str_contains(json_encode($po->errors),$poInputs['PushoverT
 $values[1]=false;
 $po->Tick();
 check($po->outbox==='[]','Keine Entwarnung für abgelehnte Pushover-Nachricht');
+function PZST_PushoverChanged(int $id,string $targets): void {
+    $GLOBALS['editorModule']->PushoverChanged($targets);
+}
+$po->reply=['status'=>1];
+$po->settings=$poInputs;
+$values[1]=true;
+$secondUser=str_repeat('Q3G',10);
+$account2=['AccountName'=>'Familie','UserKey'=>$secondUser];
+$po->settings['PushoverAccounts']=json_encode([$previous,$account2]);
+$po->requests=[];
+$po->history='{}';
+$po->rules=[$poRule];
+$po->ApplyChanges();
+$po->Tick();
+$po->DeliverNext();
+check(count($po->requests)===1 && $po->requests[0][2]['user']===$poInputs['PushoverUser'],'Zusätzliches Konto erweitert den bisherigen Empfängerkreis nicht');
+$po->requests=[];
+$dialog=$open($poRule);
+$choices=$dialog['PushoverChoices']['items'];
+check(array_column($choices,'value')===[true,false] && array_column($choices,'caption')===['Bisheriges Konto','Familie'],'Konten namentlich am Melder auswählen');
+check(!str_contains(json_encode($dialog),$secondUser),'Keine Empfängerschlüssel in den Melder-Skripten');
+$firstName=$choices[0]['name'];
+$secondName=$choices[1]['name'];
+$runEditor($choices[1]['onChange'],[$firstName=>true,$secondName=>true]);
+check($po->fields['ChannelPushover']==='Pushover · Aktiv · 2 Empfänger','Pushover-Überschrift zählt die Auswahl');
+$both=['PushoverSelection'=>$po->fields['PushoverSelection']]+$poRule;
+$runEditor($dialog['TestPushover']['onClick'],[$firstName=>false,$secondName=>true]);
+check(count($po->requests)===1 && $po->requests[0][2]['user']===$secondUser,'Test vor Übernehmen nur an aktuell gewähltes Konto');
+$none=$runEditor($dialog['TestPushover']['onClick'],[$firstName=>false,$secondName=>false]);
+check(count($po->requests)===1 && str_contains($none,'auswählen'),'Keine Auswahl sendet nichts');
+$po->rules=[$both];
+$po->ApplyChanges();
+$po->Tick();
+$po->DeliverNext();
+check(count($po->requests)===2 && $po->requests[1][2]['user']===$secondUser && $po->outbox==='[]','Nur neu gewähltes Konto erhält aktive Meldung');
+$account2['AccountName']='Haus';
+$po->settings['PushoverAccounts']=json_encode([$account2,$previous]);
+$po->ApplyChanges();
+$po->Tick();
+check($po->outbox==='[]' && $open($both)['PushoverChoices']['items'][0]['value'],'Umbenennen und Sortieren behalten Zuordnung und Versandstatus');
+$values[1]=false;
+$po->Tick();
+check(count(json_decode($po->outbox,true))===2,'Separate Entwarnung je Konto');
+$po->settings['PushoverAccounts']=json_encode([['UserKey'=>str_repeat('N',30)]+$account2,$previous]);
+$po->ApplyChanges();
+$po->DeliverNext();
+$po->DeliverNext();
+check(count($po->requests)===3 && $po->requests[2][2]['user']===$poInputs['PushoverUser'] && $po->status===201,'Schlüsselwechsel stoppt nur das betroffene Ziel');
+$po->settings['PushoverAccounts']=json_encode([$account2,$account2,['AccountName'=>'Test','UserKey'=>'invalid']]);
+$errors=json_decode($po->GetConfigurationForm(),true)['actions'][0]['caption'];
+check(str_contains($errors,'bereits vorhanden') && str_contains($errors,'Group Key') && !str_contains($errors,$secondUser),'Doppelte und ungültige Konten ohne Ausgabe der Schlüssel melden');
+$po->settings['PushoverAccounts']='[]';
+$po->ApplyChanges();
+check($po->status===201 && !$open(['Source'=>1,'AutoPush'=>false])['ChannelPushover']['visible'],'Leere Kontoliste stellt gelöschten Altbestand nicht wieder her');
+$values[1]=true;
 $editorModule=$previousModule;
 
 $compact=new ReflectionMethod(InfoCenter::class,'pushTitle');

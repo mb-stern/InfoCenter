@@ -33,6 +33,7 @@ class InfoCenter extends IPSModuleStrict
         $this->RegisterPropertyString('VoiceToken', '');
         $this->RegisterPropertyString('PushoverToken', '');
         $this->RegisterPropertyString('PushoverUser', '');
+        $this->RegisterPropertyString('PushoverAccounts', '');
         $this->RegisterPropertyString('VoiceDevice', '');
         $this->RegisterPropertyString('VoiceSpeakers', '[]');
         $this->RegisterPropertyString('Targets', '[]');
@@ -371,6 +372,10 @@ class InfoCenter extends IPSModuleStrict
             // The new-row default must not activate legacy entries without a saved flag.
             $row['Enabled'] ??= false;
             $changed = $this->migrateRow($row) || $changed;
+            if (!empty($row['ToPushover']) && !isset($row['PushoverSelection'])) {
+                $row = $this->withRecipientSelections($row);
+                $changed = true;
+            }
             if (!empty($row['ToSMS']) && !isset($row['SMSGateway'])) {
                 $row['SMSGateway'] = $this->ReadPropertyInteger('SMSInstance');
                 $changed = true;
@@ -386,7 +391,7 @@ class InfoCenter extends IPSModuleStrict
                 $changed = true;
             }
             if (!empty($row['ToMail']) && !isset($row['MailSelection'])) {
-                $row = $this->withMailSelection($row);
+                $row = $this->withRecipientSelections($row);
                 $changed = true;
             }
             if ($this->restoreMessageTexts($row, $defaults)) {
@@ -413,7 +418,12 @@ class InfoCenter extends IPSModuleStrict
             $form['elements'][3]['items'][$index]['items'][0]['values'] = $this->instanceRows($kind);
         }
         $errors = $this->ruleErrors();
-        $errors = trim($errors . PHP_EOL . $this->smsRecipientErrors());
+        if ($this->ReadPropertyString('PushoverAccounts') === '') {
+            $accounts = &$form['elements'][3]['items'][6]['items'][2];
+            $accounts['loadValuesFromConfiguration'] = false;
+            $accounts['values'] = $this->pushoverRows();
+        }
+        $errors = trim($errors . PHP_EOL . $this->recipientErrors());
         $form['actions'][0]['visible'] = $errors !== '';
         $form['actions'][0]['caption'] = $errors;
         if ($changed) {
@@ -633,7 +643,7 @@ class InfoCenter extends IPSModuleStrict
     public function RuleEditor(string $Row): string
     {
         $defaults = $this->ruleDefaults();
-        $row = $this->withMailSelection(json_decode($Row, true, 512, JSON_THROW_ON_ERROR)) + $defaults;
+        $row = $this->withRecipientSelections(json_decode($Row, true, 512, JSON_THROW_ON_ERROR)) + $defaults;
         $this->restoreMessageTexts($row, $defaults);
         $this->applyGroupMode($row);
         $targets = [];
@@ -785,13 +795,15 @@ class InfoCenter extends IPSModuleStrict
                 'options'=>$this->gatewayOptions($draft)],
             ...$this->recipientCheckboxes('SMS', $draft, $sms)
         ]);
+        $position = array_search('ToPushover', array_column($form, 'name'), true);
+        array_splice($form, $position + 1, 0, $this->recipientCheckboxes('Pushover', $draft, $pushover));
         $buttons = [
             'Clear'=>['Push', 'Push testen', $Push, 'Testnachricht an die gespeicherten Ziel-Visus senden?'],
             'DisplayClear'=>['Display', 'LaMetric testen', $Display, 'Testnachricht auf LaMetric anzeigen?'],
             'SpeechClear'=>['Speech', 'Testansage senden', $Speech, 'Testansage an die in diesem Melder ausgewählten Lautsprecher senden?'],
             'MailClear'=>['Mail','E-Mail testen',$mail,'Testmail über die hier eingeschalteten SMTP-Instanzen senden?'],
             'SMSClear'=>['SMS','SMS testen',$sms,'Kostenpflichtige Test-SMS an alle hier eingeschalteten Empfänger senden?'],
-            'PushoverClear'=>['Pushover','Pushover testen',$pushover,'Testnachricht über Pushover an den eingerichteten Benutzer oder die gesamte Gruppe senden?']
+            'PushoverClear'=>['Pushover','Pushover testen',$pushover,'Testnachricht an die hier ausgewählten Pushover-Konten und Gruppen senden?']
         ];
         $initial = $draft;
         $initial += ['Source'=>$Source, 'Op'=>$Op, 'State'=>$state, 'BatteryMode'=>$Mode, 'Limit'=>$Limit, 'GroupName'=>$Group,
@@ -868,7 +880,7 @@ class InfoCenter extends IPSModuleStrict
     private function testSelectionScript(string $channel, array $form): string
     {
         $prefix = match ($channel) {
-            'Speech'=>'Speaker', 'Mail'=>'MailInstance', 'SMS'=>'SMSInstance', default=>''
+            'Speech'=>'Speaker', 'Mail'=>'MailInstance', 'SMS'=>'SMSInstance', 'Pushover'=>'PushoverInstance', default=>''
         };
         if ($prefix === '') {
             return '';
@@ -925,8 +937,8 @@ class InfoCenter extends IPSModuleStrict
             return $name . ' · Aus';
         }
         $title = $name . ' · Aktiv';
-        if ($channel === 'Pushover') {
-            return $this->pushoverConfigured() ? $title : $title . ' · Einrichtung prüfen';
+        if ($channel === 'Pushover' && !$this->pushoverConfigured()) {
+            return $title . ' · Einrichtung prüfen';
         }
         if ($channel === 'Display') {
             return trim($this->ReadPropertyString('LaMetricURL')) !== '' && trim($this->ReadPropertyString('LaMetricKey')) !== ''
@@ -951,7 +963,7 @@ class InfoCenter extends IPSModuleStrict
             $targets = $this->speakerOptions();
         } else {
             $selected = json_decode($row[$channel.'Selection'] ?? '[]', true) ?: [];
-            $targets = $channel === 'Mail' ? $this->instanceOptions('Mail') : $this->smsRecipients();
+            $targets = $this->recipientOptions($channel);
         }
         $selected = array_unique($selected);
         $count = count(array_intersect($selected, array_keys($targets)));
@@ -1180,7 +1192,7 @@ class InfoCenter extends IPSModuleStrict
     public function UpdatePreview(string $Row): void
     {
         $defaults = $this->ruleDefaults();
-        $row = $this->withMailSelection(json_decode($Row, true, 512, JSON_THROW_ON_ERROR)) + $defaults;
+        $row = $this->withRecipientSelections(json_decode($Row, true, 512, JSON_THROW_ON_ERROR)) + $defaults;
         $field = $row['_field'] ?? '';
         $restored = $this->restoreMessageTexts($row, $defaults);
         if (isset($restored[$field])) {
@@ -1198,7 +1210,7 @@ class InfoCenter extends IPSModuleStrict
             }
         }
         if ($field === 'ToPushover') {
-            foreach ([...self::PUSHOVER_FIELDS,'TestPushover','PreviewPushover','PlaceholdersPushover'] as $name) {
+            foreach (['PushoverChoices',...self::PUSHOVER_FIELDS,'TestPushover','PreviewPushover','PlaceholdersPushover'] as $name) {
                 $this->UpdateFormField($name, 'visible', (bool) $row['ToPushover']);
             }
         }
@@ -1230,8 +1242,13 @@ class InfoCenter extends IPSModuleStrict
         }
     }
 
-    private function withMailSelection(array $row): array
+    private function withRecipientSelections(array $row): array
     {
+        // Older rules used the single global key. Never default to every account.
+        if (!empty($row['ToPushover']) && !isset($row['PushoverSelection'])) {
+            $legacy = trim($this->ReadPropertyString('PushoverUser'));
+            $row['PushoverSelection'] = json_encode($legacy === '' ? [] : [$this->pushoverID($legacy)]);
+        }
         if (!empty($row['ToMail']) && !isset($row['MailSelection'])) {
             $row['MailSelection'] = json_encode($this->enabledIDs('Mail'));
         }
@@ -1323,10 +1340,11 @@ class InfoCenter extends IPSModuleStrict
         return in_array($id, $ids, true) && $this->channel($id) === 'SMS' ? $id : 0;
     }
 
-    private function smsRecipientErrors(): string
+    private function recipientErrors(): string
     {
         $errors = [];
         $this->smsRecipients($errors);
+        $this->pushoverRecipients($errors);
         return implode(PHP_EOL, $errors);
     }
 
@@ -1360,10 +1378,7 @@ class InfoCenter extends IPSModuleStrict
         $chosen = json_decode($draft[$channel.'Selection'] ?? '[]', true) ?: [];
         $boxes = [];
         $args = [];
-        $options = $this->instanceOptions('Mail');
-        if ($channel === 'SMS') {
-            $options = array_map(static fn($entry) => $entry['caption'], $this->smsRecipients());
-        }
+        $options = $this->recipientOptions($channel);
         foreach ($options as $id => $caption) {
             $name = $channel.'Instance'.$id;
             $checked = in_array($id, $chosen, true);
@@ -1376,14 +1391,31 @@ class InfoCenter extends IPSModuleStrict
         }
         unset($box);
         if (!$boxes) {
-            $boxes[] = ['type'=>'Label','caption'=>$channel === 'SMS'
-                ? 'Unter Nachrichtenkanäle → SMS gültige Empfänger mit Ländervorwahl eintragen und übernehmen.'
-                : 'Unter Nachrichtenkanäle → E-Mail (SMTP) Instanzen aktivieren und übernehmen.'];
+            $boxes[] = ['type'=>'Label','caption'=>match ($channel) {
+                'SMS'=>'Unter Nachrichtenkanäle → SMS gültige Empfänger mit Ländervorwahl eintragen und übernehmen.',
+                'Pushover'=>'Unter Nachrichtenkanäle → Pushover Konten eintragen und übernehmen.',
+                default=>'Unter Nachrichtenkanäle → E-Mail (SMTP) Instanzen aktivieren und übernehmen.'
+            }];
         }
         return [
             ['type'=>'ValidationTextBox','name'=>$channel.'Selection','visible'=>false],
             ['type'=>'ColumnLayout','name'=>$channel.'Choices','visible'=>$visible,'items'=>$boxes]
         ];
+    }
+
+    private function recipientOptions(string $channel): array
+    {
+        if ($channel === 'Mail') {
+            return $this->instanceOptions('Mail');
+        }
+        $entries = $channel === 'Pushover' ? $this->pushoverRecipients() : $this->smsRecipients();
+        return array_map(static fn($entry) => $entry['caption'], $entries);
+    }
+
+    public function PushoverChanged(string $Targets): void
+    {
+        $this->UpdateFormField('PushoverSelection', 'value', $Targets);
+        $this->UpdateFormField('ChannelPushover', 'caption', $this->channelCaption('Pushover', ['ToPushover'=>true, 'PushoverSelection'=>$Targets]));
     }
 
     public function SMSChanged(string $Targets): void
@@ -1555,7 +1587,7 @@ class InfoCenter extends IPSModuleStrict
     public function TestChannel(string $Channel, string $Row): string
     {
         $rule = json_decode($Row, true, 512, JSON_THROW_ON_ERROR);
-        if (!empty($rule['_checked']) && in_array($Channel, ['Speech','Mail','SMS'], true)) {
+        if (!empty($rule['_checked']) && in_array($Channel, ['Speech','Mail','SMS','Pushover'], true)) {
             $speech = $Channel === 'Speech';
             $ids = $speech ? array_map(fn($i) => (string) ($rule['VoiceTarget'.$i] ?? ''), range(1, 10))
                 : (json_decode($rule[$Channel.'Selection'] ?? '[]', true) ?: []);
@@ -1589,7 +1621,7 @@ class InfoCenter extends IPSModuleStrict
     public function TestRule(string $Targets, string $Row): string
     {
         $defaults = $this->ruleDefaults();
-        $rule = $this->withMailSelection(json_decode($Row, true, 512, JSON_THROW_ON_ERROR)) + $defaults;
+        $rule = $this->withRecipientSelections(json_decode($Row, true, 512, JSON_THROW_ON_ERROR)) + $defaults;
         $this->restoreMessageTexts($rule, $defaults);
         if (!$rule['Source'] || !IPS_VariableExists((int) $rule['Source'])) {
             return 'Bitte einen Melder mit gültiger Variable und Nachricht auswählen.';
@@ -1606,8 +1638,11 @@ class InfoCenter extends IPSModuleStrict
         $results = [];
         $targets = array_unique(array_map('intval', json_decode($Targets, true, 512, JSON_THROW_ON_ERROR)));
         $targets = $this->destinations($rule, array_filter($targets, static fn($id) => $id > 0));
-        foreach ($targets as [$target, $mailID, $smsKey]) {
-            $rule['SMSKey'] = $smsKey;
+        foreach ($targets as [$target, $mailID, $recipientKey]) {
+            $rule['SMSKey'] = $target === self::SMS ? $recipientKey : '';
+            if ($target === self::PUSHOVER) {
+                $rule['PushoverKey'] = $recipientKey;
+            }
             $rule['MailID'] = $mailID;
             try {
                 if ($target >= 0 && !in_array($this->channel($target), ['VISU', 'WFC'], true)) {
@@ -1615,9 +1650,9 @@ class InfoCenter extends IPSModuleStrict
                 }
                 $rule['Target'] = $target;
                 $this->deliverOutput($rule, $this->renderOutput($rule, $rule['Body'], $value, false), false);
-                $results[] = ($target < 0 ? $this->destinationName($target, $mailID, $smsKey) : IPS_GetName($target)) . ' – angenommen';
+                $results[] = ($target < 0 ? $this->destinationName($target, $mailID, $recipientKey) : IPS_GetName($target)) . ' – angenommen';
             } catch (Throwable $e) {
-                $results[] = $this->destinationName($target, $mailID, $smsKey) . ' – ' . $e->getMessage();
+                $results[] = $this->destinationName($target, $mailID, $recipientKey) . ' – ' . $e->getMessage();
             }
         }
         return $results ? implode(PHP_EOL, $results) : 'Bitte zuerst eine Ausgabe auswählen.';
@@ -2396,7 +2431,7 @@ class InfoCenter extends IPSModuleStrict
         foreach (json_decode($this->ReadPropertyString('Rules'), true) ?? [] as $i => $row) {
             $row['Enabled'] ??= false;
             $row['Op'] ??= 'Ein';
-            $row = array_intersect_key($this->withMailSelection($row), $defaults) + $defaults;
+            $row = array_intersect_key($this->withRecipientSelections($row), $defaults) + $defaults;
             $this->restoreMessageTexts($row, $defaults);
             // Derive this legacy key to preserve the history of existing rules.
             $row['UseGate'] = (bool) $this->conditions($row);
@@ -2411,8 +2446,11 @@ class InfoCenter extends IPSModuleStrict
                 $destinations = $this->destinations($row, $targets);
                 unset($row['ToLaMetric'], $row['ToVoiceMonkey']);
                 $row['AutoPush'] = (bool) $destinations;
-                foreach ($destinations ?: [[0, 0, '']] as [$id, $mailID, $smsKey]) {
-                    $row['SMSKey'] = $smsKey;
+                foreach ($destinations ?: [[0, 0, '']] as [$id, $mailID, $recipientKey]) {
+                    $row['SMSKey'] = $id === self::SMS ? $recipientKey : '';
+                    if ($id === self::PUSHOVER) {
+                        $row['PushoverKey'] = $recipientKey;
+                    }
                     $row['MailID'] = $mailID;
                     $row['Target'] = $id;
                     yield $i => $row;
@@ -2453,18 +2491,22 @@ class InfoCenter extends IPSModuleStrict
             }
         }
         if (!empty($rule['ToPushover'])) {
-            $destinations[] = [self::PUSHOVER, 0, ''];
+            $selected = json_decode($rule['PushoverSelection'] ?? '[]', true);
+            $keys = is_array($selected) ? array_unique(array_filter($selected, 'is_string')) : [];
+            foreach ($keys ?: [''] as $key) {
+                $destinations[] = [self::PUSHOVER, 0, $key];
+            }
         }
         return $destinations;
     }
 
-    private function destinationName(int $id, int $mailID = 0, string $smsKey = ''): string
+    private function destinationName(int $id, int $mailID = 0, string $recipientKey = ''): string
     {
         return match ($id) {
             self::DISPLAY => 'LaMetric',
             self::SPEECH => 'Voice Monkey',
-            self::SMS => 'SMS · ' . ($this->smsRecipients()[$smsKey]['caption'] ?? 'Empfänger prüfen'),
-            self::PUSHOVER => 'Pushover',
+            self::SMS => 'SMS · ' . ($this->smsRecipients()[$recipientKey]['caption'] ?? 'Empfänger prüfen'),
+            self::PUSHOVER => 'Pushover · ' . ($this->pushoverRecipients()[$recipientKey]['caption'] ?? 'Auswahl prüfen'),
             self::MAIL => 'E-Mail' . ($mailID ? ' · SMTP #' . $mailID : ''),
             default => 'Visu ' . $id
         };
@@ -2707,9 +2749,70 @@ class InfoCenter extends IPSModuleStrict
         'updown'=>'Up Down', 'vibrate'=>'Nur Vibration', 'none'=>'Kein Ton'
     ];
 
+    // The marker lets existing installations edit the label without exposing the old key in form JSON.
+    private const PREVIOUS_PUSHOVER_KEY = '__previous__';
+
+    private function pushoverRows(): array
+    {
+        $raw = $this->ReadPropertyString('PushoverAccounts');
+        if ($raw !== '') {
+            return json_decode($raw, true) ?: [];
+        }
+        return trim($this->ReadPropertyString('PushoverUser')) === '' ? [] : [
+            ['AccountName'=>'Bisheriges Konto', 'UserKey'=>self::PREVIOUS_PUSHOVER_KEY]
+        ];
+    }
+
+    private function pushoverUser(string $key): string
+    {
+        return trim($key === self::PREVIOUS_PUSHOVER_KEY ? $this->ReadPropertyString('PushoverUser') : $key);
+    }
+
+    private function pushoverID(string $user): string
+    {
+        return 'p' . hash('sha256', $user);
+    }
+
+    private function pushoverRecipients(?array &$errors = null): array
+    {
+        $result = [];
+        $names = [];
+        foreach ($this->pushoverRows() as $index => $entry) {
+            $name = trim($entry['AccountName'] ?? '');
+            $user = $this->pushoverUser($entry['UserKey'] ?? '');
+            $id = $this->pushoverID($user);
+            $error = match (true) {
+                $name === '' => 'Name fehlt',
+                !preg_match('/^[A-Za-z0-9]{30}$/D', $user) => 'User Key oder Group Key prüfen',
+                isset($result[$id]) => 'Schlüssel bereits vorhanden',
+                isset($names[strtolower($name)]) => 'Name bereits vorhanden',
+                default => ''
+            };
+            if ($error !== '') {
+                $errors[] = 'Pushover · Zeile ' . ($index + 1) . ' · ' . $error;
+                continue;
+            }
+            $names[strtolower($name)] = true;
+            $result[$id] = ['caption'=>$name, 'user'=>$user];
+        }
+        return $result;
+    }
+
     private function pushoverConfigured(): bool
     {
-        return $this->validPushoverKeys(trim($this->ReadPropertyString('PushoverToken')), trim($this->ReadPropertyString('PushoverUser')));
+        return preg_match('/^[A-Za-z0-9]{30}$/D', trim($this->ReadPropertyString('PushoverToken')))
+            && !empty($this->pushoverRecipients());
+    }
+
+    private function pushoverError(array $rule): string
+    {
+        if (!$this->pushoverConfigured()) {
+            return 'Pushover – API Token und Konten prüfen';
+        }
+        if (empty($rule['PushoverKey'])) {
+            return 'Bitte mindestens ein Pushover-Konto auswählen.';
+        }
+        return isset($this->pushoverRecipients()[$rule['PushoverKey']]) ? '' : 'Pushover-Konto entfernt oder geändert. Auswahl prüfen.';
     }
 
     private function validPushoverKeys(string $token, string $user): bool
@@ -2720,8 +2823,11 @@ class InfoCenter extends IPSModuleStrict
     public function CheckPushover(bool $Send, string $Token, string $User): string
     {
         try {
+            if (trim($User) === '') {
+                return 'Bitte zuerst ein Pushover-Konto markieren.';
+            }
             $payload = $Send ? ['title'=>'TEST – InfoCenter', 'message'=>'Testnachricht von IP-Symcon', 'priority'=>0] : [];
-            $this->pushoverRequest(trim($Token), trim($User), $payload);
+            $this->pushoverRequest(trim($Token), $this->pushoverUser($User), $payload);
             return $Send ? 'Pushover – Testnachricht angenommen.' : 'Pushover – Schlüssel gültig und Ziel verfügbar.';
         } catch (Throwable $e) {
             return 'Pushover – ' . $e->getMessage();
@@ -2757,7 +2863,11 @@ class InfoCenter extends IPSModuleStrict
             }
             $payload['sound'] = $rule['PushoverSound'];
         }
-        $this->pushoverRequest(trim($this->ReadPropertyString('PushoverToken')), trim($this->ReadPropertyString('PushoverUser')), $payload);
+        if ($error = $this->pushoverError($rule)) {
+            throw new DomainException($error);
+        }
+        $user = $this->pushoverRecipients()[$rule['PushoverKey']]['user'];
+        $this->pushoverRequest(trim($this->ReadPropertyString('PushoverToken')), $user, $payload);
     }
 
     protected function sendJSON(string $url, array $headers, array $payload): array
@@ -3060,8 +3170,8 @@ class InfoCenter extends IPSModuleStrict
             return 'Für reine Anzeige eine Gruppe wählen';
         }
         if ($r['AutoPush'] && $r['Target'] === self::PUSHOVER) {
-            if (!$this->pushoverConfigured()) {
-                return 'Pushover – API Token und User Key oder Group Key prüfen';
+            if ($error = $this->pushoverError($r)) {
+                return $error;
             }
         } elseif ($r['AutoPush'] && $r['Target'] === self::SMS) {
             if ($error = $this->smsError($r)) {
@@ -3126,7 +3236,7 @@ class InfoCenter extends IPSModuleStrict
         foreach ($this->rules() as $i => $r) {
             $rows[$i] = true;
             if ($error = $this->errorFor($r)) {
-                $errors[] = 'Zeile ' . ($i + 1) . ' / ' . $this->destinationName($r['Target'], $r['MailID'], $r['SMSKey']) . ' – ' . $error;
+                $errors[] = 'Zeile ' . ($i + 1) . ' / ' . $this->destinationName($r['Target'], $r['MailID'], $r['PushoverKey'] ?? $r['SMSKey']) . ' – ' . $error;
             }
         }
         $count = count($rows);
@@ -3239,7 +3349,7 @@ class InfoCenter extends IPSModuleStrict
         $this->refreshTile(true);
         $this->SetTimerInterval('Check', $configured ? self::CHECK_SECONDS * 1000 : 0);
         $this->SetStatus($valid ? 102 : 201);
-        $errors = trim(($valid ? '' : $this->ruleErrors()) . PHP_EOL . $this->smsRecipientErrors());
+        $errors = trim(($valid ? '' : $this->ruleErrors()) . PHP_EOL . $this->recipientErrors());
         $this->UpdateFormField('RuleErrors', 'visible', $errors !== '');
         $this->UpdateFormField('RuleErrors', 'caption', $errors);
     }
@@ -3248,9 +3358,9 @@ class InfoCenter extends IPSModuleStrict
     {
         unset($r['State']);
         if (($r['Target'] ?? 0) === self::PUSHOVER) {
-            $r['PushoverRecipient'] = trim($this->ReadPropertyString('PushoverUser'));
+            $r['PushoverRecipient'] = $this->pushoverRecipients()[$r['PushoverKey'] ?? '']['user'] ?? '';
         }
-        unset($r['ToPushover']);
+        unset($r['ToPushover'], $r['PushoverSelection'], $r['PushoverKey']);
         foreach (self::PUSHOVER_FIELDS as $field) {
             unset($r[$field]);
         }
@@ -3357,7 +3467,7 @@ class InfoCenter extends IPSModuleStrict
                     $this->step($r, $history[$key], $current, time(), $key, $batch);
                 } catch (Throwable $e) {
                     $history[$key]['retry'] = time() + 300;
-                    $this->LogMessage('Zeile ' . ($i + 1) . ' / ' . $this->destinationName($r['Target'], $r['MailID'], $r['SMSKey']) . ' – ' . $e->getMessage(), KL_ERROR);
+                    $this->LogMessage('Zeile ' . ($i + 1) . ' / ' . $this->destinationName($r['Target'], $r['MailID'], $r['PushoverKey'] ?? $r['SMSKey']) . ' – ' . $e->getMessage(), KL_ERROR);
                 }
             }
             if ($batch !== null && count($batch['jobs']) > $batch['original']) {
@@ -4114,7 +4224,7 @@ class InfoCenter extends IPSModuleStrict
                 } catch (Throwable $e) {
                     $permanent = $r['Target'] === self::PUSHOVER && $e instanceof DomainException;
                     $this->deliveryFailed($job, $r, $permanent);
-                    $this->LogMessage('Zeile ' . ($index + 1) . ' / ' . $this->destinationName($r['Target'], $r['MailID'], $r['SMSKey']) . ' – ' . $e->getMessage(), KL_ERROR);
+                    $this->LogMessage('Zeile ' . ($index + 1) . ' / ' . $this->destinationName($r['Target'], $r['MailID'], $r['PushoverKey'] ?? $r['SMSKey']) . ' – ' . $e->getMessage(), KL_ERROR);
                 }
                 return;
             }
@@ -4127,9 +4237,11 @@ class InfoCenter extends IPSModuleStrict
 
     private function routeHash(array $rule): string
     {
+        unset($rule['PushoverSelection']);
         if ($rule['Target'] === self::PUSHOVER) {
             // Cancel pending messages when the account or recipient changes.
-            $rule['PushoverUser'] = trim($this->ReadPropertyString('PushoverUser'));
+            $rule['PushoverUser'] = $this->pushoverRecipients()[$rule['PushoverKey']]['user'] ?? '';
+            unset($rule['PushoverKey']);
             $rule['PushoverToken'] = trim($this->ReadPropertyString('PushoverToken'));
         } else {
             // Preserve queued deliveries from versions without Pushover.

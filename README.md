@@ -17,7 +17,7 @@ Das InfoCenter bündelt aktive Meldungen, Alarme und Gerätezustände in einer I
 | Push | IP-Symcon | Eine oder mehrere Kachel- oder WebFront-Visualisierungen mit registrierten Endgeräten |
 | E-Mail | IP-Symcon | Eine oder mehrere konfigurierte SMTP-Instanzen |
 | SMS | IP-Symcon | SMS-Instanz und Telefonnummern der Empfänger |
-| Pushover | Direkt über die Pushover-API | API Token und User Key oder Group Key |
+| Pushover | Direkt über die Pushover-API | Ein API Token und je Konto oder Gruppe ein User Key oder Group Key |
 
 ## Installation
 
@@ -59,10 +59,21 @@ Die erste Meldung folgt nach einem vollständigen Intervall. Ist die Zusatzbedin
 
 1. Melde dich bei [Pushover](https://pushover.net/) an und registriere mindestens ein Gerät in der App. Kopiere deinen **User Key**. Für mehrere Personen kannst du stattdessen den **Group Key** einer Zustellgruppe verwenden.
 2. [Erstelle eine Anwendung](https://pushover.net/apps/build), zum Beispiel „InfoCenter“, und kopiere ihren **API Token**.
-3. Öffne **Nachrichtenkanäle → Pushover** und trage beide Schlüssel ein. **Schlüssel prüfen** validiert das Ziel ohne Nachricht. **Testnachricht senden** sendet eine echte Nachricht an den Benutzer oder die ganze Gruppe. Beide Schaltflächen verwenden die aktuellen Eingaben.
-4. Klicke auf **Übernehmen**. Öffne den gewünschten Melder, klappe **Pushover** auf und aktiviere **Über Pushover senden**. Titel, Nachricht, Entwarnung, Priorität und Ton lassen sich pro Melder einstellen. **Pushover testen** nutzt auch noch nicht gespeicherte Änderungen am Melder.
+3. Öffne **Nachrichtenkanäle → Pushover** und trage den API Token einmal für die ganze Instanz ein.
+4. Klicke in **Pushover-Konten und Gruppen** auf **Hinzufügen**. Vergib einen eindeutigen Namen und trage den **User Key** des Benutzers oder den **Group Key** der Gruppe ein. Wiederhole das für alle gewünschten Ziele.
+5. Markiere eine Zeile. **Schlüssel prüfen** prüft dieses Konto ohne Versand. **Testnachricht senden** sendet eine echte Nachricht an das markierte Konto oder die ganze markierte Gruppe. Beide Schaltflächen verwenden die aktuellen Eingaben.
+6. Klicke auf **Übernehmen**. Öffne einen Melder und aktiviere **Über Pushover senden**. Wähle die gewünschten Empfänger über die Schalter aus. **Pushover testen** verwendet die gerade ausgewählten Empfänger und Texte vor dem Speichern. Ohne Auswahl wird nichts gesendet.
 
-Alle Pushover-Melder derselben InfoCenter-Instanz verwenden dasselbe Ziel. Eine Symcon-Visualisierung ist dafür nicht erforderlich. Pushover erhält Titel und Text über HTTPS. Die Schlüssel gehören ausschliesslich in die maskierten Felder der Instanz.
+Beispiel für die Auswahl im Melder
+
+| Melder | Stefan | Jeannette | Familie (Gruppe) |
+| --- | --- | --- | --- |
+| Waschmaschine fertig | Aus | Ein | Aus |
+| Wasseralarm | Aus | Aus | Ein |
+
+Jedes ausgewählte Ziel erhält eine eigene Anfrage. Wer zusätzlich über eine Gruppe ausgewählt ist, kann die Nachricht doppelt erhalten. Eine Symcon-Visualisierung ist nicht erforderlich. Pushover erhält Titel und Text über HTTPS.
+
+**Beim Update** erscheint der bisherige Schlüssel als **Bisheriges Konto**. Bestehende Pushover-Melder behalten dieses Ziel. Du kannst Konten umbenennen und umsortieren. Neue Konten sind in den Meldern zunächst abgewählt. Wenn du einen Schlüssel ersetzt oder ein Konto löschst, prüfe die Auswahl in den betroffenen Meldern.
 
 **Normal** respektiert Ruhezeiten. **Hoch** kann Ruhezeiten übergehen. **Leise** unterdrückt Ton und Vibration, **Still** legt die Nachricht nur in der App ab. Der Standardton kommt aus der App. Entwarnungen verwenden keinen ausgewählten Alarmton und höchstens normale Priorität. Eine leere Entwarnung bleibt ausgeschaltet.
 
@@ -215,7 +226,7 @@ Die Voltwerte bleiben unabhängig von den Prozentgrenzen. Bestehende Melder werd
 
 ## Texte pro Ausgabe
 
-Unter **Nachrichtenkanäle** sind alle sechs Kanäle verfügbar. Beim Bearbeiten eines Melders erscheinen nur eingerichtete Kanäle. Bereits eingeschaltete Ausgaben bleiben bei fehlender Konfiguration sichtbar, damit du sie korrigieren oder ausschalten kannst. Jeder Kanal hat einen eigenen, zunächst eingeklappten Bereich. Die Überschrift zeigt **Aktiv** oder **Aus**. Bei Push, Voice Monkey, E-Mail und SMS siehst du zusätzlich die Anzahl der ausgewählten Ziele. **Keine Auswahl** bedeutet, dass noch ein Ziel fehlt. Bei **Auswahl prüfen** ist ein gespeichertes Ziel nicht mehr verfügbar.
+Unter **Nachrichtenkanäle** sind alle sechs Kanäle verfügbar. Beim Bearbeiten eines Melders erscheinen nur eingerichtete Kanäle. Bereits eingeschaltete Ausgaben bleiben bei fehlender Konfiguration sichtbar, damit du sie korrigieren oder ausschalten kannst. Jeder Kanal hat einen eigenen, zunächst eingeklappten Bereich. Die Überschrift zeigt **Aktiv** oder **Aus**. Bei Push, Voice Monkey, E-Mail, SMS und Pushover siehst du zusätzlich die Anzahl der ausgewählten Ziele. **Keine Auswahl** bedeutet, dass noch ein Ziel fehlt. Bei **Auswahl prüfen** ist ein gespeichertes Ziel nicht mehr verfügbar.
 
 Die Reihenfolge bleibt immer gleich, auch nach dem erneuten Öffnen des Melders. Auf Push folgen LaMetric, Voice Monkey, E-Mail, SMS und Pushover. Die Überschriften aktualisieren sich direkt beim Bearbeiten. Klappe einen Kanal auf, um ihn ein- oder auszuschalten, Texte und Empfänger zu bearbeiten oder eine Testnachricht zu senden. Die Meldungsart gehört zu Push. Für Push, LaMetric und Pushover kannst du eigene Töne wählen. Jeder Kanal hat einen eigenen Text und eine optionale Entwarnung. Ohne Entwarnungstext bleibt der jeweilige Kanal bei Rückkehr in den Normalzustand still.
 
@@ -358,7 +369,7 @@ Pro Instanz können bis zu 1.000 Aufträge warten. Ist die Warteschlange voll, p
 
 ### In Entwicklung
 
-Pushover als sechster Nachrichtenkanal mit Schlüsselprüfung, Vorschau und Testversand.
+Pushover als sechster Nachrichtenkanal mit Konten und Gruppen, Empfängerauswahl pro Melder, Schlüsselprüfung, Vorschau und Testversand.
 
 ### 1.0 – Initiale Version (Beta)
 
