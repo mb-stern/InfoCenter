@@ -79,6 +79,14 @@ Jedes ausgewählte Ziel erhält eine eigene Anfrage. Wer zusätzlich über eine 
 
 Die [Pushover-API](https://pushover.net/api) erlaubt 250 Zeichen im Titel und 1.024 Zeichen im Text. Das InfoCenter kürzt längere Eingaben. Eine Bestätigung bedeutet, dass Pushover die Nachricht angenommen hat. Bei einer Ablehnung aufgrund ungültiger Eingaben oder eines erschöpften Kontingents wird der Auftrag nicht automatisch wiederholt.
 
+### Pushover-Monatskontingent
+
+Unter **Nachrichtenkanäle → Pushover** zeigt das InfoCenter das Monatslimit des Absenderkontos, den Verbrauch als Anzahl und Prozentwert, die verbleibenden Nachrichten, den nächsten Rücksetzzeitpunkt und den Stand der Anzeige. Die Zeiten entsprechen der Zeitzone des Symcon-Servers. Alle Anwendungen desselben Absenderkontos teilen sich das Kontingent.
+
+Beim automatischen Versand und bei Testnachrichten liest das InfoCenter die Werte direkt aus der [Pushover-Antwort](https://pushover.net/api#limits). Dafür ist keine weitere Anfrage nötig. Fehlen die Angaben, bleibt der letzte bekannte Stand erhalten. Nach dem Monatswechsel wird ein abgelaufener Stand beim erneuten Öffnen nicht mehr angezeigt.
+
+Mit **Kontingent aktualisieren** kannst du den aktuellen Stand auch ohne Versand und ohne Empfängerauswahl abrufen. Der Button verwendet den gerade eingetragenen API Token. Bei einem ungespeicherten Token siehst du eine Vorschau. Der gespeicherte Stand bleibt dabei unverändert.
+
 ## SMS über Symcon
 
 1. Unter **Nachrichtenkanäle → SMS** die gewünschten Symcon-SMS-Instanzen unter **Aktiv** freischalten. Eine bisher hinterlegte Instanz wird übernommen.
@@ -369,7 +377,7 @@ Pro Instanz können bis zu 1.000 Aufträge warten. Ist die Warteschlange voll, p
 
 ### In Entwicklung
 
-Pushover als sechster Nachrichtenkanal mit Konten und Gruppen, Empfängerauswahl pro Melder, Schlüsselprüfung, Vorschau und Testversand.
+Pushover als sechster Nachrichtenkanal mit Konten und Gruppen, Empfängerauswahl pro Melder, Schlüsselprüfung, Vorschau, Testversand und Monatskontingent.
 
 ### 1.0 – Initiale Version (Beta)
 

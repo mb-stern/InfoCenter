@@ -1471,6 +1471,16 @@
                         {
                             "type": "Label",
                             "caption": "Zum Prüfen oder Testen eine Zeile markieren. Nach dem Übernehmen die Empfänger im Melder auswählen. Pushover erhält Titel und Nachricht."
+                        },
+                        {
+                            "type": "Label",
+                            "name": "PushoverQuotaInfo",
+                            "caption": "Monatskontingent · Noch keine Daten"
+                        },
+                        {
+                            "type": "Button",
+                            "caption": "Kontingent aktualisieren",
+                            "onClick": "echo PZST_RefreshPushoverQuota($id, (string) ($PushoverToken ?? ''));"
                         }
                     ]
                 }

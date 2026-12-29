@@ -46,6 +46,7 @@ class InfoCenter extends IPSModuleStrict
         $this->RegisterAttributeString('History', '{}');
         $this->RegisterAttributeString('Ignored', '{}');
         $this->RegisterAttributeString('Outbox', '[]');
+        $this->RegisterAttributeString('PushoverQuota', '{}');
         $this->RegisterTimer('Delivery', 0, 'PZST_DeliverNext($_IPS["TARGET"]);');
         $this->RegisterTimer('Check', 0, 'PZST_Tick($_IPS["TARGET"]);');
     }
@@ -418,6 +419,8 @@ class InfoCenter extends IPSModuleStrict
             $form['elements'][3]['items'][$index]['items'][0]['values'] = $this->instanceRows($kind);
         }
         $errors = $this->ruleErrors();
+        $form['elements'][3]['items'][6]['items'][6]['caption'] =
+            $this->quotaCaption(trim($this->ReadPropertyString('PushoverToken')));
         if ($this->ReadPropertyString('PushoverAccounts') === '') {
             $accounts = &$form['elements'][3]['items'][6]['items'][2];
             $accounts['loadValuesFromConfiguration'] = false;
@@ -2870,7 +2873,83 @@ class InfoCenter extends IPSModuleStrict
         $this->pushoverRequest(trim($this->ReadPropertyString('PushoverToken')), $user, $payload);
     }
 
-    protected function sendJSON(string $url, array $headers, array $payload): array
+    private function quotaCaption(string $token, ?array $quota = null): string
+    {
+        $quota ??= json_decode($this->ReadAttributeString('PushoverQuota'), true) ?: [];
+        if ($token === '' || ($quota['account'] ?? '') !== hash('sha256', $token)) {
+            return 'Monatskontingent · Noch keine Daten. Beim Versand oder über den Button aktualisieren.';
+        }
+        if ($quota['reset'] <= time()) {
+            return 'Monatskontingent · Neuer Abrechnungszeitraum. Bitte Kontingent aktualisieren.';
+        }
+        $used = $quota['limit'] - $quota['remaining'];
+        $number = static fn(int $n): string => number_format($n, 0, ',', '.');
+        return 'Monatskontingent · ' . $number($quota['limit']) . ' Nachrichten'
+            . PHP_EOL . 'Verbraucht · ' . $number($used) . ' (' . number_format(100 * $used / $quota['limit'], 2, ',', '.') . ' %)'
+            . PHP_EOL . 'Verbleibend · ' . $number($quota['remaining'])
+            . PHP_EOL . 'Zurücksetzung · ' . date('d.m.Y H:i', $quota['reset']) . ' Uhr'
+            . PHP_EOL . 'Stand · ' . date('d.m.Y H:i:s', $quota['updated']) . ' Uhr';
+    }
+
+    private function updatePushoverQuota(string $token, array $data): bool
+    {
+        $quota = ['account'=>hash('sha256', $token), 'updated'=>time()];
+        foreach (['limit','remaining','reset'] as $field) {
+            $value = $data[$field] ?? null;
+            if ((!is_int($value) && !is_string($value)) || !preg_match('/^[0-9]+$/D', (string) $value)) {
+                return false;
+            }
+            $quota[$field] = (int) $value;
+        }
+        if ($quota['limit'] < 1 || $quota['remaining'] > $quota['limit'] || $quota['reset'] <= time()) {
+            return false;
+        }
+        // An unsaved token may be tested without replacing the saved account's statistics.
+        $caption = $this->quotaCaption($token, $quota);
+        if ($token === trim($this->ReadPropertyString('PushoverToken'))) {
+            $this->WriteAttributeString('PushoverQuota', json_encode($quota, JSON_THROW_ON_ERROR));
+        } else {
+            $caption .= PHP_EOL . 'Vorschau für den noch nicht gespeicherten API Token';
+        }
+        $this->UpdateFormField('PushoverQuotaInfo', 'caption', $caption);
+        return true;
+    }
+
+    public function RefreshPushoverQuota(string $Token): string
+    {
+        $token = trim($Token);
+        if (!preg_match('/^[A-Za-z0-9]{30}$/D', $token)) {
+            return 'Bitte einen gültigen Pushover API Token eingeben.';
+        }
+        try {
+            $result = $this->sendJSON(self::PUSHOVER_API . 'apps/limits.json?token=' . rawurlencode($token),
+                ['Accept: application/json'], []);
+            if (($result['status'] ?? 1) === 1 && $this->updatePushoverQuota($token, $result)) {
+                return '';
+            }
+        } catch (Throwable $e) {
+            // Never expose the request URL containing the API token.
+        }
+        return 'Pushover-Kontingent konnte nicht abgerufen werden. API Token und Verbindung prüfen.';
+    }
+
+    private function readPushoverHeaders(string $token, array $lines): void
+    {
+        $data = [];
+        foreach ($lines as $line) {
+            if (preg_match('/^X-Limit-App-(Limit|Remaining|Reset):\s*([0-9]+)\s*$/iD', $line, $match)) {
+                $data[strtolower($match[1])] = $match[2];
+            }
+        }
+        try {
+            $this->updatePushoverQuota($token, $data);
+        } catch (Throwable $e) {
+            // A display error must never trigger a second delivery.
+            $this->SendDebug('Pushover', 'Kontingentanzeige konnte nicht aktualisiert werden.', 0);
+        }
+    }
+
+    protected function httpResponse(string $url, array $headers, array $payload): array
     {
         if (!function_exists('curl_init')) {
             throw new RuntimeException('PHP cURL fehlt.');
@@ -2889,9 +2968,27 @@ class InfoCenter extends IPSModuleStrict
             CURLOPT_CONNECTTIMEOUT_MS => 1500,
             CURLOPT_TIMEOUT_MS => 4000
         ]);
+        $quotaHeaders = [];
+        if ($url === self::PUSHOVER_API . 'messages.json') {
+            curl_setopt($handle, CURLOPT_HEADERFUNCTION, static function ($handle, string $line) use (&$quotaHeaders): int {
+                if (stripos($line, 'X-Limit-App-') === 0) {
+                    $quotaHeaders[] = $line;
+                }
+                return strlen($line);
+            });
+        }
         $response = curl_exec($handle);
         $status = curl_getinfo($handle, CURLINFO_HTTP_CODE);
         curl_close($handle);
+        return [$status, $response, $quotaHeaders];
+    }
+
+    protected function sendJSON(string $url, array $headers, array $payload): array
+    {
+        [$status, $response, $quotaHeaders] = $this->httpResponse($url, $headers, $payload);
+        if ($url === self::PUSHOVER_API . 'messages.json' && $quotaHeaders && ($status === 200 || $status === 429)) {
+            $this->readPushoverHeaders($payload['token'], $quotaHeaders);
+        }
         if (str_starts_with($url, self::PUSHOVER_API) && $status >= 400 && $status < 500) {
             throw new DomainException($status === 429 ? 'Pushover-Kontingent erschöpft (HTTP 429).'
                 : 'Pushover hat die Anfrage abgelehnt (HTTP ' . $status . '). Schlüssel und Empfänger prüfen.');
@@ -3347,6 +3444,7 @@ class InfoCenter extends IPSModuleStrict
         $this->SetBuffer('Reachability', json_encode($this->reachabilityMap(array_keys($configured))));
         $this->WriteAttributeString('History', json_encode($keep));
         $this->refreshTile(true);
+        $this->UpdateFormField('PushoverQuotaInfo', 'caption', $this->quotaCaption(trim($this->ReadPropertyString('PushoverToken'))));
         $this->SetTimerInterval('Check', $configured ? self::CHECK_SECONDS * 1000 : 0);
         $this->SetStatus($valid ? 102 : 201);
         $errors = trim(($valid ? '' : $this->ruleErrors()) . PHP_EOL . $this->recipientErrors());

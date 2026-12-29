@@ -19,7 +19,7 @@ class IPSModuleStrict {
     function UpdateVisualizationValue($json) {$this->tile=json_decode($json,true);}
     public string $ignored='{}';
     function UpdateFormField($k,$attr,$json) {if ($attr==='image') $this->fields[$k.'Data']=$json; if ($attr==='options') $this->fields[$k.'Options']=json_decode($json,true); if ($attr==='visible') $this->fields[$k.'Visible']=$json; if ($attr==='visible' && in_array($k,['Priority','Sound','Title','Body','Clear'])) return; $this->fields[$k]=$attr==='values'?json_decode($json,true):$json;}
-    public string $history = '{}', $outbox = '[]';
+    public string $history = '{}', $outbox = '[]', $quota = '{}';
     public bool $autoDrain = true;
     public int $deliveryTimer = 0;
     public int $status;
@@ -38,8 +38,8 @@ class IPSModuleStrict {
         throw new Exception($k);
     }
     function ReadPropertyInteger($k) {return $this->limits[$k] ?? 0;}
-    function ReadAttributeString($k) {if ($k==='Outbox') return $this->outbox; if ($k==='SourceNames') return $this->names; return $k==='Ignored' ? $this->ignored : $this->history;}
-    function WriteAttributeString($k,$v) {if ($k==='Outbox') {$this->outbox=$v;return;} if ($k==='SourceNames') $this->names=$v; elseif ($k==='Ignored') $this->ignored=$v; else $this->history=$v;}
+    function ReadAttributeString($k) {if ($k==='PushoverQuota') return $this->quota; if ($k==='Outbox') return $this->outbox; if ($k==='SourceNames') return $this->names; return $k==='Ignored' ? $this->ignored : $this->history;}
+    function WriteAttributeString($k,$v) {if ($k==='PushoverQuota') {$this->quota=$v;return;} if ($k==='Outbox') {$this->outbox=$v;return;} if ($k==='SourceNames') $this->names=$v; elseif ($k==='Ignored') $this->ignored=$v; else $this->history=$v;}
     function GetMessageList() {return $this->watch;}
     function GetReferenceList() {return [];}
     function RegisterReference($id) {}
@@ -2459,6 +2459,69 @@ $po->ApplyChanges();
 check($po->status===201 && !$open(['Source'=>1,'AutoPush'=>false])['ChannelPushover']['visible'],'Leere Kontoliste stellt gelöschten Altbestand nicht wieder her');
 $values[1]=true;
 $editorModule=$previousModule;
+
+// Exercise the real response parser with an offline HTTP transport.
+function PZST_RefreshPushoverQuota(int $id,string $token): string {
+    return $GLOBALS['quotaModule']->RefreshPushoverQuota($token);
+}
+$quotaModule=new class extends InfoCenter {
+    public string $token='', $accounts='';
+    public array $response=[], $calls=[];
+    function ReadPropertyString($k) {
+        if ($k==='PushoverAccounts') return $this->accounts;
+        return $k==='PushoverToken' ? $this->token : parent::ReadPropertyString($k);
+    }
+    protected function httpResponse(string $url,array $headers,array $payload): array {
+        $this->calls[]=[$url,$payload];
+        return $this->response;
+    }
+};
+$quotaModule->token=$poInputs['PushoverToken'];
+$quotaItems=static fn()=>json_decode($quotaModule->GetConfigurationForm(),true)['elements'][3]['items'][6]['items'];
+$quotaButton=$quotaItems()[7]['onClick'];
+check(!$quotaModule->calls && str_contains($quotaItems()[6]['caption'],'Noch keine Daten'),'Kontingentanzeige ohne Anfrage beim Öffnen');
+check(str_contains($runEditor($quotaButton,['PushoverToken'=>'falsch']),'Token') && !$quotaModule->calls,'Ungültiger Token ohne Anfrage');
+$reset=time()+86400;
+$quotaModule->response=[200,json_encode(['limit'=>10000,'remaining'=>8746,'reset'=>$reset,'status'=>1]),[]];
+check($runEditor($quotaButton,$poInputs)==='' && $quotaModule->calls===[['https://api.pushover.net/1/apps/limits.json?token='.$quotaModule->token,[]]],'Kontingent per GET ohne Empfänger oder Versand');
+$quotaText=$quotaModule->fields['PushoverQuotaInfo'];
+check(str_contains($quotaText,'10.000') && str_contains($quotaText,'1.254 (12,54 %)') && str_contains($quotaText,'8.746') &&
+    str_contains($quotaText,date('d.m.Y H:i',$reset)) && $quotaItems()[6]['caption']===$quotaText,'Kontingent, Verbrauch, Rest, Anteil und Rücksetzung im Formular');
+$known=$quotaModule->quota;
+check(!str_contains($known,$quotaModule->token),'Kontingent speichert keinen API Token im Klartext');
+$quotaModule->response=[200,json_encode(['limit'=>25,'remaining'=>25,'reset'=>$reset]),[]];
+$draftToken=str_repeat('D',30);
+check($runEditor($quotaButton,['PushoverToken'=>$draftToken])==='' && str_ends_with($quotaModule->calls[1][0],$draftToken)
+    && $quotaModule->quota===$known && str_contains($quotaModule->fields['PushoverQuotaInfo'],'0,00 %'),'Ungespeicherter Token überschreibt die gespeicherten Statistiken nicht');
+$quotaModule->response=[401,'{}',[]];
+$failed=$runEditor($quotaButton,$poInputs);
+check($failed!=='' && !str_contains($failed,$quotaModule->token) && $quotaModule->quota===$known,'Fehlgeschlagene Abfrage ohne Schlüssel oder Datenverlust');
+$quotaModule->response=[200,json_encode(['limit'=>0,'remaining'=>50,'reset'=>$reset]),[]];
+check($runEditor($quotaButton,$poInputs)!=='' && $quotaModule->quota===$known,'Ungültige Kontingentwerte abweisen');
+$quotaHeaders=["x-limit-app-limit: 10000\r\n","X-Limit-App-Remaining: 8745\r\n","X-Limit-App-Reset: $reset\r\n"];
+$quotaModule->response=[200,'{"status":1}',$quotaHeaders];
+$quotaModule->targets=[];
+$quotaModule->accounts=json_encode([['AccountName'=>'Test','UserKey'=>$poInputs['PushoverUser']]]);
+$values[1]=true;
+$quotaModule->rules=[['Source'=>1,'Op'=>'Ein','Enabled'=>true,'ToPushover'=>true,'AutoPush'=>false,
+    'PushoverSelection'=>json_encode(['p'.hash('sha256',$poInputs['PushoverUser'])])]];
+$quotaModule->rules[0]['GroupName']='Warnmeldungen';
+$quotaModule->ApplyChanges();
+$before=count($quotaModule->calls);
+$quotaModule->Tick();
+check(count($quotaModule->calls)===$before+1 && str_contains($quotaModule->fields['PushoverQuotaInfo'],'8.745'),'Automatischer Versand liest Kontingent aus Headern ohne Zusatzanfrage');
+$known=$quotaModule->quota;
+$quotaModule->response=[200,'{"status":1}',array_slice($quotaHeaders,1)];
+check(str_contains($quotaModule->CheckPushover(true,$quotaModule->token,$poInputs['PushoverUser']),'angenommen') && $known===$quotaModule->quota,'Fehlende Header verändern weder Versand noch letzten Stand');
+$quotaHeaders[1]='X-Limit-App-Remaining: 0';
+$quotaModule->response=[429,'{"status":0}',$quotaHeaders];
+check(str_contains($quotaModule->CheckPushover(true,$quotaModule->token,$poInputs['PushoverUser']),'429') &&
+    str_contains($quotaModule->fields['PushoverQuotaInfo'],'100,00 %'),'Erschöpftes Kontingent bei HTTP 429 anzeigen');
+$quotaModule->token=$draftToken;
+check(str_contains($quotaItems()[6]['caption'],'Noch keine Daten'),'Kein fremdes Kontingent nach Tokenwechsel');
+$quotaModule->token=$poInputs['PushoverToken'];
+$quotaModule->quota=json_encode(['reset'=>time()-1]+json_decode($quotaModule->quota,true));
+check(str_contains($quotaItems()[6]['caption'],'Neuer Abrechnungszeitraum'),'Abgelaufene Kontingente nicht weiter anzeigen');
 
 $compact=new ReflectionMethod(InfoCenter::class,'pushTitle');
 $exact='Info – '.str_repeat('a',21).'ü';
