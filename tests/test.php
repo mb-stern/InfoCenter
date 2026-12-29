@@ -19,7 +19,7 @@ class IPSModuleStrict {
     function UpdateVisualizationValue($json) {$this->tile=json_decode($json,true);}
     public string $ignored='{}';
     function UpdateFormField($k,$attr,$json) {if ($attr==='image') $this->fields[$k.'Data']=$json; if ($attr==='options') $this->fields[$k.'Options']=json_decode($json,true); if ($attr==='visible') $this->fields[$k.'Visible']=$json; if ($attr==='visible' && in_array($k,['Priority','Sound','Title','Body','Clear'])) return; $this->fields[$k]=$attr==='values'?json_decode($json,true):$json;}
-    public string $history = '{}', $outbox = '[]', $quota = '{}';
+    public string $history = '{}', $outbox = '[]', $quota = '{}', $voiceQuota = '{}';
     public bool $autoDrain = true;
     public int $deliveryTimer = 0;
     public int $status;
@@ -38,8 +38,8 @@ class IPSModuleStrict {
         throw new Exception($k);
     }
     function ReadPropertyInteger($k) {return $this->limits[$k] ?? 0;}
-    function ReadAttributeString($k) {if ($k==='PushoverQuota') return $this->quota; if ($k==='Outbox') return $this->outbox; if ($k==='SourceNames') return $this->names; return $k==='Ignored' ? $this->ignored : $this->history;}
-    function WriteAttributeString($k,$v) {if ($k==='PushoverQuota') {$this->quota=$v;return;} if ($k==='Outbox') {$this->outbox=$v;return;} if ($k==='SourceNames') $this->names=$v; elseif ($k==='Ignored') $this->ignored=$v; else $this->history=$v;}
+    function ReadAttributeString($k) {if ($k==='VoiceQuota') return $this->voiceQuota; if ($k==='PushoverQuota') return $this->quota; if ($k==='Outbox') return $this->outbox; if ($k==='SourceNames') return $this->names; return $k==='Ignored' ? $this->ignored : $this->history;}
+    function WriteAttributeString($k,$v) {if ($k==='VoiceQuota') {$this->voiceQuota=$v;return;} if ($k==='PushoverQuota') {$this->quota=$v;return;} if ($k==='Outbox') {$this->outbox=$v;return;} if ($k==='SourceNames') $this->names=$v; elseif ($k==='Ignored') $this->ignored=$v; else $this->history=$v;}
     function GetMessageList() {return $this->watch;}
     function GetReferenceList() {return [];}
     function RegisterReference($id) {}
@@ -2461,6 +2461,51 @@ $values[1]=true;
 $editorModule=$previousModule;
 
 // Exercise the real response parser with an offline HTTP transport.
+function PZST_RefreshVoiceQuota(int $id,string $url,string $token): string {
+    return $GLOBALS['vmQuota']->RefreshVoiceQuota($url,$token);
+}
+$vmQuota=new class extends InfoCenter {
+    public array $calls=[], $usage=[];
+    public string $token='saved-secret';
+    function ReadPropertyString($k) {
+        if ($k==='VoiceURL') return 'https://api-v3.voicemonkey.io/announce';
+        return $k==='VoiceToken' ? $this->token : parent::ReadPropertyString($k);
+    }
+    protected function httpResponse(string $url,array $headers,array $payload): array {
+        $this->calls[]=[$url,$headers,$payload];
+        return str_ends_with($url,'/announce') ? [200,'{"success":true}',[]] : $this->usage;
+    }
+};
+$vmItems=static fn()=>json_decode($vmQuota->GetConfigurationForm(),true)['elements'][3]['items'][3]['items'];
+$vmButton=$vmItems()[10]['onClick'];
+$vmInputs=['VoiceURL'=>$vmQuota->ReadPropertyString('VoiceURL'),'VoiceToken'=>$vmQuota->token];
+check(!$vmQuota->calls && str_contains($vmItems()[9]['caption'],'Noch keine Daten'),'Voice Monkey ohne Kontingentabfrage beim Öffnen');
+$vmReset=time()+86400;
+$vmUsage=['limit'=>15000,'used'=>9,'remaining'=>14991,'periodEnd'=>gmdate('Y-m-d\TH:i:s.000\Z',$vmReset),'history'=>['private-history']];
+$vmResponse=static fn($data)=>[200,json_encode(['success'=>true,'data'=>$data]),[]];
+$vmQuota->usage=$vmResponse($vmUsage);
+check($runEditor($vmButton,$vmInputs)==='' && count($vmQuota->calls)===1
+    && $vmQuota->calls[0][0]==='https://api-v3.voicemonkey.io/usage' && !$vmQuota->calls[0][2]
+    && in_array('Authorization: Bearer saved-secret',$vmQuota->calls[0][1]),'Voice Monkey Usage mit Bearer ohne Lautsprecher');
+$vmText=$vmItems()[9]['caption'];
+check(str_contains($vmText,'14.991') && str_contains($vmText,'9 (0,06 %)') && str_contains($vmText,date('d.m.Y H:i',$vmReset))
+    && !str_contains($vmQuota->voiceQuota,'private-history') && !str_contains($vmQuota->voiceQuota,'saved-secret'),'Voice Monkey Monatswerte ohne Token und Verlauf');
+$vmKnown=$vmQuota->voiceQuota;
+$vmQuota->usage=$vmResponse(['limit'=>null,'remaining'=>null]+$vmUsage);
+check($runEditor($vmButton,['VoiceToken'=>'draft']+$vmInputs)==='' && $vmKnown===$vmQuota->voiceQuota
+    && str_contains($vmQuota->fields['VoiceQuotaInfo'],'Unbegrenzt') && in_array('Authorization: Bearer draft',$vmQuota->calls[1][1]),'Voice Monkey unbegrenzte Vorschau ohne Überschreiben');
+$vmDraft=json_encode(['url'=>$vmInputs['VoiceURL'],'key'=>$vmQuota->token,'device'=>'office']);
+check(str_contains($vmQuota->TestOutput(true,$vmDraft),'erfolgreich') && count($vmQuota->calls)===4
+    && str_contains($vmItems()[9]['caption'],'Unbegrenzt'),'Voice Monkey aktualisiert nach Testansage einmal');
+$vmKnown=$vmQuota->voiceQuota;
+$vmQuota->usage=[503,'',[]];
+check(str_contains($vmQuota->TestOutput(true,$vmDraft),'erfolgreich') && count($vmQuota->calls)===6
+    && $vmKnown===$vmQuota->voiceQuota,'Voice Monkey Abfragefehler wiederholt keine Ansage');
+$vmQuota->usage=$vmResponse(['remaining'=>3]+$vmUsage);
+check($runEditor($vmButton,$vmInputs)!=='' && $vmQuota->voiceQuota===$vmKnown,'Voice Monkey widersprüchliche Daten ablehnen');
+$vmQuota->token='changed';
+check(str_contains($vmItems()[9]['caption'],'Noch keine Daten'),'Voice Monkey Kontingent nach Tokenwechsel ausblenden');
+
 function PZST_RefreshPushoverQuota(int $id,string $token): string {
     return $GLOBALS['quotaModule']->RefreshPushoverQuota($token);
 }

@@ -47,6 +47,7 @@ class InfoCenter extends IPSModuleStrict
         $this->RegisterAttributeString('Ignored', '{}');
         $this->RegisterAttributeString('Outbox', '[]');
         $this->RegisterAttributeString('PushoverQuota', '{}');
+        $this->RegisterAttributeString('VoiceQuota', '{}');
         $this->RegisterTimer('Delivery', 0, 'PZST_DeliverNext($_IPS["TARGET"]);');
         $this->RegisterTimer('Check', 0, 'PZST_Tick($_IPS["TARGET"]);');
     }
@@ -419,6 +420,8 @@ class InfoCenter extends IPSModuleStrict
             $form['elements'][3]['items'][$index]['items'][0]['values'] = $this->instanceRows($kind);
         }
         $errors = $this->ruleErrors();
+        $form['elements'][3]['items'][3]['items'][9]['caption'] =
+            $this->voiceQuotaCaption(trim($this->ReadPropertyString('VoiceURL')), trim($this->ReadPropertyString('VoiceToken')));
         $form['elements'][3]['items'][6]['items'][6]['caption'] =
             $this->quotaCaption(trim($this->ReadPropertyString('PushoverToken')));
         if ($this->ReadPropertyString('PushoverAccounts') === '') {
@@ -2873,6 +2876,63 @@ class InfoCenter extends IPSModuleStrict
         $this->pushoverRequest(trim($this->ReadPropertyString('PushoverToken')), $user, $payload);
     }
 
+    private function voiceQuotaCaption(string $url, string $token, ?array $quota = null): string
+    {
+        $quota ??= json_decode($this->ReadAttributeString('VoiceQuota'), true) ?: [];
+        if ($token === '' || ($quota['account'] ?? '') !== hash('sha256', rtrim($url, '/') . '|' . $token)) {
+            return 'Monatskontingent · Noch keine Daten. Beim Versand oder über den Button aktualisieren.';
+        }
+        if ($quota['reset'] <= time()) {
+            return 'Monatskontingent · Neuer Abrechnungszeitraum. Bitte Kontingent aktualisieren.';
+        }
+        $number = static fn(int $n): string => number_format($n, 0, ',', '.');
+        $limit = $quota['limit'];
+        $used = $quota['used'];
+        return 'Monatskontingent · ' . ($limit === null ? 'Unbegrenzt' : $number($limit) . ' Anfragen')
+            . PHP_EOL . 'Verbraucht · ' . $number($used)
+            . ($limit > 0 ? ' (' . number_format(100 * $used / $limit, 2, ',', '.') . ' %)' : '')
+            . PHP_EOL . 'Verbleibend · ' . ($limit === null ? 'Unbegrenzt' : $number($quota['remaining']))
+            . PHP_EOL . 'Zurücksetzung · ' . date('d.m.Y H:i', $quota['reset']) . ' Uhr'
+            . PHP_EOL . 'Stand · ' . date('d.m.Y H:i:s', $quota['updated']) . ' Uhr';
+    }
+
+    public function RefreshVoiceQuota(string $URL, string $Token): string
+    {
+        $url = rtrim(trim($URL), '/');
+        $token = trim($Token);
+        try {
+            [$devices, $headers] = $this->externalRequest(self::SPEECH, '', true, ['url'=>$url, 'key'=>$token]);
+            $result = $this->sendJSON(substr($devices, 0, -strlen('devices')) . 'usage', $headers, []);
+            $data = $result['data'] ?? null;
+            if (($result['success'] ?? false) !== true || !is_array($data)
+                || !array_key_exists('limit', $data) || !array_key_exists('remaining', $data)
+                || !is_int($data['used'] ?? null) || $data['used'] < 0
+                || !is_string($data['periodEnd'] ?? null) || !preg_match('/^\d{4}-\d{2}-\d{2}T/', $data['periodEnd'])
+                || ($reset = strtotime($data['periodEnd'])) <= time()) {
+                throw new UnexpectedValueException();
+            }
+            $limit = $data['limit'];
+            $remaining = $data['remaining'];
+            if ($limit === null ? $remaining !== null : (!is_int($limit) || $limit < 0
+                || $remaining !== max(0, $limit - $data['used']))) {
+                throw new UnexpectedValueException();
+            }
+            $quota = ['account'=>hash('sha256', $url . '|' . $token), 'updated'=>time(), 'reset'=>$reset,
+                'limit'=>$limit, 'used'=>$data['used'], 'remaining'=>$remaining];
+            $caption = $this->voiceQuotaCaption($url, $token, $quota);
+            if ($token === trim($this->ReadPropertyString('VoiceToken'))
+                && $url === rtrim(trim($this->ReadPropertyString('VoiceURL')), '/')) {
+                $this->WriteAttributeString('VoiceQuota', json_encode($quota, JSON_THROW_ON_ERROR));
+            } else {
+                $caption .= PHP_EOL . 'Vorschau für die noch nicht gespeicherten Zugangsdaten';
+            }
+            $this->UpdateFormField('VoiceQuotaInfo', 'caption', $caption);
+            return '';
+        } catch (Throwable $e) {
+            return 'Voice Monkey – Kontingent konnte nicht abgerufen werden. URL, Token und Verbindung prüfen.';
+        }
+    }
+
     private function quotaCaption(string $token, ?array $quota = null): string
     {
         $quota ??= json_decode($this->ReadAttributeString('PushoverQuota'), true) ?: [];
@@ -2986,6 +3046,11 @@ class InfoCenter extends IPSModuleStrict
     protected function sendJSON(string $url, array $headers, array $payload): array
     {
         [$status, $response, $quotaHeaders] = $this->httpResponse($url, $headers, $payload);
+        // One usage lookup per announcement, including partial deliveries. Never retry a send for a quota failure.
+        if (isset($payload['speech'], $payload['token']) && str_ends_with($url, '/announce')
+            && (($status >= 200 && $status < 300) || ($status === 429 && str_contains((string) $response, 'MONTHLY_QUOTA_EXCEEDED')))) {
+            $this->RefreshVoiceQuota($url, $payload['token']);
+        }
         if ($url === self::PUSHOVER_API . 'messages.json' && $quotaHeaders && ($status === 200 || $status === 429)) {
             $this->readPushoverHeaders($payload['token'], $quotaHeaders);
         }
@@ -3444,6 +3509,7 @@ class InfoCenter extends IPSModuleStrict
         $this->SetBuffer('Reachability', json_encode($this->reachabilityMap(array_keys($configured))));
         $this->WriteAttributeString('History', json_encode($keep));
         $this->refreshTile(true);
+        $this->UpdateFormField('VoiceQuotaInfo', 'caption', $this->voiceQuotaCaption(trim($this->ReadPropertyString('VoiceURL')), trim($this->ReadPropertyString('VoiceToken'))));
         $this->UpdateFormField('PushoverQuotaInfo', 'caption', $this->quotaCaption(trim($this->ReadPropertyString('PushoverToken'))));
         $this->SetTimerInterval('Check', $configured ? self::CHECK_SECONDS * 1000 : 0);
         $this->SetStatus($valid ? 102 : 201);

@@ -327,6 +327,8 @@ Unten im Menü **Nachrichtenkanäle** richtest du **Push**, **LaMetric**, **Voic
 
    **In jedem Melder** wählst du unter **Über Voice Monkey ansagen** bis zu zehn Lautsprecher aus. Kanaltests und automatische Ansagen verwenden ausschließlich diese Geräte. Wenn kein Lautsprecher ausgewählt ist oder ein gewähltes Gerät fehlt, bleibt die Ansage aus. Prüfe nach dem Update auch ältere Melder, die bisher die globale Auswahl verwendet haben.
 
+   **Kontingent aktualisieren** ruft mit den aktuellen Eingaben das Monatskontingent, den Verbrauch, die verbleibenden Anfragen und den nächsten Abrechnungstermin ab. Dafür brauchst du keinen Lautsprecher auszuwählen. Nach automatischen Ansagen und Testansagen aktualisiert das InfoCenter die Anzeige selbst. Bei unbegrenzten Abos siehst du den Verbrauch und den Hinweis **Unbegrenzt**. Die [Abfrage bei Voice Monkey](https://voicemonkey.io/docs/api/usage) verbraucht kein Kontingent. Das InfoCenter speichert keinen Ansageverlauf aus dieser Abfrage.
+
    Voice Monkey zählt jeden Lautsprecher als eigene Anfrage. Die Sprachausgabe übermittelt den Meldungstext samt enthaltenen Geräte- und Ortsangaben an Voice Monkey. Nur vertrauenswürdige URLs verwenden. Token gehören ins Passwortfeld, nicht in die URL. [Announcement API](https://voicemonkey.io/docs/api/announcement)
    Verwalte die Geräte in Voice Monkey. Nach Änderungen die Liste neu laden und übernehmen. Entfernte Geräte verschwinden bei erfolgreichem Neuladen. Prüfe danach die Melder, die solche Geräte verwenden.
 
