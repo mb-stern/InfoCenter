@@ -17,11 +17,11 @@ Das InfoCenter bündelt aktive Meldungen, Alarme und Gerätezustände in einer I
 | Push | IP-Symcon | Eine oder mehrere Kachel- oder WebFront-Visualisierungen mit registrierten Endgeräten |
 | E-Mail | IP-Symcon | Eine oder mehrere konfigurierte SMTP-Instanzen |
 | SMS | IP-Symcon | SMS-Instanz und Telefonnummern der Empfänger |
-| Pushover | Direkt über die Pushover-API | Ein API Token und je Konto oder Gruppe ein User Key oder Group Key |
+| [Pushover](#pushover-einrichten) | Direkt über die Pushover-API | Ein API Token und je Konto oder Gruppe ein User Key oder Group Key |
 
 ## Installation
 
-Bei einem Update bleiben Bibliotheks-ID, Modul-ID und Funktionspräfix `PZST` gleich. Git-Updates behalten den bisherigen lokalen Ordnernamen bei. Für die erste Beta wähle den Branch `beta`. Auf `development` liegen laufende Änderungen.
+Bei einem Update bleiben Bibliotheks-ID, Modul-ID und Funktionspräfix `PZST` gleich. Git-Updates behalten den bisherigen lokalen Ordnernamen bei. Für die erste Beta wähle den Branch `beta`. Auf `development` liegen laufende Änderungen. Für [Pushover](#pushover-einrichten) benötigst du derzeit den Branch `development`. Der Kanal ist in der ersten Beta noch nicht enthalten.
 
 1. Öffne in der Symcon-Verwaltungskonsole **Module Control** und füge die Bibliothek über `https://github.com/mb-stern/InfoCenter.git` hinzu. Bei einem privaten Repository benötigt der Symcon-Server Lesezugriff. Alternativ den entpackten Quellordner mit library.json als lokale Bibliothek verwenden.
 2. Lege eine Instanz **InfoCenter** an. Öffne unten **Nachrichtenkanäle** und richte die gewünschten Ausgaben ein. Für Push wählst du unter **Push → Visualisierungen für Push-Benachrichtigungen** über **Aktiv** eine oder mehrere automatisch erkannte Kachel- oder WebFront-Visualisierungen. Die Endgeräte müssen für Push registriert und die Symcon-Subskription gültig sein.
@@ -57,6 +57,8 @@ Die erste Meldung folgt nach einem vollständigen Intervall. Ist die Zusatzbedin
 
 ## Pushover einrichten
 
+**Ein API-Token für mehrere Empfänger** genügt. Der Token kennzeichnet die sendende Anwendung. Jeder User Key kennzeichnet ein Empfängerkonto, jeder Group Key eine [Zustellgruppe](https://pushover.net/api/groups). Die Empfänger brauchen keine eigene API-Anwendung. Du kannst Pushover unabhängig vom Symcon-Push oder zusammen mit ihm verwenden.
+
 1. Melde dich bei [Pushover](https://pushover.net/) an und registriere mindestens ein Gerät in der App. Kopiere deinen **User Key**. Für mehrere Personen kannst du stattdessen den **Group Key** einer Zustellgruppe verwenden.
 2. [Erstelle eine Anwendung](https://pushover.net/apps/build), zum Beispiel „InfoCenter“, und kopiere ihren **API Token**.
 3. Öffne **Nachrichtenkanäle → Pushover** und trage den API Token einmal für die ganze Instanz ein.
@@ -82,6 +84,16 @@ Die [Pushover-API](https://pushover.net/api) erlaubt 250 Zeichen im Titel und 1.
 ### Pushover-Monatskontingent
 
 Unter **Nachrichtenkanäle → Pushover** zeigt das InfoCenter das Monatslimit des Absenderkontos, den Verbrauch als Anzahl und Prozentwert, die verbleibenden Nachrichten, den nächsten Rücksetzzeitpunkt und den Stand der Anzeige. Die Zeiten entsprechen der Zeitzone des Symcon-Servers. Alle Anwendungen desselben Absenderkontos teilen sich das Kontingent.
+
+Für ein persönliches Konto sind laut [Pushover](https://pushover.net/api#limits) monatlich **10.000 Nachrichten kostenlos**. Entscheidend ist die Zahl der erreichten Benutzerkonten.
+
+| Versand | Verbrauch |
+| --- | ---: |
+| Ein Benutzer mit Smartphone und Tablet | 1 Nachricht |
+| Zwei einzeln ausgewählte Benutzer | 2 Nachrichten |
+| Eine Gruppe mit vier aktiven Benutzern | 4 Nachrichten |
+
+**Beispiel Solarleistung** – Alle zwei Minuten rund um die Uhr ergeben in 30 Tagen 21.600 Nachrichten pro Benutzer. Bei einem Intervall von 30 Minuten sind es 1.440. Mit einer Zusatzbedingung wie „Solarleistung grösser als 0 W“ kannst du den Versand weiter einschränken.
 
 Beim automatischen Versand und bei Testnachrichten liest das InfoCenter die Werte direkt aus der [Pushover-Antwort](https://pushover.net/api#limits). Dafür ist keine weitere Anfrage nötig. Fehlen die Angaben, bleibt der letzte bekannte Stand erhalten. Nach dem Monatswechsel wird ein abgelaufener Stand beim erneuten Öffnen nicht mehr angezeigt.
 
@@ -295,7 +307,7 @@ Auch die Entwarnung verwendet zur Vorschau den aktuellen Wert. Der spätere Zust
 
 ## Testversand
 
-Beim Bearbeiten eines Melders steht direkt unter jeder Entwarnung ein eigener Testbutton. **Push testen**, **LaMetric testen**, **Testansage senden**, **E-Mail testen**, **SMS testen** und **Pushover testen** verwenden den aktuellen Variablenwert und die Eingaben im offenen Dialog. Du kannst auch einen neuen Melder vor **OK** und **Übernehmen** testen. Der Test berücksichtigt die aktuellen Schalter für Lautsprecher, SMTP-Instanzen und SMS-Empfänger sowie bei LaMetric das Icon, den Ton und die Durchläufe. Jeder Test sendet nur über diesen Kanal. Die globale Einrichtung der Kanäle und ihrer verfügbaren Ziele muss bereits gespeichert sein.
+Beim Bearbeiten eines Melders steht direkt unter jeder Entwarnung ein eigener Testbutton. **Push testen**, **LaMetric testen**, **Testansage senden**, **E-Mail testen**, **SMS testen** und **Pushover testen** verwenden den aktuellen Variablenwert und die Eingaben im offenen Dialog. Du kannst auch einen neuen Melder vor **OK** und **Übernehmen** testen. Der Test berücksichtigt die aktuellen Schalter für Lautsprecher, SMTP-Instanzen, SMS-Empfänger und Pushover-Konten sowie bei LaMetric das Icon, den Ton und die Durchläufe. Jeder Test sendet nur über diesen Kanal. Die globale Einrichtung der Kanäle und ihrer verfügbaren Ziele muss bereits gespeichert sein.
 
 Bei „Fenster geöffnet“ bedeutet Entwarnung, dass die Bedingung nicht mehr erfüllt ist. Das ist normalerweise beim Schliessen der Fall. Auch ein Wechsel auf „Gekippt“ kann die Bedingung beenden. Die Entwarnung wird nur nach erfolgreicher Meldung und mit eingetragenem Entwarnungstext gesendet.
 
@@ -338,6 +350,8 @@ Beim Öffnen der Konfiguration sucht das InfoCenter automatisch nach Kachel-Visu
 Aktiviere beispielsweise die Telefon- und die Tablet-Visu. Alle Melder mit eingeschaltetem Push senden an beide. Über **Aktiv** kannst du ein Ziel für alle Melder abschalten. Ohne gültige Push-Ziele erfolgt kein Push-Versand.
 
 Pro Melder wird jede Visu nur einmal angesprochen. Ist dasselbe Gerät bei mehreren ausgewählten Visus registriert, kann es dennoch mehrere Nachrichten erhalten.
+
+Bei **Pushover** wählst du die Benutzer und Gruppen für jeden Melder separat aus. Neue Konten bleiben zunächst abgewählt. Wenn du den gleichen Benutzer einzeln und über eine Gruppe auswählst, kann er dieselbe Nachricht zweimal erhalten.
 
 Der Versandstatus gilt je Ziel. Ein fehlerhaftes Ziel blockiert die anderen nicht. Bei einer bereits erfüllten Bedingung kann eine neu hinzugefügte Visu eine erste Meldung erhalten.
 
