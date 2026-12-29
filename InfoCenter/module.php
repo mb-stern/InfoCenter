@@ -2888,7 +2888,19 @@ class InfoCenter extends IPSModuleStrict
         $number = static fn(int $n): string => number_format($n, 0, ',', '.');
         $limit = $quota['limit'];
         $used = $quota['used'];
-        return 'Monatskontingent · ' . ($limit === null ? 'Unbegrenzt' : $number($limit) . ' Anfragen')
+        $plan = $quota['plan'] ?? '';
+        $name = match ($plan) {
+            'free' => 'Free',
+            'hobby' => 'Hobby',
+            'ultimate' => 'Ultimate',
+            'legacyFree' => 'Legacy Free',
+            'legacyPro' => 'Legacy Pro',
+            'legacyPaddlePro' => 'Legacy Pro (Paddle)',
+            'legacyPremium' => 'Legacy Premium',
+            default => $plan
+        };
+        return ($name !== '' ? 'Tarif · ' . $name . PHP_EOL : '')
+            . 'Monatskontingent · ' . ($limit === null ? 'Unbegrenzt' : $number($limit) . ' Anfragen')
             . PHP_EOL . 'Verbraucht · ' . $number($used)
             . ($limit > 0 ? ' (' . number_format(100 * $used / $limit, 2, ',', '.') . ' %)' : '')
             . PHP_EOL . 'Verbleibend · ' . ($limit === null ? 'Unbegrenzt' : $number($quota['remaining']))
@@ -2919,6 +2931,9 @@ class InfoCenter extends IPSModuleStrict
             }
             $quota = ['account'=>hash('sha256', $url . '|' . $token), 'updated'=>time(), 'reset'=>$reset,
                 'limit'=>$limit, 'used'=>$data['used'], 'remaining'=>$remaining];
+            if (is_string($data['plan'] ?? null) && preg_match('/^[a-zA-Z0-9_-]{1,64}$/D', $data['plan'])) {
+                $quota['plan'] = $data['plan'];
+            }
             $caption = $this->voiceQuotaCaption($url, $token, $quota);
             if ($token === trim($this->ReadPropertyString('VoiceToken'))
                 && $url === rtrim(trim($this->ReadPropertyString('VoiceURL')), '/')) {

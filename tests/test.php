@@ -2503,6 +2503,18 @@ check(str_contains($vmQuota->TestOutput(true,$vmDraft),'erfolgreich') && count($
     && $vmKnown===$vmQuota->voiceQuota,'Voice Monkey Abfragefehler wiederholt keine Ansage');
 $vmQuota->usage=$vmResponse(['remaining'=>3]+$vmUsage);
 check($runEditor($vmButton,$vmInputs)!=='' && $vmQuota->voiceQuota===$vmKnown,'Voice Monkey widersprüchliche Daten ablehnen');
+check(!str_contains($vmItems()[9]['caption'],'Tarif ·'),'Voice Monkey ohne Tarif zeigt weiterhin nur das Kontingent');
+foreach (['free'=>'Free','hobby'=>'Hobby','ultimate'=>'Ultimate','legacyFree'=>'Legacy Free',
+    'legacyPro'=>'Legacy Pro','legacyPaddlePro'=>'Legacy Pro (Paddle)','legacyPremium'=>'Legacy Premium','futurePlan'=>'futurePlan'] as $planKey=>$planName) {
+    $vmQuota->usage=$vmResponse(['plan'=>$planKey]+$vmUsage);
+    $vmQuota->calls=[];
+    check($runEditor($vmButton,$vmInputs)==='' && count($vmQuota->calls)===1
+        && str_starts_with($vmQuota->fields['VoiceQuotaInfo'],'Tarif · '.$planName.PHP_EOL.'Monatskontingent')
+        && $vmItems()[9]['caption']===$vmQuota->fields['VoiceQuotaInfo'],'Voice Monkey Tarif aus Usage · '.$planName);
+}
+$vmQuota->usage=$vmResponse(['plan'=>'legacyFree','limit'=>25000,'remaining'=>24991]+$vmUsage);
+check(str_contains($vmQuota->TestOutput(true,$vmDraft),'erfolgreich')
+    && str_contains($vmItems()[9]['caption'],'Legacy Free'.PHP_EOL.'Monatskontingent · 25.000'),'Voice Monkey Tarif nach Ansage aktualisieren');
 $vmQuota->token='changed';
 check(str_contains($vmItems()[9]['caption'],'Noch keine Daten'),'Voice Monkey Kontingent nach Tokenwechsel ausblenden');
 
