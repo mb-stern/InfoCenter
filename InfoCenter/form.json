@@ -336,7 +336,7 @@
                 {"name":"GateID","caption":"Zweite Variable","add":0,"visible":false,"width":"120px","edit":{"type":"SelectVariable"}},
                 {"name":"GateOp","caption":"Nur anzeigen bei","add":"Ein","visible":false,"width":"120px","edit":{"type":"Select","options":[{"caption":"Ein","value":"Ein"}]}},
                 {"name":"GateValue","caption":"Vergleichswert","add":"","visible":false,"width":"120px","edit":{"type":"ValidationTextBox"}},
-                {"name":"GateRows","caption":"Bedingungen","add":"","visible":false,"width":"120px","edit":{"type":"ValidationTextBox"}},
+                {"name":"GateRows","caption":"Bedingungen","add":[],"visible":false,"save":true,"width":"120px","edit":{"type":"List"}},
                 {"name":"GateMode","caption":"Verknüpfung","add":"all","visible":false,"width":"120px","edit":{"type":"Select","options":[{"caption":"Alle Bedingungen","value":"all"},{"caption":"Mindestens eine Bedingung","value":"any"}]}},
                 {"name":"SensorKind","caption":"Sensortyp","add":"Messwert","visible":false,"width":"100px","edit":{"type":"ValidationTextBox"}},
                 {"name":"DeviceLabel","caption":"Gerätebezeichnung","add":"","visible":false,"width":"120px","edit":{"type":"ValidationTextBox"}},

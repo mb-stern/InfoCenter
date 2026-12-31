@@ -36,7 +36,7 @@ Die Zahl neben **Zusatzbedingungen** zeigt die Anzahl der eingetragenen Bedingun
 - **Alle Bedingungen (UND)** erfordert, dass jede Zeile zutrifft.
 - **Mindestens eine Bedingung (ODER)** lässt bereits einen Treffer genügen.
 
-Der Melder prüft die Bedingungen bei Änderungen der beteiligten Variablen. Eine leere Liste bedeutet, dass nur der Hauptauslöser gilt. Die erste Zeile aktiviert die Zusatzbedingung automatisch. Ab zwei Zeilen erscheint die Auswahl zwischen UND und ODER. Auch früher pausierte Einträge gelten, solange sie in der Liste stehen.
+Der Melder prüft die Bedingungen bei Änderungen der beteiligten Variablen. Zum Entfernen einer Bedingung lösche ihre Zeile, bestätige den Melder mit **OK** und klicke in der Instanz auf **Übernehmen**. Nach dem Löschen der letzten Zeile gilt nur noch der Hauptauslöser. Die erste Zeile aktiviert die Zusatzbedingung automatisch. Ab zwei Zeilen erscheint die Auswahl zwischen UND und ODER. Auch früher pausierte Einträge gelten, solange sie in der Liste stehen.
 
 Beispiel für eine Warnung bei offenem Fenster während der Abwesenheit
 

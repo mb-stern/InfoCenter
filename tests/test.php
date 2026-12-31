@@ -1578,7 +1578,7 @@ $m->Tick();
 check(!current(json_decode($m->history,true)) && !$m->tile,'Intervall beim Sperren zurücksetzen');
 $dialog=array_column(editorFields(json_decode($m->RuleEditor(json_encode($solar)),true)),null,'name');
 $gateFields=array_column($dialog['GatePanel']['items'],null,'name');
-check($gateFields['GateList']['values'][0]['GateValue']==='0,5' && $dialog['IntervalMinutes']['visible'] && !$dialog['Limit']['visible'] && !isset($dialog['MailID']) && $dialog['TestMail']['visible'] && str_contains($dialog['PreviewMail']['caption'],'1234 W'),'Dialog mit Zusatzbedingung, Intervall und Mailvorschau');
+check($gateFields['GateRows']['values'][0]['GateValue']==='0,5' && $dialog['IntervalMinutes']['visible'] && !$dialog['Limit']['visible'] && !isset($dialog['MailID']) && $dialog['TestMail']['visible'] && str_contains($dialog['PreviewMail']['caption'],'1234 W'),'Dialog mit Zusatzbedingung, Intervall und Mailvorschau');
 foreach (['ToMail','MailText','MailSubject'] as $field) {
     token_get_all('<?php '.$dialog[$field]['onChange'],TOKEN_PARSE);
 }
@@ -1596,9 +1596,9 @@ $editorModule->ApplyChanges();
 $savedForm=json_decode($editorModule->GetConfigurationForm(),true,512,JSON_THROW_ON_ERROR);
 $savedRow=$savedForm['elements'][0]['values'][0];
 $d=$open($savedRow);
-check(!array_diff_assoc(['GroupName'=>'Warnmeldungen']+$solar,$savedRow) && $d['MailText']['visible'] && array_column($d['GatePanel']['items'],null,'name')['GateList']['visible'] && $d['IntervalMinutes']['visible'],'Melder mit Intervall, SMTP und Zusatzbedingung wieder öffnen');
+check(!array_diff_assoc(['GroupName'=>'Warnmeldungen','GateID'=>0,'GateOp'=>'Ein','GateValue'=>'']+$solar,$savedRow) && $savedRow['GateRows'][0]['GateID']===4 && $d['MailText']['visible'] && array_column($d['GatePanel']['items'],null,'name')['GateRows']['visible'] && $d['IntervalMinutes']['visible'],'Melder mit Intervall, SMTP und Zusatzbedingung wieder öffnen');
 $gateItems=array_column($d['GatePanel']['items'],null,'name');
-check(!isset($gateItems['UseGate']) && $gateItems['GateList']['visible'] && !$gateItems['GateMode']['visible'] && !isset($gateItems['GateSend']),'Eine Bedingung ohne Aktivschalter oder Verknüpfung');
+check(!isset($gateItems['UseGate']) && $gateItems['GateRows']['visible'] && !$gateItems['GateMode']['visible'] && !isset($gateItems['GateSend']),'Eine Bedingung ohne Aktivschalter oder Verknüpfung');
 $runEditor($d['ToMail']['onChange'],['ToMail'=>false]+$savedRow);
 check(!$editorModule->fields['MailTextVisible'] && !$editorModule->fields['TestMailVisible'],'E-Mail direkt ausblenden');
 $runEditor($d['Op']['onChange'],['Op'=>'<']+$savedRow);
@@ -1721,16 +1721,39 @@ $row=['Source'=>1,'Enabled'=>true,'AutoPush'=>true,'Op'=>'Ein','GroupName'=>'Sen
 $form=$open($row);
 $panel=$form['GatePanel'];
 check($panel['type']==='ExpansionPanel' && !$panel['expanded'] && array_search('GatePanel',array_keys($form))===array_search('Source',array_keys($form))+1,'Zusatzbedingungen direkt unter Variable eingeklappt');
-$list=array_column($panel['items'],null,'name')['GateList'];
+$list=array_column($panel['items'],null,'name')['GateRows'];
 check($list['values']===[['GateID'=>201,'GateOp'=>'=','GateValue'=>'','GateState'=>'Status 3']] && $list['add'] && $list['delete'],'Einzelbedingung als erste bearbeitbare Zeile');
 $id=32997;
-$GateList=$oldGate;
+$GateRows=$oldGate;
 $conditionFields=array_column(eval($list['form']),null,'name');
 check(in_array('Status 3',array_column($conditionFields['GateState']['options'],'value')) && !$conditionFields['GateValue']['visible'],'Zeileneditor zeigt Assoziationen ohne Vergleichswert');
 $second=['GateID'=>4,'GateOp'=>'>','GateValue'=>'0,5'];
-$runEditor($list['onAdd'],['GateList'=>[$oldGate,$second]]);
-$row['GateRows']=$editorModule->fields['GateRows'];
-check(json_decode($row['GateRows'],true)===[$oldGate,$second],'Mehrere Bedingungen im Melder speichern');
+$runEditor($list['onAdd'],['GateRows'=>[$oldGate,$second]]);
+$gateColumn=array_column(json_decode($editorModule->GetConfigurationForm(),true)['elements'][0]['columns'],null,'name')[$list['name']];
+check($gateColumn['edit']['type']==='List' && $gateColumn['save'] && $gateColumn['add']===[] && count($panel['items'])===2,'Bedingungsliste wird direkt als Unterliste gespeichert');
+// Simulate the parent list saving only its declared columns after closing the dialog.
+$roundTrip=new OutputTest();
+$roundTrip->rules=[['GateRows'=>json_encode([$oldGate,$second]),'GateMode'=>'any','GateList'=>json_encode([$oldGate])]+$row];
+foreach ([2,1,0] as $remaining) {
+    $roundTrip->ApplyChanges();
+    $parentList=json_decode($roundTrip->GetConfigurationForm(),true)['elements'][0];
+    $current=$parentList['values'][0];
+    $nested=array_column($open($current)['GatePanel']['items'],null,'name')['GateRows'];
+    check(count($nested['values'])===$remaining && $current['GateMode']==='any' && !$current['GateID']
+        && !isset($current['GateList']) && (!$remaining || end($nested['values'])['GateID']===4),
+        'Nach Übernehmen und erneutem Öffnen verbleiben '.$remaining.' Zusatzbedingungen');
+    check(isset($roundTrip->watch[201])===($remaining===2) && isset($roundTrip->watch[4])===($remaining>0),
+        'Nur verbleibende Bedingungen überwachen · '.$remaining);
+    if ($remaining) {
+        $entries=array_slice($nested['values'],1);
+        $runEditor($nested['onDelete'],[$nested['name']=>$entries]);
+        $current[$nested['name']]=$entries;
+        $saved=array_intersect_key($current,array_column($parentList['columns'],null,'name'));
+        $roundTrip->rules=json_decode(json_encode([$saved],JSON_THROW_ON_ERROR),true);
+    }
+}
+$row[$list['name']]=[$oldGate,$second];
+check(!isset($editorModule->fields['GateRows']) && $row['GateRows']===[$oldGate,$second],'Mehrere Bedingungen im Melder speichern');
 $values[1]=true;
 $values[201]=3;
 $values[4]=0;
@@ -1755,26 +1778,26 @@ check(count($out)===1,'ODER benötigt nur einen erfüllten Vergleich');
 $values[4]=0;
 $m->MessageSink(time(),4,VM_UPDATE,[0,true]);
 check(!$m->tile,'ODER schliesst ohne Treffer');
-$runEditor($list['onEdit'],['GateList'=>[$oldGate,['GateID'=>9999]+$second]]);
-$m->rules=[['GateRows'=>$editorModule->fields['GateRows']]+$row];
+$runEditor($list['onEdit'],['GateRows'=>[$oldGate,['GateID'=>9999]+$second]]);
+$m->rules=[['GateRows'=>[$oldGate,['GateID'=>9999]+$second]]+$row];
 $m->ApplyChanges();
 check($m->status===201 && str_contains($m->fields['RuleErrors'],'Bedingung 2'),'Fehler nennt die betroffene Bedingung');
-$runEditor($list['onDelete'],['GateList'=>[]]);
-$row['GateRows']=$editorModule->fields['GateRows'];
+$runEditor($list['onDelete'],['GateRows'=>[]]);
+$row[$list['name']]=[];
 $m->rules=[$row];
 $m->ApplyChanges();
-check($row['GateRows']==='[]' && $m->status===102 && !isset($m->watch[201]) && !isset($m->watch[4]),'Leere Liste entfernt frühere Bedingungen und Überwachung');
+check($row['GateRows']===[] && $m->status===102 && !isset($m->watch[201]) && !isset($m->watch[4]),'Leere Liste entfernt frühere Bedingungen und Überwachung');
 $out=[];
 $m->Tick();
 check(count($out)===1 && count($m->tile['groups'][0]['items'])===1,'Ohne Zusatzbedingungen gilt der Hauptauslöser sofort');
 $emptyPanel=array_column($open($row)['GatePanel']['items'],null,'name');
-check(!isset($emptyPanel['UseGate']) && $emptyPanel['GateList']['visible'] && !$emptyPanel['GateList']['values'] && !$emptyPanel['GateMode']['visible'] && !isset($emptyPanel['GateSend']),'Leere Liste direkt zum Hinzufügen bereit');
+check(!isset($emptyPanel['UseGate']) && $emptyPanel['GateRows']['visible'] && !$emptyPanel['GateRows']['values'] && !$emptyPanel['GateMode']['visible'] && !isset($emptyPanel['GateSend']),'Leere Liste direkt zum Hinzufügen bereit');
 check(!$editorModule->fields['GateModeVisible'],'Letzte Zeile blendet Zusatzoptionen aus');
-$runEditor($list['onAdd'],['GateList'=>[$oldGate]]);
-check(!$editorModule->fields['GateModeVisible'] && count(json_decode($editorModule->fields['GateRows'],true))===1,'Erste Zeile aktiviert Bedingungen automatisch');
-$runEditor($list['onAdd'],['GateList'=>[$oldGate,$second]]);
+$runEditor($list['onAdd'],['GateRows'=>[$oldGate]]);
+check(!$editorModule->fields['GateModeVisible'] && $editorModule->fields['GatePanel']==='Zusatzbedingungen · 1','Erste Zeile aktiviert Bedingungen automatisch');
+$runEditor($list['onAdd'],['GateRows'=>[$oldGate,$second]]);
 check($editorModule->fields['GateModeVisible'],'Ab zwei Bedingungen UND und ODER einblenden');
-$m->rules=[['UseGate'=>false,'GateRows'=>$editorModule->fields['GateRows']]+$row];
+$m->rules=[['UseGate'=>false,'GateRows'=>[$oldGate,$second]]+$row];
 $m->ApplyChanges();
 $out=[];
 $m->Tick();
@@ -2196,12 +2219,12 @@ $fields = array_column(editorFields(json_decode($m->RuleEditor(json_encode($conv
 check(array_column($fields['Op']['options'],'caption')===['Gleich','Ungleich'] && $fields['State']['visible'] && !$fields['Limit']['visible']
     && $fields['State']['options'][0]['caption']==='NO ALARM (FF)', 'PontosBase mit getrenntem Vergleich und Zustand');
 $gateRow=['GateID'=>9502,'GateOp'=>'!=','GateState'=>'Status FF','GateValue'=>''];
-$GateList=$gateRow;
+$GateRows=$gateRow;
 $fields2=array_column(eval($list['form']),null,'name');
 check($fields2['GateOp']['options']===$fields['Op']['options'] && $fields2['GateState']['options']===$fields['State']['options']
     && !$fields2['GateValue']['visible'], 'Zusatzbedingung mit gleicher Auswahl');
-$runEditor($list['onEdit'],['GateList'=>[$gateRow]]);
-check(json_decode($editorModule->fields['GateRows'],true)==[$gateRow], 'Ungleich samt Zustand in Zusatzbedingung gespeichert');
+$runEditor($list['onEdit'],['GateRows'=>[$gateRow]]);
+check(array_column($open(['GateRows'=>[$gateRow]])['GatePanel']['items'],null,'name')['GateRows']['values']==[$gateRow], 'Ungleich samt Zustand in Zusatzbedingung gespeichert');
 foreach ([[9502,'Status FF','FF','A3'],[9510,'Aus',false,true],[9511,'Status 3',3,0],[9512,'Status 1.5',2.5,4.1]] as [$id,$state,$same,$different]) {
     foreach (['=','!='] as $op) {
         $m = new InfoCenter();
@@ -2249,7 +2272,7 @@ check(count($merged)===1 && $merged[0]['name']==='Warnmeldungen' && $merged[0]['
 check(count($out)===1 && $out[0][2]==='Wasser im Keller','Eigener Text und Versandziele bleiben erhalten');
 $mergedList=json_decode($merge->GetConfigurationForm(),true)['elements'][0];
 $rows=$mergedList['values'];
-check(!$mergedList['loadValuesFromConfiguration'] && !array_diff_assoc(['GroupName'=>'Warnmeldungen']+$oldSensor,$rows[0]),
+check(!$mergedList['loadValuesFromConfiguration'] && !array_diff_assoc(['GroupName'=>'Warnmeldungen']+array_diff_key($oldSensor,['GateRows'=>1]),$rows[0]) && $rows[0]['GateRows']===json_decode($oldSensor['GateRows'],true),
     'Übernahme ändert nur die Gruppe und erhält Zusatzbedingungen, Texte und Icon');
 check(!$rows[2]['Enabled'] && $rows[2]['GroupName']==='Warnmeldungen' && $rows[2]['SensorKind']==='Feuchtigkeit',
     'Deaktivierter Sensor bleibt deaktiviert');

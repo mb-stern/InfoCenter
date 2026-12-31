@@ -422,6 +422,15 @@ class InfoCenter extends IPSModuleStrict
             $row['Op'] ??= 'Ein';
             $changed = $this->splitState($row) || $changed;
             $row += $defaults;
+            $gates = $this->gateFormRows($row);
+            if ($row['GateRows'] !== $gates || !empty($row['GateID']) || isset($row['GateList'])) {
+                $row['GateRows'] = $gates;
+                $row['GateID'] = 0;
+                $row['GateOp'] = 'Ein';
+                $row['GateValue'] = '';
+                unset($row['GateList']);
+                $changed = true;
+            }
             $row['LimitPreview'] = $this->limitPreview($row);
             $row['ChannelPreview'] = $this->channelPreview($row);
             $row['MessagePreview'] = $this->listMessage($row);
@@ -562,24 +571,26 @@ class InfoCenter extends IPSModuleStrict
         return $options;
     }
 
-    private function gateList(array $draft): array
+    private function gateFormRows(array $draft): array
     {
         $rows = $this->conditions($draft);
         foreach ($rows as &$entry) {
             $this->splitState($entry, 'Gate');
         }
         unset($entry);
-        $sync = '$entries = []; foreach ($GateList as $entry) { $entries[] = [
-            "GateID"=>(int) $entry["GateID"], "GateOp"=>(string) $entry["GateOp"],
-            "GateValue"=>(string) ($entry["GateValue"] ?? "")];
-            if (!empty($entry["GateState"]) && in_array($entry["GateOp"], ["=","!="], true)) {
-                $entries[count($entries)-1]["GateState"] = (string) $entry["GateState"];
-            } }
-            PZST_StoreConditions($id, json_encode($entries, JSON_THROW_ON_ERROR));';
-        $form = 'return json_decode(PZST_StateConditionEditor($id, (int) ($GateList["GateID"] ?? 0),
-            (string) ($GateList["GateOp"] ?? "="), (string) ($GateList["GateState"] ?? "")), true, 512, JSON_THROW_ON_ERROR);';
+        return $rows;
+    }
+
+    private function gateList(array $draft): array
+    {
+        $rows = $this->gateFormRows($draft);
+        // The nested list is saved by Symcon. Callbacks only update the dialog.
+        $sync = '$count = 0; foreach (($GateRows ?? []) as $entry) { ++$count; }
+            PZST_StoreConditions($id, (string) $count);';
+        $form = 'return json_decode(PZST_StateConditionEditor($id, (int) ($GateRows["GateID"] ?? 0),
+            (string) ($GateRows["GateOp"] ?? "="), (string) ($GateRows["GateState"] ?? "")), true, 512, JSON_THROW_ON_ERROR);';
         return [
-            'type'=>'List','name'=>'GateList','caption'=>'Bedingungen','visible'=>true,
+            'type'=>'List','name'=>'GateRows','caption'=>'Bedingungen','visible'=>true,
             'add'=>true,'delete'=>true,'rowCount'=>3,'loadValuesFromConfiguration'=>false,
             'columns'=>[
                 ['name'=>'GateID','caption'=>'Variable','width'=>'auto','add'=>0,'edit'=>['type'=>'SelectVariable']],
@@ -594,8 +605,8 @@ class InfoCenter extends IPSModuleStrict
 
     public function StoreConditions(string $Rows): void
     {
-        $count = count(json_decode($Rows, true, 512, JSON_THROW_ON_ERROR));
-        $this->UpdateFormField('GateRows', 'value', $Rows);
+        // Older open dialogs pass a JSON list instead of the count.
+        $count = preg_match('/^[0-9]+$/D', $Rows) ? (int) $Rows : count(json_decode($Rows, true, 512, JSON_THROW_ON_ERROR));
         $this->UpdateFormField('GateMode', 'visible', $count > 1);
         $this->UpdateFormField('GatePanel', 'caption', 'Zusatzbedingungen · ' . $count);
     }
@@ -895,7 +906,6 @@ class InfoCenter extends IPSModuleStrict
         }
         $start = array_search('GateMode', array_column($result, 'name'), true);
         $items = [$this->gateList($draft), $result[$start]];
-        $items[] = ['type'=>'ValidationTextBox','name'=>'GateRows','visible'=>false];
         array_splice($result, $start, 1, [[
             'type'=>'ExpansionPanel', 'name'=>'GatePanel', 'caption'=>'Zusatzbedingungen · ' . $gateCount,
             'expanded'=>false, 'items'=>$items
@@ -1897,7 +1907,8 @@ class InfoCenter extends IPSModuleStrict
     private function ruleDefaults(): array
     {
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true);
-        return array_column($form['elements'][0]['columns'], 'add', 'name');
+        // A missing list can still mean a legacy single condition. An explicit [] always wins.
+        return ['GateRows'=>''] + array_column($form['elements'][0]['columns'], 'add', 'name');
     }
 
     private const SEARCH_NAMES = [
@@ -2425,6 +2436,7 @@ class InfoCenter extends IPSModuleStrict
                 $this->restoreMessageTexts($draft, $defaults);
                 $this->migrateRow($draft);
                 $this->splitState($draft);
+                $draft['GateRows'] = $this->gateFormRows($draft);
                 $draft['LimitPreview'] = $this->limitPreview($draft);
                 $draft['ChannelPreview'] = $this->channelPreview($draft + $defaults);
                 $draft['MessagePreview'] = $this->listMessage($draft + $defaults);
@@ -3300,7 +3312,7 @@ class InfoCenter extends IPSModuleStrict
     private function conditions(array $r): array
     {
         if (($r['GateRows'] ?? '') !== '') {
-            $rows = json_decode($r['GateRows'], true);
+            $rows = is_array($r['GateRows']) ? $r['GateRows'] : json_decode($r['GateRows'], true);
             if (!is_array($rows) || !array_is_list($rows)) {
                 return [['GateID'=>0,'GateOp'=>'Ein','GateValue'=>'']];
             }
