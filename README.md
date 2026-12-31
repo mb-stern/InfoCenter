@@ -53,7 +53,7 @@ Zusatzbedingungen gelten immer für die Kachel und alle automatischen Ausgaben. 
 3. Bei Bedarf als Zusatzbedingung **Wechselrichter eingeschaltet** wählen.
 4. Den gewünschten Kanal aktivieren. Mit `Solarleistung aktuell {messwert}` erhältst du etwa „Solarleistung aktuell 1234 W“, wenn die Variable in Symcon die Einheit W hat.
 
-Die erste Meldung folgt nach einem vollständigen Intervall. Ist die Zusatzbedingung nicht mehr erfüllt, stoppt das Intervall. Beim erneuten Einschalten beginnt es von vorn. Jede fällige Intervallmeldung erscheint ohne Gruppenüberschrift in einer eigenen Zeile unter den Fertigmeldern, zum Beispiel „Solarleistung · 1234 W“. Der Messwert bleibt ab der Fälligkeit für einen Prüfzyklus von etwa 15 Sekunden sichtbar. Beim nächsten Prüflauf verschwindet die Meldung automatisch. Dazwischen bleibt die Intervallmeldung ausgeblendet. Das gilt auch ohne Versandkanal. Die Prüfung auf fällige Meldungen läuft alle 15 Sekunden. Verpasste Termine werden nicht gesammelt nachgesendet.
+Die erste Meldung folgt nach einem vollständigen Intervall. Ist die Zusatzbedingung nicht mehr erfüllt, stoppt das Intervall. Beim erneuten Einschalten beginnt es von vorn. Jede fällige Intervallmeldung erscheint ohne Gruppenüberschrift in einer eigenen Zeile an der Position der Intervallmeldungen, zum Beispiel „Solarleistung · 1234 W“. Der Messwert bleibt ab der Fälligkeit für einen Prüfzyklus von etwa 15 Sekunden sichtbar. Beim nächsten Prüflauf verschwindet die Meldung automatisch. Dazwischen bleibt die Intervallmeldung ausgeblendet. Das gilt auch ohne Versandkanal. Die Prüfung auf fällige Meldungen läuft alle 15 Sekunden. Verpasste Termine werden nicht gesammelt nachgesendet.
 
 ## Pushover einrichten
 
@@ -118,10 +118,13 @@ Aktiviere **Per E-Mail senden** bei den gewünschten Meldern. Direkt darunter ha
 
 ## Gruppen in der Kachel
 
+Beim Update bleibt die bisherige Reihenfolge erhalten. Ziehe zum Sortieren unter **Melder** eine Zeile per Drag-and-drop an die gewünschte Stelle und klicke auf **Übernehmen**. Ab dann bestimmt der erste aktivierte Melder jeder Gruppe ihre Position in der Kachel. Das gilt auch für **Fertigmelder** und **Intervallmeldungen**, die vorher am Schluss standen. Innerhalb jeder Gruppe gilt ebenfalls die Listenreihenfolge. Zusatzbedingungen können einzelne Melder ausblenden, ohne die Position der Gruppe zu verändern.
+
 Wähle eine Variable und die passende Gruppe. Die Felder darunter passen sich an die Auswahl an. Über **+ Eigene Gruppe** kannst du weitere Gruppen anlegen. Die Ausgabe bleibt für alle Gruppen gleich aufgebaut.
 
 - **Tür-/Fensterkontakte** zeigt den Auslösezustand von Fenstern und Türen. Bestehende Melder der Gruppe „Kontakte“ bleiben erhalten.
 - **Warnmeldungen** bündelt Sensoren und andere Warnzustände. Als Sensortyp stehen **Messwert oder Status**, **Wasser** und **Feuchtigkeit** zur Wahl. Eindeutig erkannte Wasser- und Feuchtigkeitsmelder werden mit der Meldungsart **Alarm** vorgeschlagen.
+- **Hinweise** ist für allgemeine Informationen gedacht. Bei Auswahl der Gruppe wird **Info** als Meldungsart vorgeschlagen. Du kannst sie ändern. Liegt kein Hinweis vor, erscheint ein grüner Haken mit **Keine aktiven Hinweise**.
 - Beim Update erscheinen bisherige Melder der Gruppe **Sensoren** automatisch unter **Warnmeldungen**, auch ohne erneute Suche. Beim nächsten Übernehmen wird die Zuordnung gespeichert. Auslöser, Zusatzbedingungen, Meldungsart, eigene Texte und Kanäle bleiben erhalten. Eigene Gruppen bleiben bestehen. Auch die bisherigen Gruppennamen „Warnmeldung“ und „Warnmeldungen“ werden weiterhin zusammengefasst.
 - **Batterien** zeigt pro Gerät eine Zeile, etwa „Gefrierschrank · Batterie wechseln · 2,50 V“. Bei Erreichen der Alarmschwelle wechselt dieselbe Zeile zu „Gefrierschrank · Batterie leer · 2,30 V“. Prozentwerte und Batteriestufen erscheinen ebenfalls hinter dem Hinweis. Bei einem reinen LOW_BAT-Signal entfällt der Messwert.
 - **Fertigmelder** bietet bei einer Leistungsgrenze zusätzlich die Wartezeit an.
@@ -149,10 +152,10 @@ Füge die Instanz **InfoCenter** als eigene Kachel zur gewünschten Visualisieru
 
 Ab **Symcon 9.1** kannst du die Kachel über das Maximieren-Symbol im Vollbild öffnen. Auf älteren unterstützten Versionen verwendet das InfoCenter automatisch die normale HTML-Kachel.
 
-- Eigene Gruppen ohne aktive Meldung zeigen einen grünen Haken und **Keine aktiven Meldungen**. Tippe auf die Zeile, um den Gruppennamen und die Anzahl der überwachten Geräte zu sehen. Bei Meldungen oder Störungen erscheint der Gruppenname direkt in der Übersicht.
+- Eigene Gruppen zeigen bei normalem Zustand einen grünen Haken, den Gruppennamen und den Status, zum Beispiel **Wasser · Keine aktiven Meldungen**. Tippe auf die Zeile, um die Anzahl der überwachten Geräte zu sehen.
 - Jede aktive Meldung erscheint genau einmal unter ihrer Rubrik. Bei normalem Zustand verschwindet sie automatisch. Ein grüner Haken zeigt an, dass alles in Ordnung ist. Störungen und fehlende Messwerte bleiben sichtbar.
 - Aktive Melder ohne eigene Gruppe erscheinen unter **Meldungen**. Bei **Tür-/Fensterkontakte** siehst du nur offene Fenster und Türen. **Batterien** zeigt die betroffenen Geräte mit dem aktuellen Wert.
-- Unter den dauerhaft angezeigten Gruppen hat jeder aktive Fertigmelder eine eigene aufklappbare Zeile ohne gemeinsame Überschrift. Die Reihenfolge bleibt beim Starten und Beenden eines Geräts gleich.
+- Jeder aktivierte Fertigmelder hat eine eigene aufklappbare Zeile ohne gemeinsame Überschrift. Die Reihenfolge bleibt beim Starten und Beenden eines Geräts gleich.
 - Tippe auf eine Rubrik für zusätzliche Informationen. Der Haken ist eine Statusanzeige. Eine Quittierung ist nicht erforderlich.
 - Beim Update entfällt die bisherige Aufgabenansicht. Bereits versendete Nachrichten bleiben auf dem jeweiligen Endgerät erhalten.
 

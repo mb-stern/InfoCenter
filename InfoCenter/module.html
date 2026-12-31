@@ -104,8 +104,6 @@ function render(){
         const block=node('section'), btn=node('button',undefined,'heading');
         const title=group.name;
         const label=rows.length||group.invalid?title:group.summary;
-        const quietCustom=group.ok && label==='Keine aktiven Meldungen';
-        if(quietCustom) btn.setAttribute('aria-label',title+' · '+label);
         const icon=group.invalid?mark('!','issue'):group.ok?mark('✓','ok'):mark('●');
         btn.setAttribute('aria-expanded',String(open));
         btn.append(icon,node('span',label,'content'));
@@ -118,7 +116,7 @@ function render(){
         }
         showIssues(group,block);
         if(open){
-            block.append(node('div',(quietCustom?title+' · ':'')+group.total+' überwacht','meta'));
+            block.append(node('div',group.total+' überwacht','meta'));
         }
         list.append(block);
     }

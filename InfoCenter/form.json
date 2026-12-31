@@ -4,6 +4,8 @@
             "type": "List",
             "name": "Rules",
             "caption": "Melder",
+            "changeOrder": true,
+            "onChangeOrder": "PZST_MelderMoved($id);",
             "add": true,
             "delete": true,
             "rowCount": 9,
@@ -450,6 +452,7 @@
                         {"caption":"Keine Gruppe","value":""},
                         {"caption":"Tür-/Fensterkontakte","value":"Tür-/Fensterkontakte"},
                         {"caption":"Warnmeldungen","value":"Warnmeldungen"},
+                        {"caption":"Hinweise","value":"Hinweise"},
                         {"caption":"Batterien","value":"Batterien"},
                         {"caption":"Fertigmelder","value":"Fertigmelder"},
                         {"caption":"Intervallmeldungen","value":"Intervallmeldungen"},
@@ -1453,7 +1456,8 @@
                     ]
                 }
             ]
-        }
+        },
+        {"type":"CheckBox","name":"UseMelderOrder","caption":"Listenreihenfolge in der Kachel","visible":false}
     ],
     "actions": [
         {

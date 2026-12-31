@@ -20,7 +20,8 @@ class IPSModuleStrict {
     public string $ignored='{}';
     function UpdateFormField($k,$attr,$json) {if ($attr==='image') $this->fields[$k.'Data']=$json; if ($attr==='options') $this->fields[$k.'Options']=json_decode($json,true); if ($attr==='visible') $this->fields[$k.'Visible']=$json; if ($attr==='visible' && in_array($k,['Priority','Sound','Title','Body','Clear'])) return; $this->fields[$k]=$attr==='values'?json_decode($json,true):$json;}
     public string $history = '{}', $outbox = '[]', $quota = '{}', $voiceQuota = '{}';
-    public bool $autoDrain = true;
+    public bool $autoDrain = true, $useMelderOrder = false;
+    function ReadPropertyBoolean($k) {return $k==='UseMelderOrder' && $this->useMelderOrder;}
     public int $deliveryTimer = 0;
     public int $status;
     public function ApplyChanges(): void {}
@@ -230,7 +231,7 @@ check(count($m->fields['Rules'])===2 && count($m->fields['Suggestions'])===7,'Ke
 $form=json_decode(file_get_contents(__DIR__.'/../InfoCenter/form.json'),true,512,JSON_THROW_ON_ERROR);
 $names=array_column($form['elements'],'name');
 $panel=$form['elements'][1]['items'];
-check(array_column($form['elements'],'caption')===['Melder','Melder suchen und hinzufügen','Batteriegrenzen','Nachrichtenkanäle'],'Einheitliche Bezeichnungen für die vier Bereiche');
+check(array_column(array_filter($form['elements'],static fn($f)=>$f['visible']??true),'caption')===['Melder','Melder suchen und hinzufügen','Batteriegrenzen','Nachrichtenkanäle'],'Einheitliche Bezeichnungen für die vier Bereiche');
 check(!preg_match('/regel(?!mässig)/iu',json_encode($form,JSON_UNESCAPED_UNICODE)),'Einheitliche Meldertexte im Formular');
 check(in_array('Rules',$names,true) && $panel[2]['name']==='Suggestions','Melder und Vorschläge im selben Formularbereich');
 $buttons=[$panel[1],...$panel[3]['items']];
@@ -493,7 +494,24 @@ $m->ApplyChanges();
 $m->Tick();
 check(count($m->tile['groups'])===2 && !$m->tile['groups'][0]['items'],'Leere Gruppe');
 $quiet=$m->tile['groups'][1];
-check($quiet['ok'] && $quiet['summary']==='Keine aktiven Meldungen' && $quiet['name']==='Wasser','Eigene Gruppe mit Haken und neutraler Kurzansicht');
+check($quiet['ok'] && $quiet['summary']==='Wasser · Keine aktiven Meldungen' && $quiet['name']==='Wasser','Eigene Gruppe mit Haken, Namen und Status');
+$orderTest=new InfoCenter();
+$orderTest->useMelderOrder=true;
+$orderTest->rules=[
+    ['Source'=>1,'Enabled'=>true,'GroupName'=>'Hinweise','Op'=>'Ein','AutoPush'=>false,'GateRows'=>[['GateID'=>5,'GateOp'=>'Ein']]],
+    ['AutoPush'=>false]+$m->rules[1],
+    ['Source'=>202,'Enabled'=>true,'GroupName'=>'Hinweise','Op'=>'Ein','AutoPush'=>false]
+];
+$orderTest->ApplyChanges();
+$orderList=json_decode($orderTest->GetConfigurationForm(),true)['elements'][0];
+check($orderList['changeOrder'] && !isset($orderList['sort']),'Drag-and-drop in der Melderliste aktiviert');
+check(array_column($orderTest->tile['groups'],'name')===['Hinweise','Wasser'] && $orderTest->tile['groups'][0]['ok']
+    && $orderTest->tile['groups'][0]['summary']==='Keine aktiven Hinweise','Erster aktivierter Melder bestimmt die Gruppenposition auch bei gesperrter Zusatzbedingung');
+$orderTest->rules=array_reverse($orderTest->rules);
+$values[202]=true;
+$orderTest->ApplyChanges();
+check(!$orderTest->tile['groups'][0]['ok'] && count($orderTest->tile['groups'][0]['items'])===1,'Aktiver Hinweis erscheint in der Kachel');
+$values[202]=false;
 $missingGroup=new InfoCenter();
 $missingGroup->rules=[['Source'=>9999,'AutoPush'=>false]+$m->rules[1]];
 $missingGroup->ApplyChanges();
@@ -1365,7 +1383,7 @@ $editorModule=new OutputTest();
 $editorModule->settings=$settings;
 $baseRow=['Source'=>700,'Op'=>'<=','Limit'=>'5','GroupName'=>'Fertigmelder','Body'=>'Push {wert}','DisplayText'=>'Uhr {wert}','SpeechText'=>'Stimme {wert}','ToLaMetric'=>true,'ToVoiceMonkey'=>true];
 $d=$open($baseRow);
-check(array_column($d['GroupName']['options'],'value')===['','Tür-/Fensterkontakte','Warnmeldungen','Batterien','Fertigmelder','Intervallmeldungen','Eigene Gruppe'],'Fünf Hauptgruppen und eigene Gruppe');
+check(array_column($d['GroupName']['options'],'value')===['','Tür-/Fensterkontakte','Warnmeldungen','Hinweise','Batterien','Fertigmelder','Intervallmeldungen','Eigene Gruppe'],'Sechs Hauptgruppen und eigene Gruppe');
 check(array_search('GroupName',array_keys($d))<array_search('Op',array_keys($d)) && $d['FinishMinutes']['visible'] && !$d['BatteryMode']['visible'] && !$d['SensorKind']['visible'],'Gruppenauswahl vor den passenden Feldern');
 $runEditor($d['GroupName']['onChange'],['GroupName'=>'Warnmeldungen']+$baseRow);
 check($editorModule->fields['SensorKindVisible'] && !$editorModule->fields['FinishMinutesVisible'] && !$editorModule->fields['BatteryModeVisible'],'Wechsel zu Warnmeldungen zeigt Sensortyp');
@@ -2018,16 +2036,31 @@ $m->rules=[
 ];
 $values[4]=500;
 $m->ApplyChanges();
-check(array_column($m->tile['groups'],'name')===['Tür-/Fensterkontakte','Fertigmelder'],'Auch reine Kachelmeldungen warten auf den Termin');
+check(array_column($m->tile['groups'],'name')===['Tür-/Fensterkontakte','Fertigmelder'],'Bisherige Reihenfolge bleibt vor dem Verschieben erhalten');
+function PZST_MelderMoved(int $id): void { $GLOBALS['dragModule']->MelderMoved(); }
+$dragModule=$m;
+$dragList=json_decode($m->GetConfigurationForm(),true)['elements'][0];
+$runEditor($dragList['onChangeOrder'],[]);
+check($m->fields['UseMelderOrder'] && !$m->useMelderOrder && $m->tile['groups'][0]['name']==='Tür-/Fensterkontakte','Verschieben ändert nur den Entwurf');
+$m->useMelderOrder=$m->fields['UseMelderOrder'];
+$m->ApplyChanges();
+check(array_column($m->tile['groups'],'name')===['Fertigmelder','Tür-/Fensterkontakte'],'Auch reine Kachelmeldungen warten auf den Termin');
 $hist=json_decode($m->history,true);
 foreach($hist as $key=>$state)if(isset($state['next']))$hist[$key]['next']=time()-1;
 $m->history=json_encode($hist);
 $m->Tick();
-check(array_column($m->tile['groups'],'name')===['Tür-/Fensterkontakte','Fertigmelder','Intervallmeldungen'],'Intervallmeldungen ganz am Schluss nach den Fertigmeldern');
-check(count($m->tile['groups'][0]['items'])===2,'Beide offenen Kontakte unter Kontakte');
+check(array_column($m->tile['groups'],'name')===['Fertigmelder','Tür-/Fensterkontakte','Intervallmeldungen'],'Reihenfolge folgt der Melderliste');
+check(count($m->tile['groups'][1]['items'])===2,'Beide offenen Kontakte unter Kontakte');
 check(count($m->tile['groups'][2]['items'])===2,'Intervallmessungen getrennt untereinander');
 $readings=$m->tile['groups'][2];
 check(array_column($readings['items'],'sourceID')===[950,4] && $readings['summary']===implode("\n",array_map(static fn($item)=>$item['device'].' · '.$item['value'],$readings['items'])),'Intervallwerte einzeln ohne Gruppenüberschrift');
+$beforeMove=$m->rules;
+$m->rules=[$beforeMove[4],$beforeMove[1],$beforeMove[0],$beforeMove[2],$beforeMove[3]];
+$m->ApplyChanges();
+check(array_column($m->tile['groups'],'name')===['Intervallmeldungen','Tür-/Fensterkontakte','Fertigmelder']
+    && array_column($m->tile['groups'][0]['items'],'sourceID')===[4,950],'Verschieben ändert Gruppenfolge und Reihenfolge der Intervallwerte ohne Zeitverlust');
+$m->rules=$beforeMove;
+$m->ApplyChanges();
 $hist=json_decode($m->history,true);
 foreach($hist as $key=>$state) {
     if(isset($state['tile'])) {
@@ -2037,9 +2070,9 @@ foreach($hist as $key=>$state) {
 }
 $m->history=json_encode($hist);
 $m->Tick();
-check(count($m->tile['groups'][2]['items'])===1 && $m->timerIntervals===['Check'=>15000] && count($m->tile['groups'][0]['items'])===2,'Nur abgelaufene Meldung entfernen und übrige Anzeigen erhalten');
+check(count($m->tile['groups'][2]['items'])===1 && $m->timerIntervals===['Check'=>15000] && count($m->tile['groups'][1]['items'])===2,'Nur abgelaufene Meldung entfernen und übrige Anzeigen erhalten');
 $m->Tick();
-check(array_column($m->tile['groups'],'name')===['Tür-/Fensterkontakte','Fertigmelder'],'Nach Ausblenden der Intervallmeldungen bleiben die Fertigmelder am Schluss');
+check(array_column($m->tile['groups'],'name')===['Fertigmelder','Tür-/Fensterkontakte'],'Beim Ausblenden bleibt die Reihenfolge der übrigen Gruppen erhalten');
 
 $smsOut=[];
 $smsResult='accepted';

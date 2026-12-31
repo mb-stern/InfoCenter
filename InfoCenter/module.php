@@ -20,6 +20,7 @@ class InfoCenter extends IPSModuleStrict
     {
         parent::Create();
         $this->RegisterPropertyBoolean('ExtendedSearch', false);
+        $this->RegisterPropertyBoolean('UseMelderOrder', false);
         foreach (self::SEARCH_NAMES as $key => $_) {
             $this->RegisterPropertyString($key, '');
         }
@@ -123,7 +124,7 @@ class InfoCenter extends IPSModuleStrict
     private function liveGroups(): array
     {
         $groups = [];
-        $seen = $states = [];
+        $seen = $states = $groupOrder = [];
         $history = json_decode($this->ReadAttributeString('History'), true) ?: [];
         $names = json_decode($this->ReadAttributeString('SourceNames'), true) ?: [];
         $map = json_decode($this->GetBuffer('Reachability'), true) ?: [];
@@ -133,6 +134,8 @@ class InfoCenter extends IPSModuleStrict
                 continue;
             }
             $seen[$index] = true;
+            // Keep group positions stable even when a condition hides the first detector.
+            $groupOrder[$name ?: 'Meldungen'] ??= $index;
             if (!$this->gateOpen($rule)) {
                 continue;
             }
@@ -264,11 +267,16 @@ class InfoCenter extends IPSModuleStrict
         if (isset($groups['Meldungen']) && !$groups['Meldungen']['items'] && !$groups['Meldungen']['invalid']) {
             unset($groups['Meldungen']);
         }
-        foreach (['Fertigmelder', 'Intervallmeldungen'] as $name) {
-            if (isset($groups[$name])) {
-                $last = $groups[$name];
-                unset($groups[$name]);
-                $groups[$name] = $last;
+        if ($this->ReadPropertyBoolean('UseMelderOrder')) {
+            uksort($groups, static fn($a, $b) => ($groupOrder[$a] ?? PHP_INT_MAX) <=> ($groupOrder[$b] ?? PHP_INT_MAX));
+        } else {
+            // Preserve the previous layout until the first saved drag-and-drop.
+            foreach (['Fertigmelder', 'Intervallmeldungen'] as $name) {
+                if (isset($groups[$name])) {
+                    $last = $groups[$name];
+                    unset($groups[$name]);
+                    $groups[$name] = $last;
+                }
             }
         }
         return array_values($groups);
@@ -326,7 +334,7 @@ class InfoCenter extends IPSModuleStrict
         }
         if (!$count && $total > 0 && !in_array($name, ['Tür-/Fensterkontakte','Intervallmeldungen','Meldungen','Kommunikation'], true)) {
             $ok = true;
-            return 'Keine aktiven Meldungen';
+            return $name === 'Hinweise' ? 'Keine aktiven Hinweise' : $name . ' · Keine aktiven Meldungen';
         }
         return $name . ' · ' . ($count ? $count . ' von ' . $total . ' aktiv' : 'Keine aktiven Meldungen');
     }
@@ -353,6 +361,12 @@ class InfoCenter extends IPSModuleStrict
         'Batterie prüfen – {name} ({wert})',
         'Batterie wechseln – {name} ({wert} V)'
     ];
+
+    public function MelderMoved(): void
+    {
+        // Keep this in the form draft so cancelling also discards the layout change.
+        $this->UpdateFormField('UseMelderOrder', 'value', true);
+    }
 
     public function GetConfigurationForm(): string
     {
@@ -407,7 +421,7 @@ class InfoCenter extends IPSModuleStrict
                 $changed = true;
             }
             $group = $this->groupName($row);
-            if (in_array($group, ['Tür-/Fensterkontakte', 'Warnmeldungen'], true) && $row['GroupName'] !== $group) {
+            if (in_array($group, ['Tür-/Fensterkontakte', 'Warnmeldungen', 'Hinweise'], true) && $row['GroupName'] !== $group) {
                 $row['GroupName'] = $group;
                 $row['CustomGroup'] = '';
                 $changed = true;
@@ -1169,6 +1183,9 @@ class InfoCenter extends IPSModuleStrict
                 }
             }
             $group = $changes['GroupName'] ?? $row['GroupName'];
+            if ($field === 'GroupName' && $group === 'Hinweise') {
+                $changes['Priority'] = 'Info';
+            }
             $changes['BatteryMode'] = 'Manuell';
             $changes['CellType'] = 'Unknown';
             $changes['StageEmpty'] = '';
