@@ -324,6 +324,10 @@ class InfoCenter extends IPSModuleStrict
             $ok = true;
             return 'Alle Tür-/Fensterkontakte geschlossen';
         }
+        if (!$count && $total > 0 && !in_array($name, ['Tür-/Fensterkontakte','Intervallmeldungen','Meldungen','Kommunikation'], true)) {
+            $ok = true;
+            return 'Keine aktiven Meldungen';
+        }
         return $name . ' · ' . ($count ? $count . ' von ' . $total . ' aktiv' : 'Keine aktiven Meldungen');
     }
 

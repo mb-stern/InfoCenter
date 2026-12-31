@@ -149,6 +149,7 @@ Füge die Instanz **InfoCenter** als eigene Kachel zur gewünschten Visualisieru
 
 Ab **Symcon 9.1** kannst du die Kachel über das Maximieren-Symbol im Vollbild öffnen. Auf älteren unterstützten Versionen verwendet das InfoCenter automatisch die normale HTML-Kachel.
 
+- Eigene Gruppen ohne aktive Meldung zeigen einen grünen Haken und **Keine aktiven Meldungen**. Tippe auf die Zeile, um den Gruppennamen und die Anzahl der überwachten Geräte zu sehen. Bei Meldungen oder Störungen erscheint der Gruppenname direkt in der Übersicht.
 - Jede aktive Meldung erscheint genau einmal unter ihrer Rubrik. Bei normalem Zustand verschwindet sie automatisch. Ein grüner Haken zeigt an, dass alles in Ordnung ist. Störungen und fehlende Messwerte bleiben sichtbar.
 - Aktive Melder ohne eigene Gruppe erscheinen unter **Meldungen**. Bei **Tür-/Fensterkontakte** siehst du nur offene Fenster und Türen. **Batterien** zeigt die betroffenen Geräte mit dem aktuellen Wert.
 - Unter den dauerhaft angezeigten Gruppen hat jeder aktive Fertigmelder eine eigene aufklappbare Zeile ohne gemeinsame Überschrift. Die Reihenfolge bleibt beim Starten und Beenden eines Geräts gleich.
