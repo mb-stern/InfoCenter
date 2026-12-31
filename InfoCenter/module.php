@@ -334,7 +334,7 @@ class InfoCenter extends IPSModuleStrict
         }
         if (!$count && $total > 0 && !in_array($name, ['Tür-/Fensterkontakte','Intervallmeldungen','Meldungen','Kommunikation'], true)) {
             $ok = true;
-            return $name === 'Hinweise' ? 'Keine aktiven Hinweise' : $name . ' · Keine aktiven Meldungen';
+            return 'Keine aktiven ' . $name;
         }
         return $name . ' · ' . ($count ? $count . ' von ' . $total . ' aktiv' : 'Keine aktiven Meldungen');
     }

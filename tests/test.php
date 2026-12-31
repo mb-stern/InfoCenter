@@ -485,7 +485,7 @@ foreach ([
 
 $m=new InfoCenter();
 $m->rules=[['Enabled'=>true,'Source'=>202,'Op'=>'Ein','GroupName'=>'Fenster','AutoPush'=>false],
-           ['Enabled'=>true,'Source'=>5,'Op'=>'Ein','GroupName'=>'Eigene Gruppe','CustomGroup'=>'Wasser','Priority'=>'Alarm']];
+           ['Enabled'=>true,'Source'=>5,'Op'=>'Ein','GroupName'=>'Eigene Gruppe','CustomGroup'=>'Wasseralarme','Priority'=>'Alarm']];
 $m->targets=[['VisuID'=>2],['VisuID'=>3],['VisuID'=>2]];
 $values[202]=false;
 $values[5]=false;
@@ -494,7 +494,7 @@ $m->ApplyChanges();
 $m->Tick();
 check(count($m->tile['groups'])===2 && !$m->tile['groups'][0]['items'],'Leere Gruppe');
 $quiet=$m->tile['groups'][1];
-check($quiet['ok'] && $quiet['summary']==='Wasser · Keine aktiven Meldungen' && $quiet['name']==='Wasser','Eigene Gruppe mit Haken, Namen und Status');
+check($quiet['ok'] && $quiet['summary']==='Keine aktiven Wasseralarme' && $quiet['name']==='Wasseralarme','Eigene Gruppe mit Haken, Namen und Status');
 $orderTest=new InfoCenter();
 $orderTest->useMelderOrder=true;
 $orderTest->rules=[
@@ -505,7 +505,7 @@ $orderTest->rules=[
 $orderTest->ApplyChanges();
 $orderList=json_decode($orderTest->GetConfigurationForm(),true)['elements'][0];
 check($orderList['changeOrder'] && !isset($orderList['sort']),'Drag-and-drop in der Melderliste aktiviert');
-check(array_column($orderTest->tile['groups'],'name')===['Hinweise','Wasser'] && $orderTest->tile['groups'][0]['ok']
+check(array_column($orderTest->tile['groups'],'name')===['Hinweise','Wasseralarme'] && $orderTest->tile['groups'][0]['ok']
     && $orderTest->tile['groups'][0]['summary']==='Keine aktiven Hinweise','Erster aktivierter Melder bestimmt die Gruppenposition auch bei gesperrter Zusatzbedingung');
 $orderTest->rules=array_reverse($orderTest->rules);
 $values[202]=true;
@@ -523,7 +523,7 @@ check(!$out && $m->tile['groups'][0]['items'][0]['value']==='Offen','Nur offene 
 $values[5]=true;
 $m->Tick();
 check(count($out)===2 && !isset($m->tile['tasks']) && count($m->tile['groups'][1]['items'])===1,'Alarm und Anzeige ohne Mehrfacheintrag');
-check(!$m->tile['groups'][1]['ok'] && $m->tile['groups'][1]['name']==='Wasser','Eigene Gruppe mit Alarm ohne grünen Haken');
+check(!$m->tile['groups'][1]['ok'] && $m->tile['groups'][1]['name']==='Wasseralarme','Eigene Gruppe mit Alarm ohne grünen Haken');
 $html = $m->GetVisualizationTile();
 check(!str_contains($html,'Gruppenalarm senden') && !str_contains($html,'GroupAlarm'),'Kachel ohne manuellen Gruppenalarm');
 check(!str_contains($html,'id="confirm"'),'Kein Bestätigungsdialog in der Kachel');
