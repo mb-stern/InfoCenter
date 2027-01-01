@@ -124,7 +124,7 @@ class InfoCenter extends IPSModuleStrict
     private function liveGroups(): array
     {
         $groups = [];
-        $seen = $states = $groupOrder = [];
+        $seen = $states = $groupOrder = $details = [];
         $history = json_decode($this->ReadAttributeString('History'), true) ?: [];
         $names = json_decode($this->ReadAttributeString('SourceNames'), true) ?: [];
         $map = json_decode($this->GetBuffer('Reachability'), true) ?: [];
@@ -136,9 +136,7 @@ class InfoCenter extends IPSModuleStrict
             $seen[$index] = true;
             // Keep group positions stable even when a condition hides the first detector.
             $groupOrder[$name ?: 'Meldungen'] ??= $index;
-            if (!$this->gateOpen($rule)) {
-                continue;
-            }
+            $gateOpen = $this->gateOpen($rule);
             $id = (int) $rule['Source'];
             try {
                 $problem = $this->communicationError($id, $map);
@@ -146,37 +144,45 @@ class InfoCenter extends IPSModuleStrict
                 $problem = 'Status nicht lesbar';
             }
             $interval = $rule['Op'] === 'Intervall';
+            $name = $name ?: ($problem === '' ? 'Meldungen' : 'Kommunikation');
+            $hasDetails = !in_array($name, ['Fertigmelder','Intervallmeldungen'], true);
+            if ($hasDetails) {
+                // Keep separate detectors even when they share a variable or have several destinations.
+                $details[$name][$index] = [
+                    'device'=>trim($rule['DeviceLabel'] ?? '') ?: ($names[$id] ?? 'Melder'),
+                    'source'=>'#' . $id, 'value'=>$problem ?: 'Nicht verfügbar', 'issue'=>true, 'blocked'=>!$gateOpen
+                ];
+            }
+            if (!$gateOpen && !$hasDetails) {
+                continue;
+            }
             if ($interval && $problem === '') {
                 $snapshot = $history[$this->keyFor($rule)]['tile'] ?? null;
                 if (!$snapshot || $snapshot['until'] <= microtime(true)) {
                     continue;
                 }
             }
-            $name = $name ?: ($problem === '' ? 'Meldungen' : 'Kommunikation');
-            $groups[$name] ??= ['name'=>$name, 'items'=>[], 'invalid'=>0, 'issues'=>[]];
+            if ($gateOpen) {
+                $groups[$name] ??= ['name'=>$name, 'items'=>[], 'invalid'=>0, 'issues'=>[]];
+                $states[$name][$id] ??= 'unknown';
+            }
             if ($problem !== '') {
-                $states[$name][$id] = 'unknown';
+                if (!$gateOpen) {
+                    continue;
+                }
                 $groups[$name]['issues'][$id] = (IPS_VariableExists($id) ? $this->deviceLabel($id) : ($names[$id] ?? $rule['Title'])) . ' (#' . $id . ') – ' . $problem;
                 continue;
             }
-            $states[$name][$id] ??= 'unknown';
             // Show live conditions independently of notification delivery.
             $rule['AutoPush'] = false;
             $rule['GroupName'] = $name;
             try {
-                if ($this->errorFor($rule) !== '') {
-                    $groups[$name]['invalid']++;
-                    continue;
-                }
                 $value = $interval ? $snapshot['value'] : GetValue($id);
-                $condition = $this->condition($rule, $value);
-                if ($condition === null) {
-                    $groups[$name]['invalid']++;
-                    continue;
-                }
                 $variable = IPS_GetVariable($id);
                 if (($variable['VariableUpdated'] ?? 1) === 0 || $value === null) {
-                    $groups[$name]['invalid']++;
+                    if ($gateOpen) {
+                        $groups[$name]['invalid']++;
+                    }
                     continue;
                 }
                 $labels = $this->labelsFor($variable, $value);
@@ -187,6 +193,24 @@ class InfoCenter extends IPSModuleStrict
                 }
                 if ($name === 'Tür-/Fensterkontakte' && !$labels && is_bool($value)) {
                     $display = $value ? 'Offen' : 'Geschlossen';
+                }
+                if ($hasDetails) {
+                    $details[$name][$index]['device'] = trim($rule['DeviceLabel'] ?? '') ?: $this->deviceLabel($id);
+                    $details[$name][$index]['source'] = IPS_GetLocation($id);
+                    $details[$name][$index]['value'] = $name === 'Tür-/Fensterkontakte' && is_bool($value)
+                        ? $display : $this->reading($rule, $value, $labels);
+                    $details[$name][$index]['issue'] = false;
+                }
+                if (!$gateOpen) {
+                    continue;
+                }
+                $condition = $this->errorFor($rule) === '' ? $this->condition($rule, $value) : null;
+                if ($condition === null) {
+                    $groups[$name]['invalid']++;
+                    if ($hasDetails) {
+                        $details[$name][$index]['issue'] = true;
+                    }
+                    continue;
                 }
                 $states[$name][$id] = match (true) {
                     preg_match('/^(geschlossen|zu|closed|shut)$/iu', trim($display)) === 1 => 'closed',
@@ -209,6 +233,9 @@ class InfoCenter extends IPSModuleStrict
                     } elseif (empty($rule['Timing']['ready'])) {
                         continue;
                     }
+                }
+                if ($hasDetails && $condition[0]) {
+                    $details[$name][$index]['priority'] = $condition[1] ? 'Alarm' : $rule['Priority'];
                 }
                 if (!$condition[0] || isset($groups[$name]['items'][$id])) {
                     continue;
@@ -243,12 +270,20 @@ class InfoCenter extends IPSModuleStrict
                     $reading = 'Fertig' . ($times['{endzeit}'] === '–' ? '' : ' um ' . $times['{endzeit}'] . ' Uhr')
                         . ($times['{laufzeit}'] === '–' ? '' : ' · Laufzeit ' . $times['{laufzeit}']);
                 }
+                if ($hasDetails && $name === 'Batterien') {
+                    $details[$name][$index]['value'] = $reading;
+                }
                 $groups[$name]['items'][$id] = $cycle + [
                     'source'=>IPS_GetLocation($id), 'device'=>$device, 'value'=>$reading,
                     'priority'=>$condition[1] ? 'Alarm' : $rule['Priority']
                 ];
             } catch (Throwable $e) {
-                $groups[$name]['invalid']++;
+                if ($hasDetails) {
+                    $details[$name][$index]['issue'] = true;
+                }
+                if ($gateOpen) {
+                    $groups[$name]['invalid']++;
+                }
             }
         }
         foreach ($groups as &$group) {
@@ -260,6 +295,11 @@ class InfoCenter extends IPSModuleStrict
             $group['items'] = array_values($group['items']);
             $readings = $states[$group['name']];
             $group['total'] = count($readings);
+            if (isset($details[$group['name']])) {
+                $group['details'] = array_values($details[$group['name']]);
+                $group['total'] = count($group['details']);
+                $group['monitored'] = count(array_filter($group['details'], static fn($entry) => !$entry['blocked'] && !$entry['issue']));
+            }
             $group['summary'] = $this->groupSummary($group, $readings, $ok);
             $group['ok'] = $ok;
         }

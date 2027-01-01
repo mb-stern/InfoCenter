@@ -29,7 +29,7 @@ button.heading:after{content:"›";opacity:.65;font-size:1.3em}
 </main>
 <script>
 const byId=id=>document.getElementById(id);
-let groups=[], active='';
+let groups=[], active='', showDetails=false;
 const initial=/*INITIAL*/[];
 function node(tag,text,cls){
     const element=document.createElement(tag);
@@ -107,16 +107,30 @@ function render(){
         const icon=group.invalid?mark('!','issue'):group.ok?mark('✓','ok'):mark('●');
         btn.setAttribute('aria-expanded',String(open));
         btn.append(icon,node('span',label,'content'));
-        btn.onclick=()=>{active=open?'':group.name;render();};
+        btn.onclick=()=>{active=open?'':group.name;showDetails=false;render();};
         block.append(btn);
-        for(const item of rows){
+        const expanded=open && showDetails && group.details?.length;
+        for(const item of expanded?[]:rows){
             let value=item.value;
             if(group.name==='Tür-/Fensterkontakte' && /^(geöffnet|offen|opened|open)$/i.test(value))value='offen';
             block.append(line(mark('●',item.priority),item.device+' · '+value,open && item.source!==item.device?item.source:''));
         }
-        showIssues(group,block);
+        if(!expanded)showIssues(group,block);
         if(open){
-            block.append(node('div',group.total+' überwacht','meta'));
+            const count=node('button',undefined,'heading meta');
+            const monitored=group.monitored??group.total;
+            const caption=(monitored===group.total?'':group.total+' konfiguriert · ')+monitored+' überwacht';
+            count.append(node('span',caption,'content'));
+            count.setAttribute('aria-expanded',String(Boolean(expanded)));
+            count.onclick=()=>{showDetails=!showDetails;render();};
+            block.append(count);
+            if(expanded){
+                for(const item of group.details){
+                    const symbol=item.issue?mark('!','issue'):item.blocked?mark('–'):item.priority?mark('●',item.priority):mark('✓','ok');
+                    const info=[item.source!==item.device?item.source:'',item.blocked?'Zusatzbedingung nicht erfüllt':''].filter(Boolean);
+                    block.append(line(symbol,item.device+' · '+item.value,info.join(' · ')));
+                }
+            }
         }
         list.append(block);
     }
@@ -129,7 +143,7 @@ function handleMessage(data){
     groups=next.groups||[];
     if(!groups.some(g=>g.name==='Fertigmelder'))openMachines.clear();
     if(!groups.some(g=>g.name==='Intervallmeldungen'))openIntervals.clear();
-    if(!groups.some(g=>g.name===active))active='';
+    if(!groups.some(g=>g.name===active)){active='';showDetails=false;}
     render();
 }
 handleMessage(initial);

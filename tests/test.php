@@ -2745,3 +2745,36 @@ foreach (['Alarm','Info','Warnung','Entwarnung','TEST'] as $level) {
             'UTF-8-Grenze für '.$level.' · '.$case);
     }
 }
+
+$detailModule=new InfoCenter();
+$detailModule->targets=[['VisuID'=>2],['VisuID'=>3]];
+foreach ([81001,81002,81003] as $detailID) {
+    $samples[$detailID]=['VariableType'=>$detailID===81001?1:0,'VariableUpdated'=>time()];
+    $values[$detailID]=$detailID===81001?12:false;
+}
+$detailBase=['Enabled'=>true,'AutoPush'=>true,'Source'=>81001,'GroupName'=>'Warnmeldungen','Priority'=>'Warnung','Op'=>'>'];
+$detailModule->rules=[
+    ['Limit'=>'15','DeviceLabel'=>'Stufe A','Body'=>'Erster Hinweis']+$detailBase,
+    ['Limit'=>'20','DeviceLabel'=>'Stufe B','Body'=>'Zweiter Hinweis','GateRows'=>[['GateID'=>81003,'GateOp'=>'Ein']]]+$detailBase,
+    ['Source'=>81002,'DeviceLabel'=>'Kontakt','Op'=>'Ein']+$detailBase,
+    ['Enabled'=>false,'Limit'=>'8']+$detailBase
+];
+$out=[];
+$detailModule->ApplyChanges();
+$g=$detailModule->tile['groups'][0];
+check($g['total']===3 && $g['monitored']===2 && $g['ok'] && !$g['items'],'Drei aktivierte Melder mit zwei überwachten und unveränderter Kurzansicht');
+check(array_column($g['details'],'device')===['Stufe A','Stufe B','Kontakt'] && $g['details'][1]['blocked']
+    && array_column($g['details'],'value')===['12','12','Aus'],'Werte und Zusatzbedingungen je Melder statt je Ziel oder Variablen-ID');
+$values[81001]=17;
+$detailModule->Tick();
+check(count($out)===2 && $out[0][2]==='Erster Hinweis','Erste Meldung an beide Ziel-Visus');
+$values[81003]=true;
+$values[81001]=22;
+$detailModule->Tick();
+$g=$detailModule->tile['groups'][0];
+check(count($out)===4 && $out[2][2]==='Zweiter Hinweis' && $g['monitored']===3 && count($g['items'])===1
+    && count(array_column($g['details'],'priority'))===2,'Zwei unabhängige Nachrichten für dieselbe Variable und eine kompakte Zeile');
+$detailModule->rules[2]['Source']=9999;
+$detailModule->ApplyChanges();
+$g=$detailModule->tile['groups'][0];
+check($g['details'][2]['issue'] && $g['monitored']===2 && $g['total']===3,'Fehlende Variable ist in den Details erkennbar');
