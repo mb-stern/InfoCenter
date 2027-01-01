@@ -26,6 +26,10 @@ button.heading:after{content:"›";opacity:.65;font-size:1.3em}
 .issue,.Alarm{color:var(--error-color,#e14c44)}
 .Warnung{color:var(--warning-color,#e0a12e)}
 .running{color:var(--accent-color,currentColor)}
+.cycle{padding:.2em 0 .3em .45em}
+.cycle .line{padding:0}
+.track{margin:.25em 0 .15em 1.55em;height:.3em;border-radius:1em;overflow:hidden;background:color-mix(in srgb,currentColor 15%,transparent)}
+.fill{height:100%;background:var(--accent-color,currentColor);border-radius:inherit}
 .line{padding:.2em 0 .2em .45em}
 .meta{font-size:.9em;opacity:.8}
 </style></head>
@@ -75,34 +79,48 @@ function cycleDetails(item){
     }
     return times.join(' · ');
 }
-function showIndividualRows(group,list){
-    const interval=group.name==='Intervallmeldungen';
-    const rows=interval?group.items:[...group.items,...(group.machines||[])].sort((a,b)=>a.order-b.order);
-    for(const item of rows){
-        const key=item.sourceID, detail=interval?item.source:cycleDetails(item);
-        const open=Boolean(detail) && active?.group===group.name && active.source===key;
-        const block=node('section'), btn=node(detail?'button':'div',undefined,'heading');
-        const done=item.phase==='finished'||item.phase==='idle';
-        const icon=interval?mark('●',item.priority):done?mark('✓','ok'):mark(item.phase==='pending'?'…':'▶','running');
-        if(detail)btn.setAttribute('aria-expanded',String(open));
-        btn.append(icon,node('span',item.device+' · '+(interval?item.value:item.status.replace(/^·\s*/,'')),'content'));
-        if(detail)btn.onclick=()=>toggleRow(group.name,key);
+function showIntervals(group,list){
+    for(const item of group.items){
+        const open=active?.group===group.name && active.source===item.sourceID;
+        const block=node('section'), btn=node(item.source?'button':'div',undefined,'heading');
+        if(item.source){
+            btn.setAttribute('aria-expanded',String(open));
+            btn.onclick=()=>toggleRow(group.name,item.sourceID);
+        }
+        btn.append(mark('●',item.priority),node('span',item.device+' · '+item.value,'content'));
         block.append(btn);
-        if(open)block.append(node('div',detail,'meta'));
+        if(open)block.append(node('div',item.source,'meta'));
         list.append(block);
     }
     showIssues(group,list);
+}
+function cycleRow(item,open){
+    const row=node('div',undefined,'cycle');
+    const done=item.phase==='finished', pending=item.phase==='pending';
+    const icon=done?mark('✓','ok'):mark(pending?'…':'▶','running');
+    const measured=Number.isFinite(item.progress) && !done;
+    const status=measured?'läuft · '+String(item.progress).replace('.',',')+' %':item.status.replace(/^·\s*/,'');
+    row.append(line(icon,item.device+' · '+status,open?cycleDetails(item):''));
+    if(measured){
+        const track=node('div',undefined,'track'), fill=node('div',undefined,'fill');
+        track.setAttribute('aria-hidden','true');
+        fill.style.width=item.progress+'%';
+        track.append(fill);
+        row.append(track);
+    }
+    return row;
 }
 function render(){
     const list=byId('list'), pos=byId('main').scrollTop;
     list.replaceChildren();
     for(const group of groups){
         const open=active?.group===group.name && active.source===null;
-        if(group.name==='Fertigmelder'||group.name==='Intervallmeldungen'){
-            showIndividualRows(group,list);
+        if(group.name==='Intervallmeldungen'){
+            showIntervals(group,list);
             continue;
         }
-        const rows=group.items;
+        const cycles=group.name==='Fertigmelder';
+        const rows=cycles?[...group.items,...(group.machines||[])].filter(item=>item.phase!=='idle').sort((a,b)=>a.order-b.order):group.items;
         const block=node('section'), btn=node('button',undefined,'heading');
         const title=group.name;
         const label=rows.length||group.invalid?title:group.summary;
@@ -113,16 +131,22 @@ function render(){
         block.append(btn);
         const expanded=open && showDetails && group.details?.length;
         for(const item of expanded?[]:rows){
+            if(cycles){
+                block.append(cycleRow(item,open));
+                continue;
+            }
             let value=item.value;
             if(group.name==='Tür-/Fensterkontakte' && /^(geöffnet|offen|opened|open)$/i.test(value))value='offen';
             block.append(line(mark('●',item.priority),item.device+' · '+value,open && item.source!==item.device?item.source:''));
         }
         if(!expanded)showIssues(group,block);
         if(open){
-            const count=node('button',undefined,'heading meta');
+            const count=node(cycles?'div':'button',undefined,'heading meta');
             count.append(node('span',group.total+' überwacht','content'));
-            count.setAttribute('aria-expanded',String(Boolean(expanded)));
-            count.onclick=()=>{showDetails=!showDetails;render();};
+            if(!cycles){
+                count.setAttribute('aria-expanded',String(Boolean(expanded)));
+                count.onclick=()=>{showDetails=!showDetails;render();};
+            }
             block.append(count);
             if(expanded){
                 for(const item of group.details){
@@ -143,8 +167,8 @@ function handleMessage(data){
     groups=next.groups||[];
     if(active){
         const group=groups.find(g=>g.name===active.group);
-        if(!group || (active.source!==null && ![...group.items,...(group.machines||[])].some(item=>
-            item.sourceID===active.source && (group.name==='Intervallmeldungen'?item.source:cycleDetails(item))))){
+        if(!group || (active.source!==null && !group.items.some(item=>
+            item.sourceID===active.source && item.source))){
             active=null;
             showDetails=false;
         }

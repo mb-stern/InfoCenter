@@ -2780,3 +2780,61 @@ $detailModule->rules[2]['Source']=9999;
 $detailModule->ApplyChanges();
 $g=$detailModule->tile['groups'][0];
 check($g['details'][2]['issue'] && $g['total']===3,'Fehlende Variable ist in den Details erkennbar');
+
+// A dedicated percentage source needs neither a second variable nor a power threshold.
+$pct = new InfoCenter();
+$out = [];
+$fixture[81010] = ['ObjectName'=>'Keller\Drucker\Fortschritt'];
+$samples[81010] = ['VariableType'=>2,'VariableUpdated'=>1];
+$values[81010] = 100;
+$progressRule = ['Source'=>81010,'DeviceLabel'=>'Drucker','Enabled'=>true,'GroupName'=>'Fertigmelder',
+    'Op'=>'100 %','AutoPush'=>true,'Body'=>'{gerät} bei {fortschritt}'];
+$pct->rules = [$progressRule];
+$pct->ApplyChanges();
+$pct->Tick();
+check($pct->status===102 && !$out && $pct->tile['groups'][0]['machines'][0]['phase']==='idle','Vorhandene 100 % beim Einrichten bleiben still');
+$editor = array_column(editorFields(json_decode($pct->RuleEditor(json_encode($progressRule)),true)),null,'name');
+check(in_array('100 %',array_column($editor['Op']['options'],'value'),true) && !$editor['FinishMinutes']['visible']
+    && !$editor['Limit']['visible'],'Prozentmodus ohne zweite Variable, Grenzwert oder Wartezeit');
+$pct->UpdatePreview(json_encode(['_field'=>'GroupName','GroupName'=>'Fertigmelder','Source'=>81010]));
+check(in_array('100 %',array_column($pct->fields['OpOptions'],'value'),true),'Prozentmodus direkt beim Gruppenwechsel verfügbar');
+$updatePercent = static function($value) use ($pct,&$values) {
+    $values[81010] = $value;
+    $pct->MessageSink(time(),81010,VM_UPDATE,[$value,true]);
+};
+$updatePercent(0);
+check(!$out && $pct->tile['groups'][0]['machines'][0]['phase']==='idle','Null Prozent bedeutet Stillstand');
+$updatePercent(42.5);
+$cycle = $pct->tile['groups'][0]['machines'][0];
+check($cycle['phase']==='running' && $cycle['progress']===42.5 && $cycle['start']!=='–','Echter Fortschritt mit Startzeit');
+$editor = array_column(editorFields(json_decode($pct->RuleEditor(json_encode($progressRule)),true)),null,'name');
+check(str_contains($editor['PreviewPush']['caption'],'Drucker bei 42,5 %'),'Fortschritt als formatierter Platzhalter');
+$channels = ['ToLaMetric'=>true,'ToVoiceMonkey'=>true,'ToSMS'=>true,'ToMail'=>true,'ToPushover'=>true];
+foreach (['DisplayText','SpeechText','SMSText','MailText','PushoverText'] as $field) {
+    $channels[$field] = '{fortschritt}';
+}
+$preview = array_column(editorFields(json_decode($pct->RuleEditor(json_encode($channels + $progressRule)),true)),null,'name');
+foreach (['Display','Speech','SMS','Mail','Pushover'] as $channel) {
+    check(str_contains($preview['Preview'.$channel]['caption'],'42,5 %'),'Fortschritt in der Vorschau für '.$channel);
+}
+$updatePercent(101);
+check(!$out && $pct->tile['groups'][0]['invalid']===1,'Ungültiger Fortschritt löst keine Meldung aus');
+$updatePercent(99.9);
+check(!$out,'Kein Aufrunden auf 100 %');
+$updatePercent(100);
+$pct->Tick();
+$pct->ApplyChanges();
+$pct->Tick();
+check(count($out)===1 && $out[0][2]==='Drucker bei 100 %' && $pct->tile['groups'][0]['items'][0]['phase']==='finished','Genau eine Meldung bei 100 % auch nach Übernehmen');
+$updatePercent(0);
+$updatePercent(5);
+$updatePercent(0);
+$updatePercent(100);
+check(count($out)===1,'Abgebrochener Lauf löst später keine Fertigmeldung aus');
+$updatePercent(1);
+$updatePercent(100.0);
+check(count($out)===2,'Neuer Lauf meldet erneut bei 100 %');
+$values[700]=90;
+$pct->rules=[['Enabled'=>true,'Source'=>700,'GroupName'=>'Fertigmelder','Op'=>'<','Limit'=>'5','AutoPush'=>false]];
+$pct->ApplyChanges();
+check(!isset($pct->tile['groups'][0]['machines'][0]['progress']),'Kein geschätzter Fortschritt bei Leistung');

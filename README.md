@@ -127,7 +127,7 @@ Wähle eine Variable und die passende Gruppe. Die Felder darunter passen sich an
 - **Hinweise** ist für allgemeine Informationen gedacht. Bei Auswahl der Gruppe wird **Info** als Meldungsart vorgeschlagen. Du kannst sie ändern. Liegt kein Hinweis vor, erscheint ein grüner Haken mit **Keine aktiven Hinweise**.
 - Beim Update erscheinen bisherige Melder der Gruppe **Sensoren** automatisch unter **Warnmeldungen**, auch ohne erneute Suche. Beim nächsten Übernehmen wird die Zuordnung gespeichert. Auslöser, Zusatzbedingungen, Meldungsart, eigene Texte und Kanäle bleiben erhalten. Eigene Gruppen bleiben bestehen. Auch die bisherigen Gruppennamen „Warnmeldung“ und „Warnmeldungen“ werden weiterhin zusammengefasst.
 - **Batterien** zeigt pro Gerät eine Zeile, etwa „Gefrierschrank · Batterie wechseln · 2,50 V“. Bei Erreichen der Alarmschwelle wechselt dieselbe Zeile zu „Gefrierschrank · Batterie leer · 2,30 V“. Prozentwerte und Batteriestufen erscheinen ebenfalls hinter dem Hinweis. Bei einem reinen LOW_BAT-Signal entfällt der Messwert.
-- **Fertigmelder** bietet bei einer Leistungsgrenze zusätzlich die Wartezeit an.
+- **Fertigmelder** unterstützt Leistung mit Wartezeit, Programmstatus oder eine einzelne Fortschrittsvariable von 0 bis 100 %.
 - **Intervallmeldungen** zeigt aktuelle Messwerte und sendet sie auf Wunsch in regelmässigen Abständen.
 
 | Variable | Melden bei | Gruppe | Automatisch Push senden |
@@ -155,9 +155,9 @@ Ab **Symcon 9.1** kannst du die Kachel über das Maximieren-Symbol im Vollbild �
 - Eigene Gruppen zeigen bei normalem Zustand einen grünen Haken und **Keine aktiven** gefolgt vom Gruppennamen. Wähle dafür am besten einen Namen im Plural, zum Beispiel **Wasseralarme** für **Keine aktiven Wasseralarme**. Tippe auf die Gruppe, um den Zähler zu sehen.
 - Jede aktive Meldung erscheint genau einmal unter ihrer Rubrik. Bei normalem Zustand verschwindet sie automatisch. Ein grüner Haken zeigt an, dass alles in Ordnung ist. Störungen und fehlende Messwerte bleiben sichtbar.
 - Aktive Melder ohne eigene Gruppe erscheinen unter **Meldungen**. Bei **Tür-/Fensterkontakte** siehst du nur offene Fenster und Türen. **Batterien** zeigt die betroffenen Geräte mit dem aktuellen Wert.
-- Jeder aktivierte Fertigmelder hat eine eigene aufklappbare Zeile ohne gemeinsame Überschrift. Die Reihenfolge bleibt beim Starten und Beenden eines Geräts gleich.
-- Beim Öffnen einer anderen Gruppe, eines Fertigmelders oder einer Intervallmeldung schliesst sich die bisherige Ansicht inklusive der geöffneten Details. Erneutes Tippen auf dieselbe Zeile klappt sie wieder zu.
-- Tippe auf die Gruppe für den Zähler, dann auf **3 überwacht** für die einzelnen Melder mit Variablenpfad und aktuellem Wert. Erneutes Tippen auf den Zähler schliesst die Liste. Die kompakte Ansicht bleibt unverändert.
+- **Fertigmelder** fasst laufende Geräte und heutige Programmenden zusammen. Geräte im Ruhezustand erscheinen nur in der Anzahl der überwachten Melder. Ist kein Gerät aktiv und keine Fertigmeldung mehr sichtbar, steht dort **Keine Geräte in Betrieb**.
+- Tippe auf **Fertigmelder**, um die verfügbaren Zeiten und die Anzahl überwachter Melder zu sehen. Beim Öffnen einer anderen Gruppe oder Intervallmeldung schliesst sich die bisherige Ansicht.
+- Bei den übrigen Gruppen tippe auf die Gruppe für den Zähler, dann auf **3 überwacht** für die einzelnen Melder mit Variablenpfad und aktuellem Wert. Erneutes Tippen auf den Zähler schliesst die Liste. Die kompakte Ansicht bleibt unverändert.
 - Jeder aktivierte Melder zählt einmal. Das gilt auch für mehrere Melder mit derselben Variable. Deaktivierte Melder und zusätzliche Nachrichtenziele erhöhen den Zähler nicht.
 - Auch wenn bei allen Meldern einer Gruppe die Zusatzbedingungen unerfüllt sind, bleibt der Zähler sichtbar. In den Details steht beim jeweiligen Melder **Zusatzbedingung nicht erfüllt**. Fehlende Werte sind als nicht verfügbar gekennzeichnet.
 - Beim Update entfällt die bisherige Aufgabenansicht. Bereits versendete Nachrichten bleiben auf dem jeweiligen Endgerät erhalten.
@@ -187,11 +187,13 @@ Die Laufzeit beginnt mit dem erkannten Start. Bei einem Status mit einer Beschri
 | `{startzeit}` | 08:15 |
 | `{endzeit}` | 09:57 |
 | `{laufzeit}` | 1:42:00 |
+| `{fortschritt}` | 42,5 % (bei Prozentmeldern) |
 
 Beispiel für eine eigene Meldung — `{gerät} ist fertig. Von {startzeit} bis {endzeit} Uhr, Dauer {laufzeit}.` Die automatische Ansage lautet beispielsweise „Die Waschmaschine ist fertig. Das Programm hat eine Stunde und 42 Minuten gedauert.“
 
-Wähle bei einem Melder zuerst die Variable und die Bedingung unter **Melden bei**. Wähle dann unter **Gruppe** den Eintrag **Fertigmelder**. Bei „Kleiner als“ oder „Kleiner oder gleich“ erscheint darunter die Wartezeit. Eine bereits erfüllte Bedingung beim Einrichten löst keine Meldung aus. Erst wenn die Bedingung zunächst nicht erfüllt ist und danach zutrifft, erscheint die Fertigmeldung.
+Wähle die Variable und die Gruppe **Fertigmelder**. Unter **Fertig bei** legst du fest, wie das Gerät sein Programmende signalisiert. Ein bereits erfüllter Zustand beim Einrichten löst keine Benachrichtigung aus.
 
+- **Fortschritt** — Wähle als einzige Variable den aktuellen Programmfortschritt (Integer oder Float von 0 bis 100) und unter **Fertig bei** die Option **100 % (Fortschritt)**. 0 % steht für Ruhezustand. Ein Wert über 0 und unter 100 zeigt einen laufenden Vorgang mit Prozentwert und Balken an. Bei 100 % folgt einmalig die Fertigmeldung, sofern zuvor ein laufender Vorgang erkannt wurde. Ein Rücksetzen auf 0 % beendet die Anzeige. Werte ausserhalb des Bereichs lösen keine Meldung aus. Für eigene Texte auf allen sechs Kanälen gibt es `{fortschritt}` inklusive Prozentzeichen.
 - **Programmstatus** — wähle beispielsweise „Fertig“ aus den Zustandsbezeichnungen oder bei einer Laufvariable „Aus“. Auch ein Textvergleich mit „Fertig“ ist möglich.
 - **Leistung** — wähle bei einer Watt-Variable „Kleiner als“, als Beispiel 5 und eine Wartezeit von 2 Minuten. Nach einem Messwert ab 5 W muss die Leistung 2 Minuten durchgehend unter 5 W bleiben. Ein erneuter Wert ab 5 W startet die Wartezeit beim nächsten Abfall neu. Bei „Kleiner oder gleich“ zählt die Grenze mit.
 
@@ -201,9 +203,11 @@ Die Wartezeit gilt nur für die beiden genannten Vergleiche. 0 Minuten meldet so
 
 Für reine Kachelanzeige behalte die Gruppe **Fertigmelder**, aktiviere den Melder und deaktiviere alle Ausgaben.
 
-Vor dem ersten erkannten Lauf zeigt die Kachel beim Gerät „Nicht in Betrieb“. Während des Programms siehst du zum Beispiel „Waschmaschine läuft seit 42 Minuten“. In der Wartezeit zeigt sie „Ende wird geprüft“. Steigt die Leistung wieder an, läuft die Zeit mit dem ursprünglichen Start weiter. Nach Ablauf der Wartezeit steht dort etwa „Waschmaschine fertig um 20:15 Uhr“. Die Uhrzeit bezieht sich auf den Beginn der bestätigten Ruhephase.
+Die Gruppe blendet ruhende Geräte aus. Nur Prozentmelder zeigen einen Fortschrittsbalken. Aus Leistung, Status oder Laufzeit wird kein Fortschritt geschätzt. Während des Programms siehst du zum Beispiel „Waschmaschine läuft seit 42 Minuten“. In der Wartezeit zeigt sie „Ende wird geprüft“. Steigt die Leistung wieder an, läuft die Zeit mit dem ursprünglichen Start weiter. Nach Ablauf der Wartezeit steht dort etwa „Waschmaschine fertig um 20:15 Uhr“. Die Uhrzeit bezieht sich auf den Beginn der bestätigten Ruhephase.
 
-Ohne Zeitangaben zeigt die Kachel nur den Gerätestatus. Sobald die Startzeit bekannt ist, kannst du die Zeile aufklappen. Nach Programmende kommen die Endzeit und bei bekanntem Start die Laufzeit dazu. Mehrere Zeilen können gleichzeitig geöffnet bleiben. Die Zeile mit grünem Haken und Endzeit bleibt bis zum nächsten Lauf oder bis Mitternacht sichtbar. Beim ersten Prüflauf nach Mitternacht (innerhalb von 15 Sekunden) zeigt die Kachel das Gerät wieder mit grünem Haken und „Nicht in Betrieb“. Die Zeiten vom Vortag verschwinden auch aus den Details. Geräte, die über Mitternacht laufen, bleiben sichtbar. Massgebend ist das Datum der Endzeit in der Zeitzone von Symcon. Beim nächsten Start erscheint das Gerät wieder als „läuft“. Jedes Programmende löst die gewählten Nachrichten erneut aus. Vorschau und Einzeltests verwenden den aktuellen Gerätestatus. Auf LaMetric zeigt `{kurztext}` beispielsweise „Waschmaschine läuft“, „Waschmaschine · Ende wird geprüft“, „Waschmaschine fertig“ oder „Waschmaschine nicht in Betrieb“. Mit `{messwert}` kannst du die Leistung in einem eigenen Text ergänzen. Der automatische Versand erfolgt weiterhin erst bei bestätigtem Programmende.
+Beim Aufklappen zeigt die Gruppe die bekannte Startzeit, nach Programmende auch die Endzeit und bei bekanntem Start die Laufzeit. Die Fertigmeldung mit grünem Haken verschwindet beim nächsten Start, beim Zurücksetzen des Fortschritts oder beim ersten Prüflauf nach Mitternacht. Über Mitternacht laufende Geräte bleiben sichtbar. Massgebend ist die Zeitzone von Symcon.
+
+Vorschau und Einzeltests verwenden den aktuellen Gerätestatus. Auf LaMetric zeigt `{kurztext}` beispielsweise „Waschmaschine läuft“, „Waschmaschine · Ende wird geprüft“, „Waschmaschine fertig“ oder „Waschmaschine nicht in Betrieb“. Mit `{messwert}` kannst du die Leistung in einem eigenen Text ergänzen. Der automatische Versand erfolgt weiterhin erst bei bestätigtem Programmende.
 
 ## Melder suchen und hinzufügen
 
@@ -322,6 +326,7 @@ Die Spalte **Nachricht** zeigt beim Öffnen, Hinzufügen und Bearbeiten den Text
 | `{messwert}`, `{anzeige}`, `{einheit}` | Formatierter Wert wie 12 %, Anzeige und Einheit |
 | `{datum}`, `{zeit}` | Aktuelles Datum und Uhrzeit |
 | `{startzeit}`, `{endzeit}`, `{laufzeit}` | Zeiten bei Fertigmeldern |
+| `{fortschritt}` | Aktueller Wert inklusive % im Modus **100 % (Fortschritt)** |
 
 Unter jeder aktivierten Ausgabe erscheint beim Öffnen und Bearbeiten des Melders die Vorschau mit dem aktuellen Variablenwert. Sobald Symcon eine Feldänderung meldet, aktualisiert sich die Vorschau automatisch. Dabei wird nichts verschickt. **Verfügbare Platzhalter** zeigt die Ersetzungen für diesen Kanal. Für LaMetric, Voice Monkey, E-Mail, SMS und Pushover stehen zusätzlich der aufgelöste Push-Titel `{titel}` und der Push-Text `{nachricht}` zur Verfügung. Die Vorschau berücksichtigt die automatische Textbildung, die Zustandsbezeichnungen und die Längenbegrenzung für Push.
 

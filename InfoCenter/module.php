@@ -125,6 +125,7 @@ class InfoCenter extends IPSModuleStrict
     {
         $groups = [];
         $seen = $states = $groupOrder = $details = [];
+        $cycleCount = 0;
         $history = json_decode($this->ReadAttributeString('History'), true) ?: [];
         $names = json_decode($this->ReadAttributeString('SourceNames'), true) ?: [];
         $map = json_decode($this->GetBuffer('Reachability'), true) ?: [];
@@ -153,7 +154,9 @@ class InfoCenter extends IPSModuleStrict
                     'source'=>'#' . $id, 'value'=>$problem ?: 'Nicht verfügbar', 'issue'=>true, 'blocked'=>!$gateOpen
                 ];
             }
-            if (!$gateOpen && !$hasDetails) {
+            if ($name === 'Fertigmelder') {
+                ++$cycleCount;
+            } elseif (!$gateOpen && !$hasDetails) {
                 continue;
             }
             if ($interval && $problem === '') {
@@ -286,7 +289,7 @@ class InfoCenter extends IPSModuleStrict
             }
             $group['items'] = array_values($group['items']);
             $readings = $states[$group['name']];
-            $group['total'] = count($readings);
+            $group['total'] = $group['name'] === 'Fertigmelder' ? $cycleCount : count($readings);
             if (isset($details[$group['name']])) {
                 $group['details'] = array_values($details[$group['name']]);
                 $group['total'] = count($group['details']);
@@ -583,7 +586,7 @@ class InfoCenter extends IPSModuleStrict
         return $states;
     }
 
-    private function choices(int $id, bool $interval = false): array
+    private function choices(int $id, bool $interval = false, bool $finish = false): array
     {
         if (!$id || !IPS_VariableExists($id)) {
             return [['caption'=>'Zuerst Variable auswählen', 'value'=>'=']];
@@ -598,7 +601,9 @@ class InfoCenter extends IPSModuleStrict
             $options[] = ['caption'=>$caption, 'value'=>$key];
         }
         if ($interval && in_array($v['VariableType'], [1,2], true)) {
-            $options[] = ['caption'=>'Nach Zeitintervall', 'value'=>'Intervall'];
+            $options[] = $finish
+                ? ['caption'=>'100 % (Fortschritt)', 'value'=>'100 %']
+                : ['caption'=>'Nach Zeitintervall', 'value'=>'Intervall'];
         }
         return $options;
     }
@@ -771,7 +776,7 @@ class InfoCenter extends IPSModuleStrict
         $Op = $selection['Op'];
         $state = $selection['State'] ?? '';
         $gateCount = count($this->conditions($draft));
-        $options = $this->choices($Source, true);
+        $options = $this->choices($Source, true, $Group === 'Fertigmelder' || $Finish);
         $automatic = $Mode !== 'Manuell' && $Mode !== '';
         if ($automatic) {
             $options = array_values(array_filter($options, static fn($item) => $item['value'] !== $Op));
@@ -1199,7 +1204,8 @@ class InfoCenter extends IPSModuleStrict
             $interval = $row['GroupName'] === 'Intervallmeldungen';
             $draft = $interval ? [] : $this->sourceDefaults($source);
             $changes['Finish'] = false;
-            $options = $this->choices($source, true);
+            $group = $field === 'Source' ? ($draft['GroupName'] ?? $row['GroupName']) : $row['GroupName'];
+            $options = $this->choices($source, true, $group === 'Fertigmelder');
             if ($interval && !in_array('Intervall', array_column($options, 'value'), true)) {
                 $options[] = ['caption'=>'Intervall', 'value'=>'Intervall'];
             }
@@ -1225,7 +1231,7 @@ class InfoCenter extends IPSModuleStrict
                 $changes['Op'] = 'Intervall';
                 $changes['Limit'] = '';
                 $changes['SensorKind'] = 'Messwert';
-            } elseif ($field === 'GroupName' && $row['Op'] === 'Intervall') {
+            } elseif ($field === 'GroupName' && in_array($row['Op'], ['Intervall','100 %'], true)) {
                 $changes['Op'] = $options[0]['value'];
                 $changes['Limit'] = '';
             }
@@ -1265,6 +1271,9 @@ class InfoCenter extends IPSModuleStrict
                 $changes['State'] = '';
             }
             $this->UpdateFormField('State', 'options', json_encode($states));
+        }
+        if ($field === 'Op' && $row['Op'] === '100 %') {
+            $changes['Limit'] = '';
         }
         if ($field === 'Op' && !in_array($row['Op'], ['=', '!='], true)) {
             $changes['State'] = '';
@@ -3534,6 +3543,9 @@ class InfoCenter extends IPSModuleStrict
             return 'Globale Ziel-Visu auswählen (Kachel oder WebFront)';
         }
         $type = IPS_GetVariable((int) $r['Source'])['VariableType'];
+        if ($r['Op'] === '100 %') {
+            return $r['Finish'] && in_array($type, [1,2], true) ? '' : 'Für 100 % eine numerische Fortschrittsvariable wählen.';
+        }
         if ($r['Op'] === 'Intervall') {
             if ($r['Finish'] || $r['BatteryMode'] !== 'Manuell' || !in_array($type, [1,2], true)) {
                 return 'Intervall benötigt einen Messwert ohne Fertig- oder Batterieauswertung.';
@@ -3833,6 +3845,9 @@ class InfoCenter extends IPSModuleStrict
     private function matches(array $r, mixed $v): bool
     {
         $op = $r['Op'];
+        if ($op === '100 %') {
+            return $this->validProgress($v) && $v == 100;
+        }
         if ($op === 'Ein' || $op === 'Aus') {
             return $v === ($op === 'Ein');
         }
@@ -3869,6 +3884,9 @@ class InfoCenter extends IPSModuleStrict
 
     private function condition(array $r, mixed $value): ?array
     {
+        if ($r['Op'] === '100 %' && !$this->validProgress($value)) {
+            return null;
+        }
         $empty = false;
         if ($r['BatteryMode'] === 'Batteriestufen') {
             $empty = $value == $r['StageEmpty'];
@@ -3893,6 +3911,9 @@ class InfoCenter extends IPSModuleStrict
 
     private function runningState(array $r, mixed $value): bool
     {
+        if ($r['Op'] === '100 %') {
+            return $this->validProgress($value) && $value > 0 && $value < 100;
+        }
         if ($this->matches($r, $value)) {
             return false;
         }
@@ -3934,7 +3955,7 @@ class InfoCenter extends IPSModuleStrict
                     $s['started'] = $now;
                     unset($s['ended'], $s['retry']);
                 }
-                if ($running || !empty($s['ready'])) {
+                if ($running || !empty($s['ready']) || $r['Op'] === '100 %') {
                     $s['armed'] = $running;
                     if (!$running) {
                         unset($s['started'], $s['ended']);
@@ -4057,6 +4078,11 @@ class InfoCenter extends IPSModuleStrict
         return is_bool($value) ? ($value ? 'Ein' : 'Aus') : $raw;
     }
 
+    private function validProgress(mixed $value): bool
+    {
+        return (is_int($value) || is_float($value)) && $value >= 0 && $value <= 100;
+    }
+
     private function cyclePhase(array $rule, mixed $value): string
     {
         $timing = $rule['Timing'];
@@ -4093,6 +4119,7 @@ class InfoCenter extends IPSModuleStrict
             };
         }
         return ['device'=>$device, 'phase'=>$phase, 'status'=>$status,
+            ...($rule['Op'] === '100 %' ? ['progress'=>$value] : []),
             'start'=>$times['{startzeit}'], 'end'=>$times['{endzeit}'], 'duration'=>$times['{laufzeit}']];
     }
 
@@ -4261,6 +4288,9 @@ class InfoCenter extends IPSModuleStrict
             $r['Timing'] = $this->finishTiming($r);
             $phase = $this->cyclePhase($r, $value);
             [$times, $duration] = $this->finishTimes($r);
+            if ($r['Op'] === '100 %') {
+                $times['{fortschritt}'] = $this->validProgress($value) ? str_replace('.', ',', (string) $value) . ' %' : '–';
+            }
             $article = match (true) {
                 preg_match('/^(waschmaschine|spülmaschine|ladestation)/iu', $label) === 1 => 'Die ',
                 preg_match('/^ladegerät/iu', $label) === 1 => 'Das ',
