@@ -6,8 +6,8 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:transparent;color:var(--content-color,inherit);font-size:var(--font-size,1em);line-height:1.4}
-/* Keep Symcon's title area outside the scrolling list. */
-main{position:absolute;inset:var(--margin-top,.75em) 0 0;overflow:auto;scrollbar-width:none;padding:0 var(--margin-side,.85em) var(--margin-bottom,.75em)}
+/* Keep Symcon's top and bottom margins outside the scrolling list. */
+main{position:absolute;inset:var(--margin-top,.75em) 0 var(--margin-bottom,.75em);overflow:auto;scrollbar-width:none;padding:0 var(--margin-side,.85em)}
 main::-webkit-scrollbar{display:none}
 @media (any-pointer:fine){
     main{user-select:none;-webkit-user-select:none}
