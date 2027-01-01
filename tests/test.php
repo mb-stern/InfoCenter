@@ -2826,14 +2826,46 @@ $pct->Tick();
 $pct->ApplyChanges();
 $pct->Tick();
 check(count($out)===1 && $out[0][2]==='Drucker bei 100 %' && $pct->tile['groups'][0]['items'][0]['phase']==='finished','Genau eine Meldung bei 100 % auch nach Übernehmen');
+$completed = $pct->tile['groups'][0]['items'][0];
 $updatePercent(0);
+$pct->Tick();
+$pct->ApplyChanges();
+$resetGroup = $pct->tile['groups'][0];
+check(count($out)===1 && $resetGroup['items'][0]['end']===$completed['end']
+    && $resetGroup['items'][0]['duration']===$completed['duration']
+    && str_contains($resetGroup['details'][0]['value'],'0 %'),'Rücksetzen nach 100 % behält Endzeit und zeigt den Livewert ohne erneuten Versand');
 $updatePercent(5);
+check(!$pct->tile['groups'][0]['items'] && $pct->tile['groups'][0]['machines'][0]['phase']==='running','Neuer Start ersetzt die Fertigmeldung nach Rücksetzen');
 $updatePercent(0);
 $updatePercent(100);
 check(count($out)===1,'Abgebrochener Lauf löst später keine Fertigmeldung aus');
 $updatePercent(1);
 $updatePercent(100.0);
 check(count($out)===2,'Neuer Lauf meldet erneut bei 100 %');
+$updatePercent(0);
+$previous = json_decode($pct->history,true);
+foreach ($previous as &$entry) {
+    $entry['started']=strtotime('today')-900;
+    $entry['ended']=$entry['belowSince']=strtotime('today')-1;
+}
+unset($entry);
+$pct->history=json_encode($previous);
+$pct->Tick();
+check(count($out)===2 && !$pct->tile['groups'][0]['items'] && $pct->tile['groups'][0]['machines'][0]['phase']==='idle',
+    'Fertigmeldung nach Rücksetzen verschwindet nach Mitternacht');
+$samples[700]=$samples[705]=['VariableType'=>2,'VariableUpdated'=>1];
+$values[700]=0;
+$values[705]=70;
+$pct->rules=[$progressRule,
+    ['Enabled'=>true,'GroupName'=>'Fertigmelder','Source'=>700,'Op'=>'<','Limit'=>'5','AutoPush'=>false],
+    ['Enabled'=>true,'GroupName'=>'Fertigmelder','Source'=>705,'Op'=>'<','Limit'=>'5','AutoPush'=>false],
+    ['Enabled'=>true,'GroupName'=>'Fertigmelder','Source'=>1,'Op'=>'Aus','AutoPush'=>false],
+    ['Enabled'=>false]+$progressRule];
+$pct->ApplyChanges();
+$four=$pct->tile['groups'][0];
+check($four['total']===4 && count($four['details'])===4 && str_contains($four['details'][1]['value'],'Nicht in Betrieb')
+    && str_contains($four['details'][2]['value'],'läuft') && $four['details'][2]['source']===IPS_GetLocation(705),
+    'Alle vier aktivierten Fertigmelder mit Livewert, Pfad und Status in der Detailliste');
 $values[700]=90;
 $pct->rules=[['Enabled'=>true,'Source'=>700,'GroupName'=>'Fertigmelder','Op'=>'<','Limit'=>'5','AutoPush'=>false]];
 $pct->ApplyChanges();

@@ -125,7 +125,6 @@ class InfoCenter extends IPSModuleStrict
     {
         $groups = [];
         $seen = $states = $groupOrder = $details = [];
-        $cycleCount = 0;
         $history = json_decode($this->ReadAttributeString('History'), true) ?: [];
         $names = json_decode($this->ReadAttributeString('SourceNames'), true) ?: [];
         $map = json_decode($this->GetBuffer('Reachability'), true) ?: [];
@@ -146,7 +145,7 @@ class InfoCenter extends IPSModuleStrict
             }
             $interval = $rule['Op'] === 'Intervall';
             $name = $name ?: ($problem === '' ? 'Meldungen' : 'Kommunikation');
-            $hasDetails = !in_array($name, ['Fertigmelder','Intervallmeldungen'], true);
+            $hasDetails = $name !== 'Intervallmeldungen';
             if ($hasDetails) {
                 // Keep separate detectors even when they share a variable or have several destinations.
                 $details[$name][$index] = [
@@ -154,9 +153,7 @@ class InfoCenter extends IPSModuleStrict
                     'source'=>'#' . $id, 'value'=>$problem ?: 'Nicht verfügbar', 'issue'=>true, 'blocked'=>!$gateOpen
                 ];
             }
-            if ($name === 'Fertigmelder') {
-                ++$cycleCount;
-            } elseif (!$gateOpen && !$hasDetails) {
+            if (!$gateOpen && !$hasDetails) {
                 continue;
             }
             if ($interval && $problem === '') {
@@ -196,6 +193,9 @@ class InfoCenter extends IPSModuleStrict
                     $details[$name][$index]['source'] = IPS_GetLocation($id);
                     $details[$name][$index]['value'] = $name === 'Tür-/Fensterkontakte' && is_bool($value)
                         ? $display : $this->reading($rule, $value, $labels);
+                    if ($name === 'Fertigmelder' && $rule['Op'] === '100 %' && $this->validProgress($value)) {
+                        $details[$name][$index]['value'] = str_replace('.', ',', (string) $value) . ' %';
+                    }
                     $details[$name][$index]['issue'] = false;
                 }
                 if (!$gateOpen) {
@@ -221,17 +221,21 @@ class InfoCenter extends IPSModuleStrict
                     $rule['Timing'] = $history[$this->keyFor($rule)] ?? [];
                     if ($name === 'Fertigmelder') {
                         $cycle = $this->cycleStatus($rule, $value);
+                        $details[$name][$index]['device'] = $cycle['device'];
+                        $details[$name][$index]['value'] = preg_replace('/^·\s*/u', '', $cycle['status']) . ' · ' . $details[$name][$index]['value'];
                         $cycle['order'] = $index;
                         $cycle['sourceID'] = $id;
                         if ($cycle['phase'] !== 'finished') {
                             $groups[$name]['machines'][$id] = $cycle;
                             continue;
                         }
+                        // A confirmed completion can outlive the live percentage reading.
+                        $condition[0] = true;
                     } elseif (empty($rule['Timing']['ready'])) {
                         continue;
                     }
                 }
-                if ($hasDetails && $condition[0]) {
+                if ($hasDetails && $name !== 'Fertigmelder' && $condition[0]) {
                     $details[$name][$index]['priority'] = $condition[1] ? 'Alarm' : $rule['Priority'];
                 }
                 if (!$condition[0] || isset($groups[$name]['items'][$id])) {
@@ -289,7 +293,7 @@ class InfoCenter extends IPSModuleStrict
             }
             $group['items'] = array_values($group['items']);
             $readings = $states[$group['name']];
-            $group['total'] = $group['name'] === 'Fertigmelder' ? $cycleCount : count($readings);
+            $group['total'] = count($readings);
             if (isset($details[$group['name']])) {
                 $group['details'] = array_values($details[$group['name']]);
                 $group['total'] = count($group['details']);
@@ -3949,6 +3953,10 @@ class InfoCenter extends IPSModuleStrict
         }
         [$active, $empty] = $condition;
         if ($r['Finish']) {
+            // Some devices reset directly to zero. Keep the completed cycle until the next run.
+            if ($r['Op'] === '100 %' && $value == 0 && !empty($s['ready'])) {
+                return;
+            }
             if (!$active) {
                 $running = $this->runningState($r, $value);
                 if ($running && (empty($s['armed']) || !empty($s['ready']))) {
@@ -4100,6 +4108,9 @@ class InfoCenter extends IPSModuleStrict
         $timing = $rule['Timing'];
         $device = trim($rule['DeviceLabel'] ?? '') ?: explode(' · ', $this->deviceLabel((int) $rule['Source']))[0];
         $phase = $this->cyclePhase($rule, $value);
+        if ($rule['Op'] === '100 %' && $value == 0 && !empty($timing['ready'])) {
+            $phase = 'finished';
+        }
         // Reset only the tile display, keeping delivery history intact.
         if ($phase === 'idle' || ($phase === 'finished' && ($timing['ended'] ?? 0) < strtotime('today'))) {
             return ['device'=>$device, 'phase'=>'idle', 'status'=>'Nicht in Betrieb'];
