@@ -6,7 +6,8 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:transparent;color:var(--content-color,inherit);font-size:var(--font-size,1em);line-height:1.4}
-main{height:100vh;overflow:auto;scrollbar-width:thin;padding:var(--margin-top,.75em) var(--margin-side,.85em) var(--margin-bottom,.75em)}
+/* Keep Symcon's title area outside the scrolling list. */
+main{position:absolute;inset:var(--margin-top,.75em) 0 0;overflow:auto;scrollbar-width:thin;padding:0 var(--margin-side,.85em) var(--margin-bottom,.75em)}
 button{font:inherit;color:inherit;background:none;cursor:pointer;border:0;min-height:40px;padding:.35em}
 button:focus-visible{outline:2px solid var(--accent-color,currentColor)}
 section{border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent);padding:.45em 0}
