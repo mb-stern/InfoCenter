@@ -114,9 +114,7 @@ function render(){
         if(!expanded)showIssues(group,block);
         if(open){
             const count=node('button',undefined,'heading meta');
-            const monitored=group.monitored??group.total;
-            const caption=(monitored===group.total?'':group.total+' konfiguriert · ')+monitored+' überwacht';
-            count.append(node('span',caption,'content'));
+            count.append(node('span',group.total+' überwacht','content'));
             count.setAttribute('aria-expanded',String(Boolean(expanded)));
             count.onclick=()=>{showDetails=!showDetails;render();};
             block.append(count);

@@ -1537,14 +1537,16 @@ $rule=['Enabled'=>true,'Source'=>1,'Op'=>'Ein','GroupName'=>'Sensoren','AutoPush
 $m->rules=[$rule];
 $m->ApplyChanges();
 $m->Tick();
-check($m->status===102 && isset($m->watch[201]) && !$mailOut && !$out && !$m->tile,'Status der zweiten Variable sperrt Anzeige und beide Kanäle');
+$onlyBlocked = static fn($tile) => ($tile['groups'][0]['total'] ?? 0) === 1
+    && $tile['groups'][0]['details'][0]['blocked'] && !$tile['groups'][0]['items'];
+check($m->status===102 && isset($m->watch[201]) && !$mailOut && !$out && $onlyBlocked($m->tile),'Status der zweiten Variable sperrt Anzeige und beide Kanäle');
 $values[201]=3;
 $m->MessageSink(time(),201,VM_UPDATE,[3,true]);
 $m->Tick();
 check($mailOut===[[91,'Hinweis Tür','Status Ein']] && count($out)===1 && count($m->tile['groups'][0]['items'])===1,'Statuswechsel öffnet Bedingung, eine Mail und ein Push');
 $values[201]=1;
 $m->MessageSink(time(),201,VM_UPDATE,[1,true]);
-check(count($mailOut)===1 && !$m->tile,'Bei gesperrter Bedingung keine Entwarnung und keine Aufgabe sichtbar');
+check(count($mailOut)===1 && $onlyBlocked($m->tile),'Bei gesperrter Bedingung keine Entwarnung und keine Aufgabe sichtbar');
 $values[201]=3;
 $m->Tick();
 $values[1]=false;
@@ -1571,7 +1573,7 @@ $out=$mailOut=[];
 $m->rules=[['GateSend'=>false]+$rule];
 $m->ApplyChanges();
 $m->Tick();
-check($m->status===102 && !$m->fields['RuleErrorsVisible'] && !$m->tile && !$out && !$mailOut,'Alte Versand-Ausnahme sperrt bei unerfüllter Bedingung nun auch Push und Mail');
+check($m->status===102 && !$m->fields['RuleErrorsVisible'] && $onlyBlocked($m->tile) && !$out && !$mailOut,'Alte Versand-Ausnahme sperrt bei unerfüllter Bedingung nun auch Push und Mail');
 
 $m=new InfoCenter();
 $out=$mailOut=[];
@@ -1788,13 +1790,13 @@ $m=new InfoCenter();
 $m->rules=[$row];
 $m->ApplyChanges();
 $m->Tick();
-check(!$out && !$m->tile && isset($m->watch[201],$m->watch[4]),'UND sperrt bei nur einem Treffer und überwacht beide Variablen');
+check(!$out && $onlyBlocked($m->tile) && isset($m->watch[201],$m->watch[4]),'UND sperrt bei nur einem Treffer und überwacht beide Variablen');
 $values[4]=1;
 $m->MessageSink(time(),4,VM_UPDATE,[1,true]);
 check(count($out)===1 && count($m->tile['groups'][0]['items'])===1,'UND öffnet bei Änderung der zweiten Zusatzvariable');
 $values[201]=1;
 $m->MessageSink(time(),201,VM_UPDATE,[1,true]);
-check(!$m->tile,'Erste Zusatzvariable sperrt die Kachel wieder');
+check($onlyBlocked($m->tile),'Erste Zusatzvariable sperrt die Meldung wieder, der Melder bleibt überwacht');
 $m=new InfoCenter();
 $m->rules=[['GateMode'=>'any']+$row];
 $out=[];
@@ -1803,7 +1805,7 @@ $m->Tick();
 check(count($out)===1,'ODER benötigt nur einen erfüllten Vergleich');
 $values[4]=0;
 $m->MessageSink(time(),4,VM_UPDATE,[0,true]);
-check(!$m->tile,'ODER schliesst ohne Treffer');
+check($onlyBlocked($m->tile),'ODER schliesst ohne Treffer');
 $runEditor($list['onEdit'],['GateRows'=>[$oldGate,['GateID'=>9999]+$second]]);
 $m->rules=[['GateRows'=>[$oldGate,['GateID'=>9999]+$second]]+$row];
 $m->ApplyChanges();
@@ -2762,7 +2764,7 @@ $detailModule->rules=[
 $out=[];
 $detailModule->ApplyChanges();
 $g=$detailModule->tile['groups'][0];
-check($g['total']===3 && $g['monitored']===2 && $g['ok'] && !$g['items'],'Drei aktivierte Melder mit zwei überwachten und unveränderter Kurzansicht');
+check($g['total']===3 && $g['ok'] && !$g['items'],'Drei aktivierte Melder zählen trotz gesperrter Zusatzbedingung als überwacht');
 check(array_column($g['details'],'device')===['Stufe A','Stufe B','Kontakt'] && $g['details'][1]['blocked']
     && array_column($g['details'],'value')===['12','12','Aus'],'Werte und Zusatzbedingungen je Melder statt je Ziel oder Variablen-ID');
 $values[81001]=17;
@@ -2772,9 +2774,9 @@ $values[81003]=true;
 $values[81001]=22;
 $detailModule->Tick();
 $g=$detailModule->tile['groups'][0];
-check(count($out)===4 && $out[2][2]==='Zweiter Hinweis' && $g['monitored']===3 && count($g['items'])===1
+check(count($out)===4 && $out[2][2]==='Zweiter Hinweis' && $g['total']===3 && count($g['items'])===1
     && count(array_column($g['details'],'priority'))===2,'Zwei unabhängige Nachrichten für dieselbe Variable und eine kompakte Zeile');
 $detailModule->rules[2]['Source']=9999;
 $detailModule->ApplyChanges();
 $g=$detailModule->tile['groups'][0];
-check($g['details'][2]['issue'] && $g['monitored']===2 && $g['total']===3,'Fehlende Variable ist in den Details erkennbar');
+check($g['details'][2]['issue'] && $g['total']===3,'Fehlende Variable ist in den Details erkennbar');

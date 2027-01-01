@@ -162,14 +162,10 @@ class InfoCenter extends IPSModuleStrict
                     continue;
                 }
             }
-            if ($gateOpen) {
-                $groups[$name] ??= ['name'=>$name, 'items'=>[], 'invalid'=>0, 'issues'=>[]];
-                $states[$name][$id] ??= 'unknown';
-            }
+            // Additional conditions gate alerts, not membership in a monitored group.
+            $groups[$name] ??= ['name'=>$name, 'items'=>[], 'invalid'=>0, 'issues'=>[]];
+            $states[$name][$id] ??= 'unknown';
             if ($problem !== '') {
-                if (!$gateOpen) {
-                    continue;
-                }
                 $groups[$name]['issues'][$id] = (IPS_VariableExists($id) ? $this->deviceLabel($id) : ($names[$id] ?? $rule['Title'])) . ' (#' . $id . ') – ' . $problem;
                 continue;
             }
@@ -180,9 +176,7 @@ class InfoCenter extends IPSModuleStrict
                 $value = $interval ? $snapshot['value'] : GetValue($id);
                 $variable = IPS_GetVariable($id);
                 if (($variable['VariableUpdated'] ?? 1) === 0 || $value === null) {
-                    if ($gateOpen) {
-                        $groups[$name]['invalid']++;
-                    }
+                    $groups[$name]['invalid']++;
                     continue;
                 }
                 $labels = $this->labelsFor($variable, $value);
@@ -281,9 +275,7 @@ class InfoCenter extends IPSModuleStrict
                 if ($hasDetails) {
                     $details[$name][$index]['issue'] = true;
                 }
-                if ($gateOpen) {
-                    $groups[$name]['invalid']++;
-                }
+                $groups[$name]['invalid']++;
             }
         }
         foreach ($groups as &$group) {
@@ -298,7 +290,6 @@ class InfoCenter extends IPSModuleStrict
             if (isset($details[$group['name']])) {
                 $group['details'] = array_values($details[$group['name']]);
                 $group['total'] = count($group['details']);
-                $group['monitored'] = count(array_filter($group['details'], static fn($entry) => !$entry['blocked'] && !$entry['issue']));
             }
             $group['summary'] = $this->groupSummary($group, $readings, $ok);
             $group['ok'] = $ok;
@@ -362,7 +353,8 @@ class InfoCenter extends IPSModuleStrict
         }
         if (!$count && $total > 0 && $name === 'Batterien') {
             $ok = true;
-            return 'Alle Batterien in Ordnung';
+            return in_array(true, array_column($group['details'], 'blocked'), true)
+                ? 'Keine aktiven Batteriemeldungen' : 'Alle Batterien in Ordnung';
         }
         if (!$count && $total > 0 && $name === 'Warnmeldungen') {
             $ok = true;

@@ -44,7 +44,7 @@ Beispiel für eine Warnung bei offenem Fenster während der Abwesenheit
 2. Unter **Zusatzbedingungen** über **+** für **Anwesenheit** den Zustand **Abwesend** wählen. Soll die Warnung nur bei eingeschalteter Heizung erfolgen, füge **Heizung → Ein** hinzu und wähle **Alle Bedingungen (UND)**.
 3. Die gewünschten Kanäle aktivieren. Sind alle gewählten Bedingungen erfüllt, erscheint das offene Fenster in der Kachel und du erhältst die Warnung. Das gilt auch, wenn das Fenster beim Verlassen bereits offen ist.
 
-Zusatzbedingungen gelten immer für die Kachel und alle automatischen Ausgaben. Manuell ausgelöste Tests bleiben unabhängig davon.
+Zusatzbedingungen steuern die Anzeige aktiver Meldungen und alle automatischen Ausgaben. Der Überwachungszähler und manuell ausgelöste Tests bleiben davon unabhängig.
 
 ## Solarleistung regelmässig melden
 
@@ -158,7 +158,8 @@ Ab **Symcon 9.1** kannst du die Kachel über das Maximieren-Symbol im Vollbild �
 - Jeder aktivierte Fertigmelder hat eine eigene aufklappbare Zeile ohne gemeinsame Überschrift. Die Reihenfolge bleibt beim Starten und Beenden eines Geräts gleich.
 - Beim Öffnen einer anderen Gruppe, eines Fertigmelders oder einer Intervallmeldung schliesst sich die bisherige Ansicht inklusive der geöffneten Details. Erneutes Tippen auf dieselbe Zeile klappt sie wieder zu.
 - Tippe auf die Gruppe für den Zähler, dann auf **3 überwacht** für die einzelnen Melder mit Variablenpfad und aktuellem Wert. Erneutes Tippen auf den Zähler schliesst die Liste. Die kompakte Ansicht bleibt unverändert.
-- Jeder aktivierte Melder zählt einmal, auch wenn mehrere Melder dieselbe Variable mit unterschiedlichen Bedingungen verwenden. Mehrere Nachrichtenziele erhöhen den Zähler nicht. Bei unerfüllten Zusatzbedingungen oder nicht verfügbaren Werten siehst du beispielsweise **3 konfiguriert · 2 überwacht**. Die Detailansicht kennzeichnet betroffene Melder. Wenn alle Zusatzbedingungen einer Gruppe die Anzeige sperren, bleibt die Gruppe wie bisher ausgeblendet.
+- Jeder aktivierte Melder zählt einmal. Das gilt auch für mehrere Melder mit derselben Variable. Deaktivierte Melder und zusätzliche Nachrichtenziele erhöhen den Zähler nicht.
+- Auch wenn bei allen Meldern einer Gruppe die Zusatzbedingungen unerfüllt sind, bleibt der Zähler sichtbar. In den Details steht beim jeweiligen Melder **Zusatzbedingung nicht erfüllt**. Fehlende Werte sind als nicht verfügbar gekennzeichnet.
 - Beim Update entfällt die bisherige Aufgabenansicht. Bereits versendete Nachrichten bleiben auf dem jeweiligen Endgerät erhalten.
 
 ## Melder bearbeiten
