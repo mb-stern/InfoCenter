@@ -7,7 +7,12 @@
 *{box-sizing:border-box}
 body{margin:0;background:transparent;color:var(--content-color,inherit);font-size:var(--font-size,1em);line-height:1.4}
 /* Keep Symcon's title area outside the scrolling list. */
-main{position:absolute;inset:var(--margin-top,.75em) 0 0;overflow:auto;scrollbar-width:thin;padding:0 var(--margin-side,.85em) var(--margin-bottom,.75em)}
+main{position:absolute;inset:var(--margin-top,.75em) 0 0;overflow:auto;scrollbar-width:none;padding:0 var(--margin-side,.85em) var(--margin-bottom,.75em)}
+main::-webkit-scrollbar{display:none}
+@media (any-pointer:fine){
+    main{user-select:none;-webkit-user-select:none}
+    main.dragging,main.dragging *{cursor:grabbing}
+}
 button{font:inherit;color:inherit;background:none;cursor:pointer;border:0;min-height:40px;padding:.35em}
 button:focus-visible{outline:2px solid var(--accent-color,currentColor)}
 section{border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent);padding:.45em 0}
@@ -146,6 +151,35 @@ function handleMessage(data){
     }
     render();
 }
+// Touch and wheel scrolling stay native. Only emulate dragging for the mouse.
+const scroller=byId('main');
+let drag=null, suppressClick=false;
+scroller.addEventListener('pointerdown',event=>{
+    suppressClick=false;
+    if(event.pointerType!=='mouse' || event.button!==0 || scroller.scrollHeight<=scroller.clientHeight)return;
+    drag={id:event.pointerId,y:event.clientY,top:scroller.scrollTop};
+    event.target.setPointerCapture(event.pointerId);
+});
+scroller.addEventListener('pointermove',event=>{
+    if(!drag || drag.id!==event.pointerId)return;
+    const delta=drag.y-event.clientY;
+    if(!suppressClick && Math.abs(delta)<5)return;
+    suppressClick=true;
+    scroller.classList.add('dragging');
+    scroller.scrollTop=drag.top+delta;
+});
+function endDrag(event){
+    if(!drag || drag.id!==event.pointerId)return;
+    drag=null;
+    scroller.classList.remove('dragging');
+}
+for(const type of ['pointerup','pointercancel','lostpointercapture'])scroller.addEventListener(type,endDrag);
+scroller.addEventListener('click',event=>{
+    if(suppressClick && event.detail>0){
+        event.preventDefault();
+        event.stopPropagation();
+    }
+},true);
 handleMessage(initial);
 </script>
 </body>
