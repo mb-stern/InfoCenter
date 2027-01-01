@@ -29,7 +29,13 @@ button.heading:after{content:"›";opacity:.65;font-size:1.3em}
 </main>
 <script>
 const byId=id=>document.getElementById(id);
-let groups=[], active='', showDetails=false;
+let groups=[], active=null, showDetails=false;
+function toggleRow(group,source=null){
+    const close=active?.group===group && active.source===source;
+    active=close?null:{group,source};
+    showDetails=false;
+    render();
+}
 const initial=/*INITIAL*/[];
 function node(tag,text,cls){
     const element=document.createElement(tag);
@@ -47,7 +53,6 @@ function line(icon,text,extra){
     row.append(icon,label);
     return row;
 }
-const openMachines=new Set(), openIntervals=new Set();
 function showIssues(group,block){
     for(const issue of group.issues||[])block.append(line(mark('!','issue'),issue));
     const missing=group.invalid-(group.issues||[]).length;
@@ -66,25 +71,16 @@ function cycleDetails(item){
 }
 function showIndividualRows(group,list){
     const interval=group.name==='Intervallmeldungen';
-    const expanded=interval?openIntervals:openMachines;
     const rows=interval?group.items:[...group.items,...(group.machines||[])].sort((a,b)=>a.order-b.order);
-    for(const key of expanded){
-        if(!rows.some(item=>item.sourceID===key))expanded.delete(key);
-    }
     for(const item of rows){
         const key=item.sourceID, detail=interval?item.source:cycleDetails(item);
-        if(!detail)expanded.delete(key);
-        const open=expanded.has(key);
+        const open=Boolean(detail) && active?.group===group.name && active.source===key;
         const block=node('section'), btn=node(detail?'button':'div',undefined,'heading');
         const done=item.phase==='finished'||item.phase==='idle';
         const icon=interval?mark('●',item.priority):done?mark('✓','ok'):mark(item.phase==='pending'?'…':'▶','running');
         if(detail)btn.setAttribute('aria-expanded',String(open));
         btn.append(icon,node('span',item.device+' · '+(interval?item.value:item.status.replace(/^·\s*/,'')),'content'));
-        if(detail)btn.onclick=()=>{
-            if(open)expanded.delete(key);
-            else expanded.add(key);
-            render();
-        };
+        if(detail)btn.onclick=()=>toggleRow(group.name,key);
         block.append(btn);
         if(open)block.append(node('div',detail,'meta'));
         list.append(block);
@@ -95,7 +91,7 @@ function render(){
     const list=byId('list'), pos=byId('main').scrollTop;
     list.replaceChildren();
     for(const group of groups){
-        const open=active===group.name;
+        const open=active?.group===group.name && active.source===null;
         if(group.name==='Fertigmelder'||group.name==='Intervallmeldungen'){
             showIndividualRows(group,list);
             continue;
@@ -107,7 +103,7 @@ function render(){
         const icon=group.invalid?mark('!','issue'):group.ok?mark('✓','ok'):mark('●');
         btn.setAttribute('aria-expanded',String(open));
         btn.append(icon,node('span',label,'content'));
-        btn.onclick=()=>{active=open?'':group.name;showDetails=false;render();};
+        btn.onclick=()=>toggleRow(group.name);
         block.append(btn);
         const expanded=open && showDetails && group.details?.length;
         for(const item of expanded?[]:rows){
@@ -141,9 +137,14 @@ function handleMessage(data){
     const next=typeof data==='string'?JSON.parse(data):data;
     if(!next)return;
     groups=next.groups||[];
-    if(!groups.some(g=>g.name==='Fertigmelder'))openMachines.clear();
-    if(!groups.some(g=>g.name==='Intervallmeldungen'))openIntervals.clear();
-    if(!groups.some(g=>g.name===active)){active='';showDetails=false;}
+    if(active){
+        const group=groups.find(g=>g.name===active.group);
+        if(!group || (active.source!==null && ![...group.items,...(group.machines||[])].some(item=>
+            item.sourceID===active.source && (group.name==='Intervallmeldungen'?item.source:cycleDetails(item))))){
+            active=null;
+            showDetails=false;
+        }
+    }
     render();
 }
 handleMessage(initial);
