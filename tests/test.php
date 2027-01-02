@@ -495,6 +495,16 @@ $m->Tick();
 check(count($m->tile['groups'])===2 && !$m->tile['groups'][0]['items'],'Leere Gruppe');
 $quiet=$m->tile['groups'][1];
 check($quiet['ok'] && $quiet['summary']==='Keine aktiven Wasseralarme' && $quiet['name']==='Wasseralarme','Eigene Gruppe mit Haken, Namen und Status');
+$customTable=json_decode($m->GetConfigurationForm(),true)['elements'][0];
+$groupCols=array_column($customTable['columns'],null,'name');
+check(!$groupCols['GroupName']['visible'] && $groupCols['GroupPreview']['visible'] && !$groupCols['GroupPreview']['save']
+    && $customTable['values'][1]['GroupPreview']===$quiet['name'] && $customTable['values'][1]['GroupName']==='Eigene Gruppe',
+    'Melderliste zeigt denselben Gruppennamen wie die Kachel und erhält die Auswahl im Editor');
+$customTest=new InfoCenter();
+$customTest->rules=[$m->rules[1],['Source'=>202,'GroupName'=>'Wasseralarme']+$m->rules[1]];
+$customTest->ApplyChanges();
+check(count($customTest->tile['groups'])===1 && $customTest->tile['groups'][0]['total']===2,
+    'Erstellte und erneut ausgewählte eigene Gruppe teilen eine Rubrik in der Kachel');
 $orderTest=new InfoCenter();
 $orderTest->useMelderOrder=true;
 $orderTest->rules=[
@@ -1262,6 +1272,13 @@ $channelRows=$table['values'];
 $channelRows[0]['ToMail']=true;
 $runEditor($table['onEdit'],['Rules'=>$channelRows]);
 check($editorModule->fields['Rules']==='Push · E-Mail','Zusätzlicher Kanal aktualisiert die Liste auch bei gleichem Text');
+foreach (['onAdd','onEdit'] as $event) {
+    $customRows=$table['values'];
+    $customRows[0]['GroupName']='Eigene Gruppe';
+    $customRows[0]['CustomGroup']=' Gartenventile ';
+    $runEditor($table[$event],['Rules'=>$customRows]);
+    check($editorModule->fields['Rules']==='Gartenventile','Gruppenname aktualisiert sich direkt bei '.$event);
+}
 foreach (['onAdd','onEdit'] as $event) {
     $editedRows=$table['values'];
     $editedRows[1]['DisplayText']='Neu '.$event.' {wert}';

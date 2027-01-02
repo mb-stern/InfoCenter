@@ -414,6 +414,15 @@ class InfoCenter extends IPSModuleStrict
         $this->addCustomPacks($form['elements'][0]['columns'], true);
         $rows = json_decode($this->ReadPropertyString('Rules'), true) ?: [];
         $defaults = $this->ruleDefaults();
+        // Keep the editor selection and the custom name separate from the displayed group.
+        $columns = &$form['elements'][0]['columns'];
+        $groupIndex = array_search('GroupName', array_column($columns, 'name'), true);
+        $columns[$groupIndex]['visible'] = false;
+        array_splice($columns, $groupIndex, 0, [[
+            'name'=>'GroupPreview', 'caption'=>'Gruppe', 'width'=>$columns[$groupIndex]['width'],
+            'add'=>'', 'visible'=>true, 'save'=>false
+        ]]);
+        unset($columns);
         $position = array_search('AutoPush', array_column($form['elements'][0]['columns'], 'name'), true);
         array_splice($form['elements'][0]['columns'], $position, 0, [[
             'name'=>'ChannelPreview', 'caption'=>'Nachrichtenkanäle', 'width'=>'240px',
@@ -489,6 +498,7 @@ class InfoCenter extends IPSModuleStrict
                 $changed = true;
             }
             $row['LimitPreview'] = $this->limitPreview($row);
+            $row['GroupPreview'] = $this->groupName($row);
             $row['ChannelPreview'] = $this->channelPreview($row);
             $row['MessagePreview'] = $this->listMessage($row);
         }
@@ -1102,6 +1112,10 @@ class InfoCenter extends IPSModuleStrict
         foreach (json_decode($Rows, true, 512, JSON_THROW_ON_ERROR) as $index => $row) {
             foreach ($this->restoreMessageTexts($row, $defaults) as $field => $template) {
                 $this->UpdateFormField('Rules', 'values.' . $index . '.' . $field, $template);
+            }
+            $group = $this->groupName($row);
+            if (($row['GroupPreview'] ?? '') !== $group) {
+                $this->UpdateFormField('Rules', 'values.' . $index . '.GroupPreview', $group);
             }
             $channels = $this->channelPreview($row + $defaults);
             if (($row['ChannelPreview'] ?? '') !== $channels) {
@@ -2504,6 +2518,7 @@ class InfoCenter extends IPSModuleStrict
                 $this->splitState($draft);
                 $draft['GateRows'] = $this->gateFormRows($draft);
                 $draft['LimitPreview'] = $this->limitPreview($draft);
+                $draft['GroupPreview'] = $this->groupName($draft);
                 $draft['ChannelPreview'] = $this->channelPreview($draft + $defaults);
                 $draft['MessagePreview'] = $this->listMessage($draft + $defaults);
             }
